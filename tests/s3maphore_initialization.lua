@@ -40,7 +40,7 @@ local function bootCore()
     end
   end
 
-  local log, globalEvents, localEvents = {}, {}, {}
+  local log, messages, globalEvents, localEvents = {}, {}, {}, {}
 
   local cell = {
     id = 'test cell',
@@ -150,6 +150,9 @@ local function bootCore()
         end
       end,
     },
+    ['openmw.ui'] = {
+      showMessage = function(message) messages[#messages + 1] = message end,
+    },
     ['openmw_aux.util'] = { callEventHandlers = noop },
     ['scripts.s3.music.banner'] = { layout = { props = {}, content = {} }, update = noop },
     ['scripts.s3.music.combatState'] = {
@@ -177,7 +180,7 @@ local function bootCore()
   print = realPrint
   assert(ok, script)
 
-  local game = { script = script, log = log }
+  local game = { script = script, log = log, messages = messages }
 
   function game.tick(count, dt)
     print = function(message) log[#log + 1] = message end
@@ -243,5 +246,61 @@ assertMusicStarts(
 )
 assertMusicStarts('skip track', function(script) script.eventHandlers.S3maphoreSkipTrack() end)
 assertMusicStarts('death', function(script) script.eventHandlers.Died() end)
+
+local function testPresenceStall()
+  local game = bootCore()
+  game.tick(PLAYLIST_COUNT + 1)
+  assert(game.initialization(), 'presence stall: presence was never requested')
+
+  game.tick(50, 1)
+  assertEqual(#game.messages, 0, 'presence stall: reported too early')
+
+  game.tick(1000, 0)
+  assertEqual(#game.messages, 0, 'presence stall: paused time counted')
+
+  game.tick(200, 1)
+  assertEqual(#game.messages, 1, 'presence stall: reported once on screen')
+  assertEqual(game.logged 'for cell presence', 1, 'presence stall: reported once in the log')
+  assertEqual(game.logged 'Playlists loaded: 10', 1, 'presence stall: playlist count')
+  assertEqual(game.logged 'playlists/test10.lua', 1, 'presence stall: last playlist file')
+
+  game.answerPresence()
+  game.tick(5)
+  assert(game.trackChange(), 'presence stall: music did not recover')
+end
+
+local function testHealthyPlaybackIsQuiet()
+  local game = bootCore()
+  game.tick(PLAYLIST_COUNT + 1)
+  game.answerPresence()
+  game.tick(500, 1)
+  assertEqual(#game.messages, 0, 'healthy playback: false stall report')
+end
+
+local function testStallWatchdog()
+  package.loaded['scripts.s3.music.stallWatchdog'] = nil
+  local stalledFor = require 'scripts.s3.music.stallWatchdog'
+
+  local function run(seconds, stage, progress)
+    local reports = 0
+    for _ = 1, seconds do
+      if stalledFor(1, stage, progress) then reports = reports + 1 end
+    end
+    return reports
+  end
+
+  for progress = 1, 10 do
+    assertEqual(run(40, 'playlists', progress), 0, 'watchdog: slow progress is not a stall')
+  end
+
+  assertEqual(run(200, 'playlists', 10), 1, 'watchdog: a stuck loader is reported once')
+  assertEqual(run(200, 'playlists', 11), 1, 'watchdog: a second stall is reported too')
+  assertEqual(run(40, 'presence', 11), 0, 'watchdog: a new stage starts over')
+  assertEqual(run(200, nil, nil), 0, 'watchdog: waiting on nothing is not a stall')
+end
+
+testPresenceStall()
+testHealthyPlaybackIsQuiet()
+testStallWatchdog()
 
 print 'S3maphore initialization tests passed'

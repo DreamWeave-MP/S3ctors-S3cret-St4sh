@@ -53,14 +53,15 @@ local PlaylistEnvironment = {
   print = printOverride,
 }
 
-local currentFile = 'Playlists/ discovery'
+---@type S3maphoreLoadProgress
+local LoadProgress = { currentFile = 'Playlists/ discovery', playlistCount = 0 }
 
 local function playlistCoroutineLoader()
   local files = musicUtil.getAllPlaylistFiles()
 
   for fileIndex = 1, #files do
     local file = files[fileIndex]
-    currentFile = file
+    LoadProgress.currentFile = file
 
     if StrMatch(file, '%.ya?ml$') then
       MusicManager.playlistMetadata.loadYamlFile(file)
@@ -127,10 +128,9 @@ end
 
 -- Create the coroutine
 local playlistLoaderCo = coCreate(playlistCoroutineLoader)
-local playlistCount = 0
 
 ---@return S3maphorePlaylistEnv? PlaylistEnvironment once non-nil, loading has finished and playback can start
-return function()
+local function loadNextPlaylist()
   local status = coStatus(playlistLoaderCo)
   if status == 'dead' then return end
 
@@ -139,7 +139,7 @@ return function()
   if not ok then
     local message = StrFormat(
       'S3maphore playlist initialization failed while processing %s:\n%s',
-      ToString(currentFile),
+      ToString(LoadProgress.currentFile),
       ToString(failure)
     )
     print(StrFormat('[ S3MAPHORE ]: Fatal initialization error: %s', message))
@@ -149,11 +149,21 @@ return function()
 
   if failure then
     musicUtil.debugLog('Registered playlist: %s', failure.id)
-    playlistCount = playlistCount + 1
+    LoadProgress.playlistCount = LoadProgress.playlistCount + 1
   elseif coStatus(playlistLoaderCo) == 'dead' then
     Catalog.finishLoading()
-    print(StrFormat('[ S3MAPHORE ]: %d playlists loaded. Ready to play music!', playlistCount))
+    print(
+      StrFormat(
+        '[ S3MAPHORE ]: %d playlists loaded. Ready to play music!',
+        LoadProgress.playlistCount
+      )
+    )
 
     return PlaylistEnvironment
   end
 end
+
+return {
+  loadNextPlaylist = loadNextPlaylist,
+  progress = LoadProgress,
+}

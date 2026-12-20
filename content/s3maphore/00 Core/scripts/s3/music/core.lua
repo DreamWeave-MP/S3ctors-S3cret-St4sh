@@ -1,8 +1,8 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
-local error, floor, pairs, next, Remove, StrFormat, TableSort, type =
-  error, math.floor, pairs, next, table.remove, string.format, table.sort, type
+local error, floor, pairs, next, print, Remove, StrFormat, TableSort, type =
+  error, math.floor, pairs, next, print, table.remove, string.format, table.sort, type
 
 local ambient = require 'openmw.ambient'
 local async = require 'openmw.async'
@@ -12,6 +12,7 @@ local input = require 'openmw.input'
 local self = require 'openmw.self'
 local storage = require 'openmw.storage'
 local types = require 'openmw.types'
+local ui = require 'openmw.ui'
 
 local Interfaces = require 'openmw.interfaces'
 local s3lf = require('openmw.interfaces').s3.lf
@@ -25,8 +26,7 @@ StateMachine:state('idle', {})
 local CombatState = require 'scripts.s3.music.combatState'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
----@type function?
-local PlaylistLoader = require 'scripts.s3.music.playlistLoader'
+local PlaylistLoading = require 'scripts.s3.music.playlistLoader'
 local PlaylistModule = require 'scripts.s3.music.playlistRules'
 local PlaylistPriority = require 'doc.playlistPriority'
 local PlaylistState, updateCellMetadata, refreshObjectPresenceScope =
@@ -37,8 +37,13 @@ local PlaylistEditor = require 'scripts.s3.music.playlistEditor'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
 local TrackSelection = require 'scripts.s3.music.trackSelection'
 local musicUtil = require 'scripts.s3.music.util'
+local stalledFor = require 'scripts.s3.music.stallWatchdog'
 ---@type Rand
 local randomGen = require 'scripts.s3.randomGen'
+
+---@type function?
+local PlaylistLoader = PlaylistLoading.loadNextPlaylist
+local LoadProgress = PlaylistLoading.progress
 
 ---@type S3maphorePlaylistEnv
 local PlaylistEnv
@@ -413,6 +418,30 @@ MusicManager.addTrackChangedHandler(
 
 StateMachine:start 'init_player'
 
+---@param dt number
+local function reportStalls(dt)
+  local stage, progress
+  if PlaylistLoader then
+    stage, progress = 'playlists to load', LoadProgress.playlistCount
+  elseif waitingOnPresence then
+    stage, progress = 'cell presence', presenceGeneration
+  end
+
+  local stalledSeconds = stalledFor(dt, stage, progress)
+  if not stalledSeconds then return end
+
+  local message = StrFormat(
+    '[ S3MAPHORE ]: No music can play! Waited %d seconds for %s. State: %s. Playlists loaded: %d. Last playlist file: %s. Please report this with your openmw.log.',
+    stalledSeconds,
+    stage,
+    StateMachine:current(),
+    LoadProgress.playlistCount,
+    LoadProgress.currentFile
+  )
+  print(message)
+  ui.showMessage(message)
+end
+
 local scriptInterface = {
   interfaceName = 'S3maphore',
 
@@ -513,6 +542,7 @@ local scriptInterface = {
     end,
 
     onUpdate = function(dt)
+      reportStalls(dt)
       CombatState.batchPoll(dt)
       StateMachine:tick(dt)
     end,

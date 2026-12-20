@@ -191,6 +191,10 @@ tes3 = tes3
 ---@field x integer
 ---@field y integer
 
+---@class S3maphoreLoadProgress
+---@field currentFile string last file under Playlists/ the loader started reading
+---@field playlistCount integer playlists registered so far
+
 ---@class S3maphorePlaybackParamsTable
 ---@field fadeOut number
 
