@@ -299,6 +299,17 @@ local function testStallWatchdog()
   assertEqual(run(200, nil, nil), 0, 'watchdog: waiting on nothing is not a stall')
 end
 
+local function testVersionIsLoggedFirst()
+  local game = bootCore()
+  local version = require('scripts.s3.music.modInfo').version
+  assertEqual(
+    game.log[1],
+    StrFormat('[ S3MAPHORE ]: Starting version %s', version),
+    'version: first line logged'
+  )
+end
+
+testVersionIsLoggedFirst()
 testPresenceStall()
 testHealthyPlaybackIsQuiet()
 testStallWatchdog()

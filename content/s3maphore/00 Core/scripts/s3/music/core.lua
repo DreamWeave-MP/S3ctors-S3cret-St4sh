@@ -4,6 +4,10 @@
 local error, floor, pairs, next, print, Remove, StrFormat, TableSort, type =
   error, math.floor, pairs, next, print, table.remove, string.format, table.sort, type
 
+local ModInfo = require 'scripts.s3.music.modInfo'
+
+print(StrFormat('[ S3MAPHORE ]: Starting version %s', ModInfo.version))
+
 local ambient = require 'openmw.ambient'
 local async = require 'openmw.async'
 ---@type openmw.core
