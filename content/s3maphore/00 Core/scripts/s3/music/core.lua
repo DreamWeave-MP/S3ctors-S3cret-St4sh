@@ -493,7 +493,10 @@ local scriptInterface = {
     onQuestUpdate = function(_, _)
       clearJournalCache()
       journalDirty = true
-      if MusicSettings.MusicEnabled then StateMachine:transition 'update_playlist_state' end
+
+      if PlaylistLoader or not MusicSettings.MusicEnabled then return end
+
+      StateMachine:transition 'update_playlist_state'
     end,
 
     onKeyPress = function(key)
@@ -542,7 +545,8 @@ local scriptInterface = {
         'S3maphoreSpecialTrack',
         { trackPath = MusicManager.getDeathTrack(), reason = MusicManager.STATE.Died }
       )
-      StateMachine:jump 'idle'
+
+      if not PlaylistLoader then StateMachine:jump 'idle' end
     end,
 
     ---@param eventData CombatTargetChangedData
@@ -575,7 +579,7 @@ local scriptInterface = {
     end,
 
     S3maphoreSkipTrack = function()
-      if not MusicSettings.MusicEnabled then return end
+      if PlaylistLoader or not MusicSettings.MusicEnabled then return end
 
       StateMachine:transition 'update_playlist_state'
       MusicManager.skipTrack()
