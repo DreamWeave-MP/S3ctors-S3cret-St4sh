@@ -511,7 +511,7 @@ local function testDialogsUseTheirTexts()
   assert(hasSides(confirmation, 12))
   assert(hasBlank(confirmation, 13) and hasBlank(confirmation, 12) and hasBlank(confirmation, 5))
   assert(
-    nodeWhere(confirmation, function(node) return node.props and same(node.props.size, 11, 0) end)
+    nodeWhere(confirmation, function(node) return node.type == 'Flex' and node.props.gap == 11 end)
   )
 
   -- Ten above the text and below the buttons, with the frame, and three tens of extra width.

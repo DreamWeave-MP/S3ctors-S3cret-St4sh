@@ -1,11 +1,10 @@
 ---@omw-context menu|player
 
 local ui = require 'openmw.ui'
-local util = require 'openmw.util'
 
 local Assert, MathFloor, Next, Type = assert, math.floor, next, type
 
-local UiContent, UiType, UtilVector2 = ui.content, ui.TYPE, util.vector2
+local UiContent, UiType = ui.content, ui.TYPE
 local EmptyOptions, EmptyItems = {}, {}
 
 ---Build a grid as a vertical Flex of horizontal Flex rows.
@@ -38,13 +37,6 @@ local function grid(options)
   for index = 1, #items do
     local item = items[index]
     if (index - 1) % columns == 0 then
-      if row and rowGap and rowGap > 0 then
-        rows[#rows + 1] = {
-          type = UiType.Widget,
-          props = { size = UtilVector2(0, rowGap), ignorePointerEvents = true },
-        }
-      end
-
       local rowProps = {}
       if options.rowProps then
         for key, value in Next, options.rowProps do
@@ -52,13 +44,9 @@ local function grid(options)
         end
       end
       rowProps.horizontal = true
+      if columnGap and columnGap > 0 then rowProps.gap = columnGap end
       row = { type = UiType.Flex, props = rowProps, content = UiContent {} }
       rows[#rows + 1] = row
-    elseif columnGap and columnGap > 0 then
-      row.content:add {
-        type = UiType.Widget,
-        props = { size = UtilVector2(columnGap, 0), ignorePointerEvents = true },
-      }
     end
     row.content:add(item)
   end
@@ -78,6 +66,7 @@ local function grid(options)
   end
 
   props.horizontal = false
+  if rowGap and rowGap > 0 then props.gap = rowGap end
 
   return {
     type = UiType.Flex,
