@@ -1,0 +1,6 @@
+# Opt-in probe for H3UI's scroll container (#12): does a fixed-size Widget crop children that
+# overflow it, and do pointer events reach the part that is cropped?
+# Load only for the probe. Press Insert to open it, sweep the pointer over and around the four
+# frames, and press Insert again. The answers are the screenshot and the [H3UI crop probe] lines
+# in openmw.log.
+PLAYER: scripts/h3/probes/cropping.lua
