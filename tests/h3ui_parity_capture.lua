@@ -7,21 +7,29 @@ local root = source:match '^@(.+)/tests/h3ui_parity_capture%.lua$' or '.'
 
 package.path = StrFormat('%s/content/h3lp_yours3lf/?.lua;%s', root, package.path)
 
+local FrameSeconds = 0.1
+
 local calls = {}
 local traces = {}
+local shotTimes = {}
+local statusTexts = {}
+local statusShown = 0
 local now = 0
-local insertDown = false
 local hudVisible = true
+local mouseDown = false
+local tagPaused = false
+local messageOpen = false
+-- The mode the engine has on top, the modes it has yet to report, and the modes that never open.
+local engineMode
+local pendingModes = {}
+local stuckModes = {}
 local contentList =
   { 'builtin.omwscripts', 'morrowind.esm', 'tribunal.esm', 'bloodmoon.esm', 'h3-parity.omwscripts' }
-local reconstructionMade = 0
 
 local function record(call) calls[#calls + 1] = call end
 
 local function windowsText(options)
   if not options then return '' end
-  if not options.windows then return ' all' end
-  if #options.windows == 0 then return ' none' end
   return StrFormat(' %s', TableConcat(options.windows, ','))
 end
 
@@ -34,40 +42,60 @@ package.preload['openmw.core'] = function()
       return 0.1
     end,
     getRealTime = function() return now end,
-    sendGlobalEvent = function(name) record(name) end,
+    isWorldPaused = function() return tagPaused or messageOpen end,
+    sendGlobalEvent = function(name)
+      record(name)
+      tagPaused = name == 'H3UIParityPause'
+    end,
   }
 end
 package.preload['openmw.input'] = function()
   return {
-    KEY = { Insert = 73 },
-    isKeyPressed = function(key)
-      assert(key == 73)
-      return insertDown
+    isMouseButtonPressed = function(button)
+      assert(button == 1)
+      return mouseDown
     end,
   }
 end
 package.preload['openmw.debug'] = function()
-  return { takeScreenshot = function() record 'screenshot' end }
+  return {
+    takeScreenshot = function()
+      record(statusShown == 0 and 'screenshot' or 'screenshot over the status line')
+      shotTimes[#shotTimes + 1] = now
+    end,
+  }
+end
+package.preload['openmw.util'] = function()
+  return { vector2 = function(x, y) return { x = x, y = y } end }
 end
 package.preload['openmw.ui'] = function()
   local windowsLayer = { size = { x = 1280, y = 720 } }
   return {
-    CONSOLE_COLOR = { Info = 'info' },
+    TYPE = { Container = 'Container', Text = 'Text' },
+    content = function(children) return children end,
     create = function(layout)
+      if layout.name == 'H3UIParityStatus' then
+        assert(layout.layer == 'Notification')
+        statusShown = statusShown + 1
+        statusTexts[#statusTexts + 1] = layout.content[1].content[1].props.text
+        return { destroy = function() statusShown = statusShown - 1 end }
+      end
+
       record(StrFormat('create %s', layout.name))
       return { destroy = function() record(StrFormat('destroy %s', layout.name)) end }
     end,
     layers = setmetatable({ windowsLayer }, {
       __index = { indexOf = function(name) return name == 'Windows' and 1 or nil end },
     }),
-    printToConsole = function() end,
     screenSize = function() return { x = 1280, y = 720 } end,
     showMessage = function(text) record(StrFormat('message %s', text)) end,
   }
 end
 package.preload['openmw.interfaces'] = function()
   return {
+    MWUI = { templates = { boxSolid = {}, padding = {}, textNormal = {} } },
     UI = {
+      getMode = function() return engineMode end,
       isHudVisible = function() return hudVisible end,
       setHudVisibility = function(visible)
         hudVisible = visible
@@ -75,8 +103,12 @@ package.preload['openmw.interfaces'] = function()
       end,
       setMode = function(mode, options)
         record(StrFormat('mode %s%s', tostring(mode), windowsText(options)))
+        if not stuckModes[tostring(mode)] then pendingModes[#pendingModes + 1] = mode or false end
       end,
-      showInteractiveMessage = function(text) record(StrFormat('interactive %s', text)) end,
+      showInteractiveMessage = function(text)
+        record(StrFormat('interactive %s', text))
+        messageOpen = true
+      end,
     },
   }
 end
@@ -84,17 +116,19 @@ package.preload['scripts.s3.fixtures.trace'] = function()
   return { emit = function(fields) traces[#traces + 1] = fields end }
 end
 
-local reconstructions = {
-  messagebox = function(entry)
-    reconstructionMade = reconstructionMade + 1
-    assert(entry.layout == 'messagebox')
-    return { name = 'messagebox reconstruction' }
-  end,
-}
+local reconstructions = {}
 package.preload['scripts.h3.parity.reconstructions'] = function() return reconstructions end
+
+local function reconstruct(layout)
+  reconstructions[layout] = function(entry)
+    assert(entry.layout == layout)
+    return { name = StrFormat('%s reconstruction', layout) }
+  end
+end
 
 local Capture = require 'scripts.h3.parity.capture'
 local onFrame = Capture.engineHandlers.onFrame
+local onModeChanged = Capture.eventHandlers.UiModeChanged
 local Parity = Capture.interface
 
 assert(Capture.interfaceName == 'H3UIParity')
@@ -102,75 +136,109 @@ assert(Capture.interfaceName == 'H3UIParity')
 local function reset()
   calls = {}
   traces = {}
+  shotTimes = {}
+  statusTexts = {}
+  stuckModes = {}
+  for layout in next, reconstructions do
+    reconstructions[layout] = nil
+  end
 end
 
+-- One frame as the engine runs it: the modes set last frame are reported, then the scripts run.
 local function frames(count)
   for _ = 1, count do
-    onFrame(0)
+    local reported = pendingModes
+    pendingModes = {}
+    for index = 1, #reported do
+      engineMode = reported[index] or nil
+      onModeChanged { newMode = engineMode }
+    end
+
+    now = now + FrameSeconds
+    onFrame()
   end
 end
 
-local function start(options)
-  Parity.run(options)
-  frames(1)
-end
-
-local function pressInsert()
-  insertDown = true
-  frames(1)
-  insertDown = false
-  frames(1)
-end
-
-local function waitSeconds(seconds)
-  now = now + seconds
-  frames(1)
-end
-
-local function running()
+local function lastRunPhase()
   for index = #traces, 1, -1 do
     local trace = traces[index]
-    if trace.event == 'run' then return trace.phase == 'start' end
+    if trace.event == 'run' then return trace.phase end
   end
-  return false
 end
 
--- Runs until the fixture finishes: Insert whenever it is pressed for, and time whenever it waits.
-local function finishRun()
-  for _ = 1, 2000 do
-    if not running() then return end
-    pressInsert()
-    waitSeconds(1)
-  end
-  error 'the run did not finish'
-end
-
-local function screenshotsBefore(index)
+local function shots()
   local count = 0
-  for position = 1, index do
-    if calls[position] == 'screenshot' then count = count + 1 end
+  for index = 1, #calls do
+    if calls[index] == 'screenshot' then count = count + 1 end
   end
   return count
 end
 
+local function lastStatus() return statusTexts[#statusTexts] end
+
+local function runUntil(reached, what)
+  for _ = 1, 2000 do
+    if reached() then return end
+    frames(1)
+  end
+  error(StrFormat('the run never reached: %s', what))
+end
+
+local function finishRun()
+  runUntil(function() return lastRunPhase() ~= 'start' end, 'its end')
+  -- The frame the run ends on puts the game back.
+  frames(1)
+end
+
+local function waitsWithoutCapturing()
+  local before = shots()
+  frames(100)
+  assert(shots() == before, 'a capture was taken while the run should wait')
+end
+
+local function click()
+  mouseDown = true
+  frames(1)
+  mouseDown = false
+  frames(1)
+end
+
+local function closeByHand() pendingModes[#pendingModes + 1] = false end
+
 local function shotTraces()
-  local shots = {}
+  local taken = {}
   for index = 1, #traces do
     local trace = traces[index]
     if trace.event == 'capture' then
-      shots[#shots + 1] = StrFormat('%s %s %d', trace.layout, trace.variant, trace.attempt)
+      taken[#taken + 1] = StrFormat('%s %s %d', trace.layout, trace.variant, trace.attempt)
     end
   end
-  return TableConcat(shots, '|')
+  return TableConcat(taken, '|')
 end
 
-local function callsWithout(ignored)
-  local kept = {}
-  for index = 1, #calls do
-    local call = calls[index]
-    if not ignored[call] then kept[#kept + 1] = call end
+local function tracesOf(event, phase)
+  local found = {}
+  for index = 1, #traces do
+    local trace = traces[index]
+    if trace.event == event and trace.phase == phase then found[#found + 1] = trace end
   end
-  return TableConcat(kept, '|')
+  return found
+end
+
+local function callsText() return TableConcat(calls, '|') end
+
+local function firstIndexOf(call)
+  for index = 1, #calls do
+    if calls[index] == call then return index end
+  end
+  error(StrFormat('no call: %s', call))
+end
+
+local function lastIndexOf(call)
+  for index = #calls, 1, -1 do
+    if calls[index] == call then return index end
+  end
+  error(StrFormat('no call: %s', call))
 end
 
 local function testRefusesUnexpectedContent()
@@ -187,25 +255,37 @@ local function testRefusesUnexpectedContent()
   assert(#calls == 1)
 end
 
-local function testWaitsForInsertBeforeStarting()
+local function testStartsAtOnceWithNoMenuOpen()
   reset()
-  start { layouts = { 'wait_dialog' } }
-  frames(20)
-  waitSeconds(60)
+  Parity.run { layouts = { 'wait_dialog' } }
+  frames(1)
 
-  assert(screenshotsBefore(#calls) == 0)
-  assert(calls[1] == 'message H3UI parity: close the console, then press Insert to start.')
-  assert(#calls == 1)
+  assert(calls[1] == 'hud false')
+  assert(calls[2] == 'H3UIParityPause')
+  assert(lastStatus() == 'H3UI parity, 1 of 1: capturing wait_dialog. Hands off.')
 
-  Parity.stop()
-  assert(calls[2] == 'mode nil')
-  assert(calls[3] == 'hud true')
-  assert(calls[4] == 'H3UIParityUnpause')
+  finishRun()
+  assert(shots() == 4)
 end
 
-local function testCapturesAModeTwicePerVariant()
+local function testWaitsForTheConsoleToClose()
   reset()
-  start { layouts = { 'wait_dialog' }, messageSeconds = 15, settleFrames = 2 }
+  engineMode = 'Console'
+  Parity.run { layouts = { 'wait_dialog' } }
+  frames(1)
+
+  assert(lastStatus() == 'H3UI parity: close the console and every menu to start.')
+  waitsWithoutCapturing()
+  assert(#calls == 0)
+
+  closeByHand()
+  finishRun()
+  assert(shots() == 4)
+end
+
+local function testCapturesAModeOverABareBaseline()
+  reset()
+  Parity.run { layouts = { 'wait_dialog' } }
   finishRun()
 
   assert(
@@ -216,333 +296,366 @@ local function testCapturesAModeTwicePerVariant()
   local expected = TableConcat({
     'hud false',
     'H3UIParityPause',
-    'mode Rest none',
+    'screenshot',
     'screenshot',
     'mode Rest',
-    'mode nil',
-    'mode Rest none',
     'screenshot',
-    'mode Rest',
-    'mode nil',
-    'mode Rest all',
     'screenshot',
     'mode nil',
-    'mode Rest all',
-    'screenshot',
-    'mode nil',
+    'message H3UI parity: captured 1 of 1 layouts.',
     'mode nil',
     'hud true',
     'H3UIParityUnpause',
   }, '|')
-  local ignored = { ['message H3UI parity: close the console, then press Insert to start.'] = true }
-  assert(callsWithout(ignored) == expected, callsWithout(ignored))
+  assert(callsText() == expected, callsText())
+
+  local done = tracesOf('run', 'done')[1]
+  assert(done.captured == 1 and done.layouts == 1)
 end
 
-local function testWaitsForTheScreenshotMessage()
+local function testKeepsTheStatusLineOutOfEveryCapture()
   reset()
-  start { layouts = { 'wait_dialog' }, messageSeconds = 15, settleFrames = 2 }
-  pressInsert()
-  waitSeconds(20)
-  frames(20)
+  reconstruct 'messagebox'
+  Parity.run { layouts = { 'wait_dialog', 'messagebox' } }
+  finishRun()
 
-  local shots = screenshotsBefore(#calls)
-  assert(shots == 1, shots)
-
-  frames(200)
-  assert(screenshotsBefore(#calls) == 1)
-
-  waitSeconds(15)
-  frames(10)
-  assert(screenshotsBefore(#calls) == 2)
-
-  Parity.stop()
+  assert(shots() == 10, callsText())
+  assert(statusShown == 0)
 end
 
-local function testShowsTheMessageAndItsReconstruction()
+local function testLeavesTheEngineTimeToWriteEachCapture()
   reset()
-  start { layouts = { 'messagebox' }, settleFrames = 1 }
+  Parity.run { layouts = { 'wait_dialog' }, settleSeconds = 0.4, shotSeconds = 2 }
+  finishRun()
+
+  assert(#shotTimes == 4)
+  for index = 2, #shotTimes do
+    assert(shotTimes[index] - shotTimes[index - 1] >= 2.4 - FrameSeconds)
+  end
+end
+
+local function testGoesOnWhenAModeDoesNotOpen()
+  reset()
+  stuckModes.Rest = true
+  Parity.run { layouts = { 'wait_dialog', 'messagebox' } }
+  finishRun()
+
+  local failed = tracesOf('layout', 'fail')
+  assert(#failed == 1)
+  assert(failed[1].layout == 'wait_dialog' and failed[1].reason == 'Rest did not open')
+
+  -- The baseline was captured, the window was not, and the next layout ran.
+  assert(shotTraces():find('wait_dialog vanilla', 1, true) == nil)
+  assert(shotTraces():find('messagebox vanilla 2', 1, true))
+
+  local done = tracesOf('run', 'done')[1]
+  assert(done.captured == 1 and done.layouts == 2)
+  assert(calls[#calls - 3] == 'message H3UI parity: captured 1 of 2 layouts.')
+end
+
+local function testShowsAMessageWithTheHud()
+  reset()
+  reconstruct 'messagebox'
+  Parity.run { layouts = { 'messagebox' } }
   finishRun()
 
   assert(
     shotTraces()
       == 'messagebox baseline 1|messagebox baseline 2|messagebox vanilla 1|messagebox vanilla 2|messagebox h3 1|messagebox h3 2'
   )
-  assert(reconstructionMade == 2)
 
-  local text = 'message H3UI parity: the message box reference.'
-  local vanilla = 0
-  for index = 1, #calls do
-    if calls[index] == text then
-      vanilla = vanilla + 1
-      assert(calls[index - 1] == 'mode nil')
-      assert(calls[index + 1] == 'screenshot')
-    end
-  end
-  assert(vanilla == 2)
-
-  local created = 0
-  for index = 1, #calls do
-    if calls[index] == 'create messagebox reconstruction' then
-      created = created + 1
-      assert(calls[index + 1] == 'screenshot')
-      assert(calls[index + 2] == 'destroy messagebox reconstruction')
-    end
-  end
-  assert(created == 2)
+  local expected = TableConcat({
+    'hud false',
+    'H3UIParityPause',
+    'hud true',
+    'screenshot',
+    'screenshot',
+    'message H3UI parity: the message box reference.',
+    'screenshot',
+    'screenshot',
+    'hud false',
+    'hud true',
+    'create messagebox reconstruction',
+    'screenshot',
+    'screenshot',
+    'destroy messagebox reconstruction',
+    'hud false',
+    'message H3UI parity: captured 1 of 1 layouts.',
+    'mode nil',
+    'hud true',
+    'H3UIParityUnpause',
+  }, '|')
+  assert(callsText() == expected, callsText())
 end
 
-local function testWaitsForOkOnAnInteractiveMessage()
+local function testWaitsOutTheMessageBeforeItsReconstruction()
   reset()
-  start { layouts = { 'interactive_messagebox_notransp' }, settleFrames = 1 }
-  pressInsert()
-  for _ = 1, 100 do
-    waitSeconds(1)
-  end
+  reconstruct 'messagebox'
+  Parity.run { layouts = { 'messagebox' } }
+  runUntil(function() return shots() == 4 end, 'the vanilla captures')
+  runUntil(function() return calls[#calls] == 'hud false' end, 'the hidden HUD')
 
-  local text = 'interactive H3UI parity: the interactive message reference.'
-  local shown
-  for index = 1, #calls do
-    if calls[index] == text then shown = index end
-  end
-  assert(calls[shown - 1] == 'mode Interface none')
-  assert(calls[shown + 1] == 'screenshot')
-  assert(calls[shown + 2] == 'message Click OK, then press Insert.')
-  assert(#calls == shown + 2)
+  local hidden = now
+  assert(lastStatus() == 'messagebox: waiting 5 seconds for the message box to go.')
+  runUntil(
+    function() return calls[#calls] == 'create messagebox reconstruction' end,
+    'the HUD again'
+  )
 
-  pressInsert()
-  assert(calls[shown + 3] == 'mode Interface')
-  assert(calls[shown + 4] == 'mode nil')
-
-  Parity.stop()
+  -- 39 characters at 0.1 seconds each, and one second more.
+  assert(now - hidden >= 4.9 - FrameSeconds)
+  finishRun()
 end
 
-local function testRunsTheWorldOnlyWhileAStepIsFollowedByHand()
+local function testWatchesTheWorldPauseForAnInteractiveMessage()
   reset()
-  start { layouts = { 'count_window' }, settleFrames = 1 }
+  reconstruct 'interactive_messagebox'
+  Parity.run { layouts = { 'interactive_messagebox' } }
+  runUntil(function() return shots() == 2 end, 'the vanilla captures')
+
+  assert(calls[3] == 'H3UIParityHold')
+  assert(calls[4] == 'interactive H3UI parity: the interactive message reference.')
+  runUntil(
+    function() return lastStatus() == 'interactive_messagebox: click OK.' end,
+    'the request to click OK'
+  )
+  waitsWithoutCapturing()
+  assert(calls[#calls] == 'screenshot')
+
+  messageOpen = false
   finishRun()
 
   assert(
     shotTraces()
-      == 'count_window vanilla 1|count_window vanilla 2|count_window baseline 1|count_window baseline 2'
+      == 'interactive_messagebox vanilla 1|interactive_messagebox vanilla 2|interactive_messagebox baseline 1|interactive_messagebox baseline 2|interactive_messagebox h3 1|interactive_messagebox h3 2'
+  )
+  -- The world is paused again before the baseline, which the reconstruction is drawn over.
+  assert(calls[7] == 'H3UIParityPause')
+  assert(calls[8] == 'screenshot' and calls[9] == 'screenshot')
+  assert(calls[10] == 'create interactive_messagebox reconstruction')
+end
+
+local function testFailsAnInteractiveMessageThatDoesNotOpen()
+  reset()
+  local show = package.loaded['openmw.interfaces'].UI.showInteractiveMessage
+  package.loaded['openmw.interfaces'].UI.showInteractiveMessage = function() record 'interactive' end
+  Parity.run { layouts = { 'interactive_messagebox' } }
+  finishRun()
+  package.loaded['openmw.interfaces'].UI.showInteractiveMessage = show
+
+  local failed = tracesOf('layout', 'fail')[1]
+  assert(failed.reason == 'the message did not open')
+  assert(shots() == 0)
+  -- The fixture's own pause is back before the run goes on.
+  assert(calls[lastIndexOf 'interactive' + 1] == 'H3UIParityPause')
+end
+
+local function testTakesAClickAsTheSignThatAWindowIsOpen()
+  reset()
+  reconstruct 'count_window'
+  Parity.run { layouts = { 'count_window' } }
+  runUntil(
+    function() return lastStatus() == 'count_window: Click the stack of five Ash Yams.' end,
+    'the request to click'
   )
 
-  local paused = false
-  for index = 1, #calls do
-    local call = calls[index]
-    if call == 'H3UIParityPause' then paused = true end
-    if call == 'H3UIParityUnpause' then paused = false end
-    if call == 'screenshot' then assert(paused, 'a capture ran with the world running') end
-  end
+  assert(calls[3] == 'mode Interface Inventory')
+  waitsWithoutCapturing()
 
-  local announced = 0
-  for index = 1, #calls do
-    if
-      calls[index]
-      == 'message Open count_window: In the inventory, drag the stack of five Ash Yams. Then press Insert.'
-    then
-      announced = announced + 1
-      assert(calls[index - 1] == 'H3UIParityUnpause')
-    end
-  end
-  assert(announced == 2)
-end
-
-local function lastIndexOf(call)
-  for index = #calls, 1, -1 do
-    if calls[index] == call then return index end
-  end
-  error(StrFormat('%s was never called', call))
-end
-
-local function testGivesBackTheWindowsItHid()
-  reset()
-  start { layouts = { 'inventory_window' }, settleFrames = 1 }
-  finishRun()
-
-  local shown = 0
-  for index = 1, #calls do
-    if calls[index] == 'mode Interface Inventory' then
-      shown = shown + 1
-      assert(calls[index + 1] == 'screenshot')
-      assert(calls[index + 2] == 'mode Interface', calls[index + 2])
-      assert(calls[index + 3] == 'mode nil')
-    end
-  end
-  assert(shown == 2, shown)
-end
-
-local function testGivesBackTheWindowsWhenStopped()
-  reset()
-  start { layouts = { 'wait_dialog' }, settleFrames = 50 }
-  pressInsert()
-  waitSeconds(60)
-  frames(5)
-  assert(calls[#calls] == 'mode Rest none', calls[#calls])
-
-  Parity.stop()
-  assert(calls[#calls - 3] == 'mode Rest', calls[#calls - 3])
-  assert(calls[#calls - 2] == 'mode nil')
-  assert(calls[#calls - 1] == 'hud true')
-  assert(calls[#calls] == 'H3UIParityUnpause')
-end
-
-local function testLeavesTheGameUsableWhenARunFails()
-  reset()
-  reconstructions.wait_dialog = function() error 'no themes' end
-  start { layouts = { 'wait_dialog' }, settleFrames = 1 }
-  finishRun()
-  reconstructions.wait_dialog = nil
-
-  local failure = traces[#traces]
-  assert(failure.event == 'run' and failure.phase == 'error')
-  assert(failure.reason:find('no themes', 1, true), failure.reason)
-
-  local hidden = lastIndexOf 'mode Rest none'
-  assert(calls[hidden + 1] == 'mode Rest', calls[hidden + 1])
-  assert(calls[hidden + 2] == 'mode nil')
-  assert(calls[hidden + 3] == 'hud true')
-  assert(calls[hidden + 4] == 'H3UIParityUnpause')
-  assert(
-    calls[hidden + 5]:find('message H3UI parity stopped on an error: ', 1, true) == 1,
-    calls[hidden + 5]
+  click()
+  runUntil(
+    function() return lastStatus() == 'count_window: press Escape until the menu closes.' end,
+    'the request to close'
   )
-  assert(calls[hidden + 5]:find('no themes', 1, true))
-  assert(#calls == hidden + 5)
+  assert(shotTraces() == 'count_window vanilla 1|count_window vanilla 2')
+  waitsWithoutCapturing()
 
-  frames(20)
-  assert(#calls == hidden + 5)
-end
-
-local function firstIndexOf(call)
-  for index = 1, #calls do
-    if calls[index] == call then return index end
-  end
-  return nil
-end
-
-local CloseTextInput =
-  'message Close text_input: Type a name and click OK. Click through any character creation window that follows, then press Insert.'
-
--- The engine removes a character creation dialog only when it is clicked through, so setting its
--- mode twice, or clearing the mode while it is up, strands a dialog on screen.
-local function testOpensADialogOnceAndHasItClosedByHand()
-  reset()
-  reconstructions.text_input = function() return { name = 'text_input reconstruction' } end
-  start { layouts = { 'text_input' }, settleFrames = 1 }
+  closeByHand()
   finishRun()
-  reconstructions.text_input = nil
 
   assert(
     shotTraces()
-      == 'text_input baseline 1|text_input baseline 2|text_input vanilla 1|text_input vanilla 2|text_input h3 1|text_input h3 2',
-    shotTraces()
+      == 'count_window vanilla 1|count_window vanilla 2|count_window baseline 1|count_window baseline 2|count_window h3 1|count_window h3 2'
   )
 
-  local opened = firstIndexOf 'mode ChargenName'
-  local closed = firstIndexOf(CloseTextInput)
-  assert(opened and closed and opened < closed)
-  assert(screenshotsBefore(opened) == 2)
-  assert(screenshotsBefore(closed) == 4)
+  -- The baseline and the reconstruction share the menu, opened afresh after the click.
+  local expected = TableConcat({
+    'hud false',
+    'H3UIParityPause',
+    'mode Interface Inventory',
+    'screenshot',
+    'screenshot',
+    'mode Interface Inventory',
+    'screenshot',
+    'screenshot',
+    'create count_window reconstruction',
+    'screenshot',
+    'screenshot',
+    'destroy count_window reconstruction',
+    'mode Interface',
+    'mode nil',
+    'message H3UI parity: captured 1 of 1 layouts.',
+    'mode nil',
+    'hud true',
+    'H3UIParityUnpause',
+  }, '|')
+  assert(callsText() == expected, callsText())
+end
 
-  local created = firstIndexOf 'create text_input reconstruction'
-  assert(created and created > closed)
+local function testSaysWhatEachStepWaitsFor()
+  reset()
+  Parity.run { layouts = { 'count_window' } }
+  runUntil(function() return #tracesOf('prompt', 'show') == 2 end, 'the request to click')
+  click()
+  runUntil(function() return #tracesOf('prompt', 'show') == 3 end, 'the request to close')
+  closeByHand()
+  finishRun()
 
-  for index = 1, #calls do
-    local call = calls[index]
-    assert(call ~= 'mode ChargenName none' and call ~= 'mode ChargenName all', call)
-    if index ~= opened then assert(call ~= 'mode ChargenName', 'the dialog was opened twice') end
-    if index > opened and index < closed then
-      assert(call ~= 'mode nil', 'the mode was cleared under the open dialog')
-    end
+  local prompts = tracesOf('prompt', 'show')
+  local steps = {}
+  for index = 1, #prompts do
+    assert(prompts[index].layout == 'count_window')
+    steps[index] = prompts[index].step
   end
+  assert(TableConcat(steps, '|') == 'capture|click|escape|capture')
+end
+
+local function testOpensADialogOnceAndWaitsForItToClose()
+  reset()
+  reconstruct 'text_input'
+  Parity.run { layouts = { 'text_input' } }
+  runUntil(function() return shots() == 4 end, 'the vanilla captures')
+  runUntil(
+    function()
+      return lastStatus()
+        == 'text_input: Type a name and click OK. Click through any window that follows.'
+    end,
+    'the request to close the dialog'
+  )
+  waitsWithoutCapturing()
+
+  -- Another character creation window follows, and the run waits for that one too.
+  pendingModes[#pendingModes + 1] = 'ChargenRace'
+  waitsWithoutCapturing()
+
+  closeByHand()
+  finishRun()
+
+  assert(firstIndexOf 'mode ChargenName' == lastIndexOf 'mode ChargenName')
+  assert(firstIndexOf 'mode ChargenName' == 5)
+  assert(
+    shotTraces()
+      == 'text_input baseline 1|text_input baseline 2|text_input vanilla 1|text_input vanilla 2|text_input h3 1|text_input h3 2'
+  )
 end
 
 local function testLeavesAnOpenDialogItsModeWhenStopped()
   reset()
-  start { layouts = { 'text_input' }, settleFrames = 1 }
-  pressInsert()
-  for _ = 1, 200 do
-    if firstIndexOf 'mode ChargenName' then break end
-    waitSeconds(1)
-  end
+  Parity.run { layouts = { 'text_input' } }
+  runUntil(function() return shots() == 4 end, 'the vanilla captures')
+  frames(30)
 
-  local opened = firstIndexOf 'mode ChargenName'
-  assert(opened, 'the dialog never opened')
-
+  local before = #calls
   Parity.stop()
-  for index = opened + 1, #calls do
-    assert(calls[index] ~= 'mode nil', 'the mode was cleared under the open dialog')
-  end
-  assert(calls[#calls - 2] == 'hud true')
-  assert(calls[#calls - 1] == 'H3UIParityUnpause')
-  assert(
-    calls[#calls] == 'message text_input is still open. Type a name and click OK.',
-    calls[#calls]
-  )
+
+  assert(calls[before + 1] == 'hud true', callsText())
+  assert(calls[before + 2] == 'H3UIParityUnpause')
+  assert(calls[before + 3] == 'message text_input is still open. Type a name and click OK.')
+  assert(statusShown == 0)
+
+  closeByHand()
+  frames(1)
 end
 
-local function testSkipsADialogWithNoClosingSteps()
+local function testSkipsWhatItHasNoWayToCapture()
   reset()
-  start { layouts = { 'chargen_race' }, settleFrames = 1 }
+  Parity.run { layouts = { 'chargen_race', 'container_window', 'wait_dialog' } }
   finishRun()
 
-  assert(shotTraces() == '', shotTraces())
-  assert(not firstIndexOf 'mode ChargenRace')
-  assert(not firstIndexOf 'mode ChargenRace all')
-  assert(not firstIndexOf 'mode ChargenRace none')
+  local skipped = tracesOf('layout', 'skip')
+  assert(#skipped == 2)
+  assert(skipped[1].layout == 'container_window' and skipped[1].reason == 'no menu to open it from')
+  assert(skipped[2].layout == 'chargen_race' and skipped[2].reason == 'no closing steps')
+  assert(shotTraces():find('wait_dialog vanilla 2', 1, true))
+end
 
-  local skipped
-  for index = 1, #traces do
-    local trace = traces[index]
-    if trace.event == 'layout' then
-      assert(trace.phase == 'skip', trace.phase)
-      skipped = trace
-    end
-  end
-  assert(skipped and skipped.layout == 'chargen_race' and skipped.reason == 'no closing steps')
+local function testGivesBackTheWindowsWhenStopped()
+  reset()
+  Parity.run { layouts = { 'count_window' } }
+  runUntil(
+    function() return lastStatus() == 'count_window: Click the stack of five Ash Yams.' end,
+    'the request to click'
+  )
+
+  local before = #calls
+  Parity.stop()
+
+  assert(calls[before + 1] == 'mode Interface')
+  assert(calls[before + 2] == 'mode nil')
+  assert(calls[before + 3] == 'hud true')
+  assert(calls[before + 4] == 'H3UIParityUnpause')
+  assert(statusShown == 0)
+  frames(2)
+end
+
+local function testLeavesTheGameUsableWhenARunFails()
+  reset()
+  reconstructions.messagebox = function() error 'no themes' end
+  Parity.run { layouts = { 'messagebox' } }
+  finishRun()
+
+  local failure = tracesOf('run', 'error')[1]
+  assert(failure.reason:find('no themes', 1, true))
+  assert(calls[#calls]:find('message H3UI parity stopped on an error: ', 1, true) == 1)
+  assert(calls[#calls - 1] == 'H3UIParityUnpause')
+  assert(calls[#calls - 2] == 'hud true')
+  assert(statusShown == 0)
 end
 
 local function testRecordsTheConditions()
   reset()
-  start { layouts = { 'messagebox' }, messageSeconds = 12, settleFrames = 3 }
-  pressInsert()
+  Parity.run { layouts = { 'wait_dialog' }, settleSeconds = 0.3, shotSeconds = 2 }
+  frames(1)
 
   local recorded = {}
-  for index = 1, #traces do
-    local trace = traces[index]
-    if trace.event == 'conditions' then
-      for key, value in next, trace do
-        recorded[key] = value
-      end
+  local conditions = tracesOf('conditions', 'record')
+  for index = 1, #conditions do
+    for key, value in next, conditions[index] do
+      recorded[key] = value
     end
   end
 
-  assert(recorded.screen == '1280x720')
-  assert(recorded.windowsLayer == '1280x720')
+  assert(recorded.screen == '1280x720' and recorded.windowsLayer == '1280x720')
   assert(
     recorded.content
       == 'builtin.omwscripts;morrowind.esm;tribunal.esm;bloodmoon.esm;h3-parity.omwscripts'
   )
   assert(recorded.apiRevision == 160)
   assert(recorded.messageTimePerChar == 0.1)
-  assert(recorded.messageSeconds == 12 and recorded.settleFrames == 3)
+  assert(recorded.settleSeconds == 0.3 and recorded.shotSeconds == 2)
 
   Parity.stop()
+  frames(2)
 end
 
 testRefusesUnexpectedContent()
-testWaitsForInsertBeforeStarting()
-testCapturesAModeTwicePerVariant()
-testWaitsForTheScreenshotMessage()
-testShowsTheMessageAndItsReconstruction()
-testWaitsForOkOnAnInteractiveMessage()
-testRunsTheWorldOnlyWhileAStepIsFollowedByHand()
-testGivesBackTheWindowsItHid()
+testStartsAtOnceWithNoMenuOpen()
+testWaitsForTheConsoleToClose()
+testCapturesAModeOverABareBaseline()
+testKeepsTheStatusLineOutOfEveryCapture()
+testLeavesTheEngineTimeToWriteEachCapture()
+testGoesOnWhenAModeDoesNotOpen()
+testShowsAMessageWithTheHud()
+testWaitsOutTheMessageBeforeItsReconstruction()
+testWatchesTheWorldPauseForAnInteractiveMessage()
+testFailsAnInteractiveMessageThatDoesNotOpen()
+testTakesAClickAsTheSignThatAWindowIsOpen()
+testSaysWhatEachStepWaitsFor()
+testOpensADialogOnceAndWaitsForItToClose()
+testLeavesAnOpenDialogItsModeWhenStopped()
+testSkipsWhatItHasNoWayToCapture()
 testGivesBackTheWindowsWhenStopped()
 testLeavesTheGameUsableWhenARunFails()
-testOpensADialogOnceAndHasItClosedByHand()
-testLeavesAnOpenDialogItsModeWhenStopped()
-testSkipsADialogWithNoClosingSteps()
 testRecordsTheConditions()
 
 print 'H3UI parity capture tests passed'

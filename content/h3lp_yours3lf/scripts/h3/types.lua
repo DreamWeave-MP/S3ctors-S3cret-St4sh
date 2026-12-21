@@ -917,8 +917,8 @@
 
 ---@class H3UI.ParityCaptureOptions
 ---@field layouts? string[] Only these layouts, in manifest order; every layout when absent.
----@field messageSeconds? number Real seconds to wait after each capture for its message box to close.
----@field settleFrames? integer Frames between opening a window and capturing it.
+---@field settleSeconds? number Real seconds between a change to the screen and its capture.
+---@field shotSeconds? number Real seconds the engine is left to write each capture.
 
 ---@class H3UI.ParityManifestEntry
 ---@field group 'main'|'dialogue'|'services'|'chargen'|'system'|'overlays'
@@ -930,10 +930,10 @@
 
 ---@class H3UI.ParityOpens
 ---@field closes? string How a dialog is closed by hand; the fixture skips a dialog without it.
----@field inMode? string
+---@field inMode? string The mode the window opens from; the fixture skips a manual entry without it.
 ---@field kind 'mode'|'dialog'|'message'|'interactiveMessage'|'hud'|'manual'
 ---@field mode? string
----@field steps? string
+---@field steps? string The click that opens a manual entry's window.
 ---@field text? string
 ---@field windows? string[]
 

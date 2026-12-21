@@ -7,14 +7,15 @@
 --   mode: I.UI.setMode(mode, { windows = windows }).
 --   dialog: I.UI.setMode(mode), for a character creation dialog. The engine removes one only when
 --     it is clicked through (apps/openmw/mwgui/charactercreation.cpp), so the fixture opens it
---     once and waits while it is closed by hand, following closes. An entry with no closes is
---     skipped.
---   message: ui.showMessage(text), with no UI mode.
+--     once and waits until its mode has gone, while it is closed by hand following closes. An
+--     entry with no closes is skipped.
+--   message: ui.showMessage(text), with no UI mode and the HUD showing.
 --   interactiveMessage: I.UI.showInteractiveMessage(text); with inMode, inside that mode, which
 --     makes the engine load the _notransp layout (apps/openmw/mwgui/messagebox.cpp). The box
---     stays until OK is clicked, so the fixture waits for Insert after each capture.
+--     stays until OK is clicked by hand.
 --   hud: the HUD, with no UI mode.
---   manual: no Lua call opens it; the fixture waits while steps are followed by hand.
+--   manual: no Lua call opens it. The fixture opens inMode, with windows when given, and
+--     captures on the click that steps asks for. An entry with no inMode is skipped.
 -- state: what the game needs before the window opens.
 -- masks: widgets of the layout whose rectangles every diff leaves out: content the engine renders
 --   itself (character preview, maps, typeset pages), or that changes between two captures.
@@ -249,7 +250,12 @@ return {
   {
     layout = 'count_window',
     group = 'services',
-    opens = { kind = 'manual', steps = 'In the inventory, drag the stack of five Ash Yams.' },
+    opens = {
+      kind = 'manual',
+      inMode = 'Interface',
+      windows = { 'Inventory' },
+      steps = 'Click the stack of five Ash Yams.',
+    },
     state = 'Exactly five Ash Yams in the inventory: player->additem ingred_ash_yam_01 5.',
     masks = { 'ItemEdit' },
     status = 'fixture',
@@ -401,7 +407,7 @@ return {
   {
     layout = 'confirmation_dialog',
     group = 'system',
-    opens = { kind = 'manual', steps = 'In the main menu, choose Exit.' },
+    opens = { kind = 'manual', inMode = 'MainMenu', steps = 'Click Exit.' },
     state = 'A loaded game after character creation.',
     masks = {},
     status = 'fixture',

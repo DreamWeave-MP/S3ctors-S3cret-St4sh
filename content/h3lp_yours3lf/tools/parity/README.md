@@ -60,29 +60,42 @@ The manifest test holds it to the metrics module:
 ```text
 luap
 I.H3UIParity.run()
-I.H3UIParity.run { layouts = { 'messagebox', 'wait_dialog' }, messageSeconds = 15, settleFrames = 10 }
+I.H3UIParity.run { layouts = { 'messagebox', 'wait_dialog' }, settleSeconds = 0.5, shotSeconds = 1 }
 ```
 
-The run starts when you close the console and press Insert. It then:
+Leave `notify on saved screenshot` off in `settings.cfg`, as it is by default: its message box
+would be in the next capture.
+
+The run waits for the console and every menu to close. It then:
 
 1. **Checks the content list.** It refuses to run with anything loaded besides the three vanilla
-   masters, `H3lp Yours3lf.esp`, `h3-parity.omwscripts`, and the `builtin.omwscripts` the engine
+   masters, `H3lp Yours3lf.esp`, the fixture's own files, and the `builtin.omwscripts` the engine
    always adds.
 2. **Records the conditions** as `S3TRACE` lines: screen and Windows layer size, API revision,
    content list, `fMessageTimePerChar`, and its own timings.
 3. **Freezes the scene:** it pauses the world and hides the HUD.
-4. **Captures each layout in the manifest** three ways, each twice:
-   - **baseline:** the same UI mode with no windows;
+4. **Shows a status line** at the top of the screen: the layout it is on, and anything it needs
+   from you. The line is taken down for every capture.
+5. **Captures each layout** three ways, each twice:
+   - **baseline:** the screen without the window;
    - **vanilla:** the engine's window;
    - **h3:** the H3UI reconstruction over the baseline, where one exists.
 
-   Every capture opens the window afresh, waits `settleFrames` frames, writes a `capture`/`shot`
-   trace line, calls `debug.takeScreenshot()`, and closes the window again.
-5. **Hands manual layouts to you.** It runs the world, announces the steps, waits for Insert,
-   then pauses the world again to capture.
-6. **Has you close character creation dialogs.** It captures the baseline with no UI mode, opens
-   the dialog once for both vanilla captures, announces how to close it, and waits for Insert.
-   An entry with no closing steps yet is skipped, with a `layout`/`skip` trace line.
+   It waits `settleSeconds` before a capture, writes a `capture`/`shot` trace line, calls
+   `debug.takeScreenshot()`, and leaves the engine `shotSeconds` to write the file.
+6. **Asks for what no Lua call can do,** and goes on when the game shows that it was done:
+   - **a character creation dialog:** close it as the line says. The run goes on when the
+     dialog's UI mode has gone.
+   - **an interactive message:** click OK. The run goes on when the engine stops pausing the
+     world for it.
+   - **a window only a click opens** (`manual`): the fixture opens the menu, and captures on the
+     click the line asks for. Then press Escape until the menu closes.
+
+   Every request is also a `prompt`/`show` trace line that names its `step` and `layout`, for a
+   script that drives the game.
+7. **Goes on past a window that does not open.** The layout gets a `layout`/`fail` trace line
+   with the reason. A dialog entry with no closing steps, or a manual entry with no menu to open
+   it from, gets a `layout`/`skip` line.
 
 A run that is stopped, or that fails, gives back the windows it hid, shows the HUD, runs the world
 again and says why on screen. A dialog that is open at that moment keeps its mode, so it can still
@@ -95,15 +108,25 @@ Engine limits it works around, all at the metrics' engine commit:
 - **Lua cannot see the screenshots folder.** The fixture cannot wait for a file. The engine logs
   `<path> has been saved` for each screenshot, and the differ pairs those lines with the
   fixture's `shot` lines in `openmw.log`.
-- **Every screenshot puts up its own message box.** It stays for its length times
-  `fMessageTimePerChar`, so no capture starts until `messageSeconds` have passed since the last
-  one.
-- **An interactive message box stays until OK is clicked,** and Lua cannot close it. The fixture
-  waits for Insert after each one.
+- **The engine writes one screenshot at a time,** and drops a request made while it is writing.
+  That is what `shotSeconds` is for.
+- **A message box shows only with the HUD,** and stays for its length times
+  `fMessageTimePerChar`. So the `message` layout has the HUD in all three variants, and the
+  fixture waits the box out, HUD hidden, before the reconstruction.
+- **The engine reports nothing when an interactive message opens or closes,** and Lua cannot
+  close one. It does pause the world. The fixture stops time instead of pausing while one is up,
+  and watches the engine's own pause. The scene moves once when it does, so that layout's
+  baseline is captured after the message has gone.
+- **The engine reports nothing when a window opens from a menu,** such as the count window or
+  the exit confirmation. The click that opens it is the only sign. A menu also lights the button
+  under the cursor once it has been clicked, so the baseline is captured after the click, and
+  the differ takes the largest change as the window.
 - **A character creation dialog stays until it is clicked through.** Clearing its UI mode leaves
   it on screen, modal and out of reach, where it keeps every other menu shut; setting the mode
   again makes a second one (`apps/openmw/mwgui/charactercreation.cpp`). Clicking through one
   changes the character, and moves character creation on, so capture them in a new game.
+- **A mode set with an empty window list is not the mode without its window.** Rest mode draws an
+  empty frame that way. The baseline is the screen with no mode at all.
 - **Lua cannot tell whether a UI replacer is loaded from a data folder.** Only the content list is
   checked; the rest is a capture condition you set by hand.
 

@@ -5,33 +5,41 @@ local core = require 'openmw.core'
 local input = require 'openmw.input'
 local openmwDebug = require 'openmw.debug'
 local ui = require 'openmw.ui'
+local util = require 'openmw.util'
 
 local manifest = require 'scripts.h3.parity.manifest'
 local reconstructions = require 'scripts.h3.parity.reconstructions'
 local trace = require 'scripts.s3.fixtures.trace'
 
-local CoroutineCreate, CoroutineResume, CoroutineStatus, CoroutineYield, MathMax, StrFormat, TableConcat, ToString =
+local CoroutineCreate, CoroutineResume, CoroutineStatus, CoroutineYield, MathCeil, StrFormat, TableConcat, ToString =
   coroutine.create,
   coroutine.resume,
   coroutine.status,
   coroutine.yield,
-  math.max,
+  math.ceil,
   string.format,
   table.concat,
   tostring
 
-local ContentFiles, GetGmst, GetRealTime, IsKeyPressed =
-  core.contentFiles, core.getGMST, core.getRealTime, input.isKeyPressed
-
-local InfoColor, InsertKey = ui.CONSOLE_COLOR.Info, input.KEY.Insert
+local ContentFiles, GetGmst, GetRealTime, IsMouseButtonPressed, IsWorldPaused, Vector2 =
+  core.contentFiles,
+  core.getGMST,
+  core.getRealTime,
+  input.isMouseButtonPressed,
+  core.isWorldPaused,
+  util.vector2
 
 local Fixture, Context = 'h3ui_parity', 'player'
-local Attempts, DefaultMessageSeconds, DefaultSettleFrames = 2, 15, 10
----@type H3UI.ParityVariant[]
-local Variants = { 'baseline', 'vanilla', 'h3' }
-local EmptyOptions, NoWindows = {}, {}
-local DialogClose =
-  'Close %s: %s Click through any character creation window that follows, then press Insert.'
+local Attempts, LeftButton = 2, 1
+local DefaultSettleSeconds, DefaultShotSeconds = 0.5, 1
+-- How long a window the fixture opens, or a pause it asks for, may take to show.
+local OpenSeconds = 5
+-- A wait lasts at least this many frames, however short: takeScreenshot captures a later frame,
+-- and a change to the screen shows a frame after it is made.
+local LeastFrames = 5
+-- How long the status line stays away after a capture, so the captured frame never holds it.
+local ClearSeconds = 0.25
+local EmptyOptions = {}
 
 -- The engine adds builtin.omwscripts before every configured file (apps/openmw/main.cpp).
 local AllowedContent = {
@@ -44,18 +52,27 @@ local AllowedContent = {
 }
 
 local sequence = 0
-local quietUntil = 0
-local messageSeconds = DefaultMessageSeconds
-local settleFrames = DefaultSettleFrames
+local settleSeconds = DefaultSettleSeconds
+local shotSeconds = DefaultShotSeconds
 local hudWasVisible = true
 
 ---@type thread?
 local runner
 ---@type openmw.ui.Element?
 local reconstruction
+---@type openmw.ui.Element?
+local status
+---@type string?
+local statusText
+-- The UI mode on top, as the engine last reported it.
+---@type string?
+local currentMode
 -- The mode last set with a window list, while its other windows are still disabled.
 ---@type string?
 local limitedMode
+-- The line that says which layout is being captured, shown again once a step by hand is done.
+---@type string?
+local progressText
 -- The character creation dialog that is on screen until it is closed by hand.
 ---@type H3UI.ParityManifestEntry?
 local openDialog
@@ -76,82 +93,119 @@ local function emit(event, phase, fields)
   trace.emit(line)
 end
 
----@param frames integer
----@return nil
-local function waitFrames(frames)
-  for _ = 1, frames do
+---@param done fun(): boolean
+---@param seconds? number Give up after this long; wait without end when absent.
+---@return boolean reached
+local function waitFor(done, seconds)
+  local deadline = seconds and GetRealTime() + seconds
+  while not done() do
+    if deadline and GetRealTime() >= deadline then return false end
     CoroutineYield()
   end
+
+  return true
 end
 
----@return nil
-local function waitQuiet()
-  while GetRealTime() < quietUntil do
-    CoroutineYield()
-  end
-end
-
----@return nil
-local function waitInsert()
-  local wasDown = IsKeyPressed(InsertKey)
-  while true do
-    CoroutineYield()
-
-    local down = IsKeyPressed(InsertKey)
-    if down and not wasDown then return end
-
-    wasDown = down
-  end
-end
-
--- A message box stays for its length times fMessageTimePerChar (apps/openmw/mwgui/messagebox.cpp),
--- and the screenshot's own "saved as" box is one too. No capture starts before both have closed.
 ---@param seconds number
 ---@return nil
-local function expectMessage(seconds) quietUntil = MathMax(quietUntil, GetRealTime() + seconds) end
+local function waitSeconds(seconds)
+  local deadline = GetRealTime() + seconds
+  local frames = 0
+  repeat
+    CoroutineYield()
+    frames = frames + 1
+  until frames >= LeastFrames and GetRealTime() >= deadline
+end
 
----@param text string
----@return nil
-local function expectMessageText(text) expectMessage(#text * GetGmst 'fMessageTimePerChar' + 1) end
+---@return boolean
+local function noMode() return currentMode == nil end
 
----@param text string
+---@return boolean
+local function worldRuns() return not IsWorldPaused() end
+
+---@return boolean
+local function leftButtonUp() return not IsMouseButtonPressed(LeftButton) end
+
+---@return boolean
+local function leftButtonDown() return IsMouseButtonPressed(LeftButton) end
+
 ---@return nil
-local function announce(text)
-  ui.showMessage(text)
-  ui.printToConsole(text, InfoColor)
-  expectMessageText(text)
-  emit('announce', 'show', { text = text })
+local function waitClick()
+  waitFor(leftButtonUp)
+  waitFor(leftButtonDown)
+  waitFor(leftButtonUp)
+end
+
+---@return nil
+local function hideStatus()
+  if not status then return end
+
+  status:destroy()
+  status = nil
+end
+
+-- The run's one line of instructions. It lies over every window and stays until the step it asks
+-- for is done; message boxes would not do, as they go with the HUD and after a few seconds.
+---@return nil
+local function drawStatus()
+  hideStatus()
+  if not statusText then return end
+
+  local templates = I.MWUI.templates
+  status = ui.create {
+    layer = 'Notification',
+    name = 'H3UIParityStatus',
+    type = ui.TYPE.Container,
+    template = templates.boxSolid,
+    props = {
+      anchor = Vector2(0.5, 0),
+      position = Vector2(0, 24),
+      relativePosition = Vector2(0.5, 0),
+    },
+    content = ui.content {
+      {
+        template = templates.padding,
+        content = ui.content {
+          { type = ui.TYPE.Text, template = templates.textNormal, props = { text = statusText } },
+        },
+      },
+    },
+  }
+end
+
+---@param step string What the line waits for: capture, close, click, escape, ok, wait or done.
+---@param text string
+---@param layout? string
+---@return nil
+local function say(step, text, layout)
+  statusText = text
+  drawStatus()
+
+  local fields = { step = step, text = text }
+  if layout then fields.layout = layout end
+  emit('prompt', 'show', fields)
+end
+
+---@param entry H3UI.ParityManifestEntry
+---@return nil
+local function sayCapturing(entry)
+  if progressText then say('capture', progressText, entry.layout) end
 end
 
 ---@param entry H3UI.ParityManifestEntry
 ---@param variant H3UI.ParityVariant
----@param attempt integer
 ---@return nil
-local function shoot(entry, variant, attempt)
-  waitFrames(settleFrames)
-  emit('capture', 'shot', { attempt = attempt, layout = entry.layout, variant = variant })
-  openmwDebug.takeScreenshot()
-  expectMessage(messageSeconds)
-
-  -- takeScreenshot captures the next frame, so the window stays up a little longer.
-  waitFrames(settleFrames)
-end
-
----@param entry H3UI.ParityManifestEntry
----@return string?
-local function backgroundMode(entry)
-  local opens = entry.opens
-  if opens.kind == 'mode' then return opens.mode end
-
-  return opens.inMode
-end
-
----@param mode string
----@param windows string[]
----@return nil
-local function setLimitedMode(mode, windows)
-  I.UI.setMode(mode, { windows = windows })
-  limitedMode = mode
+local function shoot(entry, variant)
+  for attempt = 1, Attempts do
+    hideStatus()
+    waitSeconds(settleSeconds)
+    emit('capture', 'shot', { attempt = attempt, layout = entry.layout, variant = variant })
+    openmwDebug.takeScreenshot()
+    waitSeconds(ClearSeconds)
+    drawStatus()
+    -- The engine writes one screenshot at a time, and drops a request made while it is writing.
+    waitSeconds(shotSeconds)
+  end
 end
 
 -- setMode with a window list disables the mode's other windows until a mode is next set without
@@ -164,62 +218,26 @@ local function clearModes()
   I.UI.setMode()
 end
 
----@param entry H3UI.ParityManifestEntry
----@return nil
-local function showBackground(entry)
-  local mode = backgroundMode(entry)
-  if mode then
-    setLimitedMode(mode, NoWindows)
+---@param mode string
+---@param windows? string[]
+---@return boolean opened
+local function openMode(mode, windows)
+  if windows then
+    I.UI.setMode(mode, { windows = windows })
+    limitedMode = mode
   else
-    I.UI.setMode()
+    I.UI.setMode(mode)
   end
+
+  return waitFor(function() return currentMode == mode end, OpenSeconds)
 end
 
----@param entry H3UI.ParityManifestEntry
----@return nil
-local function showVanilla(entry)
-  local opens = entry.opens
-  local kind = opens.kind
-
-  if kind == 'mode' then
-    if opens.windows then
-      setLimitedMode(opens.mode, opens.windows)
-    else
-      I.UI.setMode(opens.mode, EmptyOptions)
-    end
-  elseif kind == 'message' then
-    I.UI.setMode()
-    ui.showMessage(opens.text)
-    expectMessageText(opens.text)
-  elseif kind == 'interactiveMessage' then
-    showBackground(entry)
-    I.UI.showInteractiveMessage(opens.text)
-  elseif kind == 'hud' then
-    I.UI.setMode()
-    I.UI.setHudVisibility(true)
-  end
-end
-
----@param entry H3UI.ParityManifestEntry
----@return nil
-local function closeVanilla(entry)
-  local kind = entry.opens.kind
-
-  if kind == 'mode' then
-    clearModes()
-  elseif kind == 'interactiveMessage' then
-    announce 'Click OK, then press Insert.'
-    waitInsert()
-    clearModes()
-  elseif kind == 'hud' then
-    I.UI.setHudVisibility(false)
-  end
-end
-
----@param entry H3UI.ParityManifestEntry
----@return nil
-local function showReconstruction(entry)
-  reconstruction = ui.create(reconstructions[entry.layout](entry))
+---@return boolean closed
+local function closeModes()
+  clearModes()
+  -- The engine reports the modes a frame later, so the mode on record is still the one closed.
+  waitSeconds(0)
+  return waitFor(noMode, OpenSeconds)
 end
 
 ---@return nil
@@ -230,111 +248,189 @@ local function destroyReconstruction()
   reconstruction = nil
 end
 
----@param entry H3UI.ParityManifestEntry
----@param variant H3UI.ParityVariant
----@return nil
-local function showVariant(entry, variant)
-  if variant == 'vanilla' then return showVanilla(entry) end
-
-  showBackground(entry)
-  if variant == 'h3' then showReconstruction(entry) end
-end
-
----@param entry H3UI.ParityManifestEntry
----@param variant H3UI.ParityVariant
----@return nil
-local function closeVariant(entry, variant)
-  if variant == 'vanilla' then return closeVanilla(entry) end
-
-  destroyReconstruction()
-  clearModes()
-end
-
----@param entry H3UI.ParityManifestEntry
----@return nil
-local function captureAutomatically(entry)
-  for index = 1, #Variants do
-    local variant = Variants[index]
-
-    if variant ~= 'h3' or reconstructions[entry.layout] then
-      for attempt = 1, Attempts do
-        waitQuiet()
-        showVariant(entry, variant)
-        shoot(entry, variant, attempt)
-        closeVariant(entry, variant)
-      end
-    end
-  end
-end
-
--- The reconstruction over the screen as it stands, for a layout whose baseline has no mode.
+-- The reconstruction over the screen as it stands, which is the screen the baseline captured.
 ---@param entry H3UI.ParityManifestEntry
 ---@return nil
 local function captureReconstruction(entry)
-  if not reconstructions[entry.layout] then return end
+  local build = reconstructions[entry.layout]
+  if not build then return end
 
-  for attempt = 1, Attempts do
-    waitQuiet()
-    showReconstruction(entry)
-    shoot(entry, 'h3', attempt)
-    destroyReconstruction()
-  end
+  reconstruction = ui.create(build(entry))
+  shoot(entry, 'h3')
+  destroyReconstruction()
 end
 
--- No Lua call opens these windows, and the player cannot act while the world is paused, so the
--- world runs while the steps are followed by hand and pauses again for each capture.
+---@param mode string
+---@return string
+local function didNotOpen(mode) return StrFormat('%s did not open', mode) end
+
 ---@param entry H3UI.ParityManifestEntry
----@return nil
-local function captureByHand(entry)
-  for attempt = 1, Attempts do
-    waitQuiet()
-    core.sendGlobalEvent 'H3UIParityUnpause'
-    announce(StrFormat('Open %s: %s Then press Insert.', entry.layout, entry.opens.steps))
-    waitInsert()
+---@return string? failure
+local function captureMode(entry)
+  local opens = entry.opens
 
-    core.sendGlobalEvent 'H3UIParityPause'
-    waitQuiet()
-    shoot(entry, 'vanilla', attempt)
+  shoot(entry, 'baseline')
+  if not openMode(opens.mode, opens.windows) then return didNotOpen(opens.mode) end
 
-    announce(StrFormat('Close %s, then press Insert.', entry.layout))
-    waitInsert()
-  end
-
-  for attempt = 1, Attempts do
-    waitQuiet()
-    shoot(entry, 'baseline', attempt)
-  end
+  shoot(entry, 'vanilla')
+  if not closeModes() then return StrFormat('%s did not close', opens.mode) end
 
   captureReconstruction(entry)
 end
 
 -- The engine removes a character creation dialog only when the player clicks through it
 -- (apps/openmw/mwgui/charactercreation.cpp). Setting no mode leaves it on screen, modal and out of
--- reach, where it keeps every other menu shut; setting its mode again makes a second one. So no
--- mode stands in for the baseline, the dialog opens once for both vanilla captures, and it is
--- closed by hand.
+-- reach, where it keeps every other menu shut; setting its mode again makes a second one. So the
+-- dialog opens once, and the run goes on when the engine reports that its mode has gone.
 ---@param entry H3UI.ParityManifestEntry
----@return nil
+---@return string? failure
 local function captureDialog(entry)
-  clearModes()
-  for attempt = 1, Attempts do
-    waitQuiet()
-    shoot(entry, 'baseline', attempt)
-  end
+  local opens = entry.opens
 
-  waitQuiet()
-  I.UI.setMode(entry.opens.mode)
+  shoot(entry, 'baseline')
+  if not openMode(opens.mode) then return didNotOpen(opens.mode) end
+
   openDialog = entry
-  for attempt = 1, Attempts do
-    waitQuiet()
-    shoot(entry, 'vanilla', attempt)
-  end
-
-  announce(StrFormat(DialogClose, entry.layout, entry.opens.closes))
-  waitInsert()
+  shoot(entry, 'vanilla')
+  say(
+    'close',
+    StrFormat('%s: %s Click through any window that follows.', entry.layout, opens.closes),
+    entry.layout
+  )
+  waitFor(noMode)
   openDialog = nil
+  sayCapturing(entry)
 
   captureReconstruction(entry)
+end
+
+-- A message box shows only with the HUD (apps/openmw/mwgui/windowmanagerimp.cpp, setHudVisibility),
+-- so the HUD is in all three variants. A hidden box still runs out its time.
+---@param entry H3UI.ParityManifestEntry
+---@return string? failure
+local function captureMessage(entry)
+  local text = entry.opens.text --[[@as string]]
+  local seconds = #text * GetGmst 'fMessageTimePerChar' + 1
+
+  I.UI.setHudVisibility(true)
+  shoot(entry, 'baseline')
+  ui.showMessage(text)
+  shoot(entry, 'vanilla')
+  I.UI.setHudVisibility(false)
+
+  say(
+    'wait',
+    StrFormat('%s: waiting %d seconds for the message box to go.', entry.layout, MathCeil(seconds)),
+    entry.layout
+  )
+  waitSeconds(seconds)
+  sayCapturing(entry)
+
+  I.UI.setHudVisibility(true)
+  captureReconstruction(entry)
+  I.UI.setHudVisibility(false)
+end
+
+-- An interactive message is no UI mode, and the engine reports nothing when it opens or closes.
+-- It does pause the world. So outside a mode the fixture stops time instead of pausing, and
+-- watches the engine's own pause. Inside a mode the mode pauses as well, and only the click on OK
+-- can be seen.
+--
+-- The scene moves once when the pause gives way to stopped time, so the baseline is captured
+-- after the message has gone, beside the reconstruction.
+---@param entry H3UI.ParityManifestEntry
+---@return string? failure
+local function captureInteractiveMessage(entry)
+  local opens = entry.opens
+  local mode = opens.inMode
+
+  if mode then
+    if not openMode(mode) then return didNotOpen(mode) end
+  else
+    core.sendGlobalEvent 'H3UIParityHold'
+    if not waitFor(worldRuns, OpenSeconds) then return 'the world stayed paused' end
+  end
+
+  I.UI.showInteractiveMessage(opens.text)
+  if not mode and not waitFor(IsWorldPaused, OpenSeconds) then
+    core.sendGlobalEvent 'H3UIParityPause'
+    return 'the message did not open'
+  end
+
+  shoot(entry, 'vanilla')
+  say('ok', StrFormat('%s: click OK.', entry.layout), entry.layout)
+
+  if mode then
+    waitClick()
+  else
+    waitFor(worldRuns)
+    core.sendGlobalEvent 'H3UIParityPause'
+    waitFor(IsWorldPaused, OpenSeconds)
+  end
+
+  sayCapturing(entry)
+  shoot(entry, 'baseline')
+  captureReconstruction(entry)
+  if mode and not closeModes() then return StrFormat('%s did not close', mode) end
+end
+
+---@param entry H3UI.ParityManifestEntry
+---@return string? failure
+local function captureHud(entry)
+  shoot(entry, 'baseline')
+  I.UI.setHudVisibility(true)
+  shoot(entry, 'vanilla')
+  I.UI.setHudVisibility(false)
+
+  captureReconstruction(entry)
+end
+
+-- No Lua call opens these windows, and the engine reports nothing when one opens. The fixture
+-- opens the menu the window belongs to and takes the click that opens it as its sign. Escape
+-- closes the window and then the menu, and the engine does report the menu closing.
+--
+-- A menu draws differently once it has been clicked: the button under the cursor is lit. So the
+-- baseline is captured after the click, beside the reconstruction, with the menu opened afresh.
+---@param entry H3UI.ParityManifestEntry
+---@return string? failure
+local function captureByHand(entry)
+  local opens = entry.opens
+  local mode = opens.inMode --[[@as string]]
+
+  if not openMode(mode, opens.windows) then return didNotOpen(mode) end
+  say('click', StrFormat('%s: %s', entry.layout, opens.steps), entry.layout)
+  waitClick()
+  shoot(entry, 'vanilla')
+
+  say('escape', StrFormat('%s: press Escape until the menu closes.', entry.layout), entry.layout)
+  waitFor(noMode)
+  sayCapturing(entry)
+
+  if not openMode(mode, opens.windows) then return didNotOpen(mode) end
+  shoot(entry, 'baseline')
+  captureReconstruction(entry)
+
+  if not closeModes() then return StrFormat('%s did not close', mode) end
+end
+
+---@type table<string, fun(entry: H3UI.ParityManifestEntry): string?>
+local CaptureByKind = {
+  dialog = captureDialog,
+  hud = captureHud,
+  interactiveMessage = captureInteractiveMessage,
+  manual = captureByHand,
+  message = captureMessage,
+  mode = captureMode,
+}
+
+-- Why the fixture cannot capture a layout as its manifest entry stands.
+---@param entry H3UI.ParityManifestEntry
+---@return string? reason
+local function skipReason(entry)
+  local opens = entry.opens
+
+  if opens.kind == 'dialog' and not opens.closes then return 'no closing steps' end
+  if opens.kind == 'manual' and not opens.inMode then return 'no menu to open it from' end
 end
 
 ---@return nil
@@ -351,7 +447,7 @@ local function recordConditions()
   )
   emit('conditions', 'record', { content = TableConcat(ContentFiles.list, ';') })
   emit('conditions', 'record', { messageTimePerChar = GetGmst 'fMessageTimePerChar' })
-  emit('conditions', 'record', { messageSeconds = messageSeconds, settleFrames = settleFrames })
+  emit('conditions', 'record', { settleSeconds = settleSeconds, shotSeconds = shotSeconds })
 end
 
 ---@param options H3UI.ParityCaptureOptions
@@ -389,7 +485,10 @@ end
 local function finish()
   local dialog = openDialog
   openDialog = nil
+  progressText = nil
+  statusText = nil
 
+  hideStatus()
   destroyReconstruction()
   -- Clearing the mode would strand an open dialog, so its mode stays for it to be clicked through.
   if not dialog then clearModes() end
@@ -400,6 +499,49 @@ local function finish()
   if dialog then
     ui.showMessage(StrFormat('%s is still open. %s', dialog.layout, dialog.opens.closes))
   end
+end
+
+---@param entries H3UI.ParityManifestEntry[]
+---@return nil
+local function captureAll(entries)
+  if not noMode() then
+    say('close', 'H3UI parity: close the console and every menu to start.')
+    waitFor(noMode)
+  end
+
+  hudWasVisible = I.UI.isHudVisible()
+  I.UI.setHudVisibility(false)
+  core.sendGlobalEvent 'H3UIParityPause'
+  recordConditions()
+
+  local captured = 0
+  for index = 1, #entries do
+    local entry = entries[index]
+    local layout = entry.layout
+    local reason = skipReason(entry)
+
+    if reason then
+      emit('layout', 'skip', { layout = layout, reason = reason })
+    else
+      emit('layout', 'start', { layout = layout })
+      progressText =
+        StrFormat('H3UI parity, %d of %d: capturing %s. Hands off.', index, #entries, layout)
+      sayCapturing(entry)
+
+      local failure = CaptureByKind[entry.opens.kind](entry)
+      if failure then
+        emit('layout', 'fail', { layout = layout, reason = failure })
+        clearModes()
+        waitSeconds(settleSeconds)
+      else
+        captured = captured + 1
+        emit('layout', 'done', { layout = layout })
+      end
+    end
+  end
+
+  emit('run', 'done', { captured = captured, layouts = #entries })
+  ui.showMessage(StrFormat('H3UI parity: captured %d of %d layouts.', captured, #entries))
 end
 
 ---@param options? H3UI.ParityCaptureOptions
@@ -417,44 +559,12 @@ local function run(options)
     return
   end
 
-  messageSeconds = options.messageSeconds or DefaultMessageSeconds
-  settleFrames = options.settleFrames or DefaultSettleFrames
+  settleSeconds = options.settleSeconds or DefaultSettleSeconds
+  shotSeconds = options.shotSeconds or DefaultShotSeconds
+  currentMode = I.UI.getMode()
   local entries = selectEntries(options)
 
-  runner = CoroutineCreate(function()
-    announce 'H3UI parity: close the console, then press Insert to start.'
-    waitInsert()
-
-    hudWasVisible = I.UI.isHudVisible()
-    I.UI.setHudVisibility(false)
-    core.sendGlobalEvent 'H3UIParityPause'
-    recordConditions()
-
-    for index = 1, #entries do
-      local entry = entries[index]
-      local opens = entry.opens
-
-      if opens.kind == 'dialog' and not opens.closes then
-        emit('layout', 'skip', { layout = entry.layout, reason = 'no closing steps' })
-      else
-        emit('layout', 'start', { layout = entry.layout })
-
-        if opens.kind == 'manual' then
-          captureByHand(entry)
-        elseif opens.kind == 'dialog' then
-          captureDialog(entry)
-        else
-          captureAutomatically(entry)
-        end
-
-        emit('layout', 'done', { layout = entry.layout })
-      end
-    end
-
-    waitQuiet()
-    emit('run', 'done', { layouts = #entries })
-  end)
-
+  runner = CoroutineCreate(function() captureAll(entries) end)
   emit('run', 'start', { layouts = #entries })
 end
 
@@ -486,5 +596,11 @@ return {
         ui.showMessage(StrFormat('H3UI parity stopped on an error: %s', reason))
       end
     end,
+  },
+  eventHandlers = {
+    -- The engine sends this for every change of UI mode, a menu closed by hand included.
+    ---@param data { newMode?: string }
+    ---@return nil
+    UiModeChanged = function(data) currentMode = data.newMode end,
   },
 }
