@@ -192,7 +192,7 @@ local function enter(entries, candidates, depth, from, axis, forward)
     candidates, depth = narrowed, depth + 1
   end
 
-  return candidates[forward and 1 or #candidates]
+  return candidates[1]
 end
 
 ---Every control under one child of a container.
