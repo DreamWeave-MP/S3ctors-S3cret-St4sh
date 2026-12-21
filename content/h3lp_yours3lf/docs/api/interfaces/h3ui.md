@@ -239,7 +239,7 @@ local listUi = menuUi.child {
 }
 ```
 
-Build the independently-mutating subtree through the child, mount it in its own nested Element, and `listUi.setChildren()` invalidates only that Element. A scope tracks child scopes; call `listUi.destroy()` to tear down that update domain independently, or call `menuUi.destroy()` to recursively destroy it with the root surface. OpenMW detaches nested Elements rather than destroying them automatically. This is how large surfaces isolate frequently-rebuilt regions (filterable lists, grids, detail panels) without callers losing the lifetime handle for the dirty domain.
+Build the independently-mutating subtree through the child, mount it in its own nested Element, and `listUi.setChildren()` invalidates only that Element. `menuUi.isolate(function(inner) return inner.list { ... } end)` does those three steps in one call on a child scope: it returns the nested Element and the new child scope that owns it. A scope tracks child scopes; call `listUi.destroy()` to tear down that update domain independently, or call `menuUi.destroy()` to recursively destroy it with the root surface. OpenMW detaches nested Elements rather than destroying them automatically. This is how large surfaces isolate frequently-rebuilt regions (filterable lists, grids, detail panels) without callers losing the lifetime handle for the dirty domain.
 
 ## Mounting interactive UI
 

@@ -69,6 +69,26 @@ A wheel turn that cannot move the container any further is passed to the widget 
 
 `ui.setChildren(scrollLayout, children)` replaces the scrolled children, not the viewport and bar around them. Call `setContentSize` as well when the new children are a different length.
 
+## Keeping a long scroll cheap
+
+Every scroll redraws the Element the container is mounted in, and a redraw visits every widget of that Element. Put the scrolled children in a nested Element of their own and a scroll moves them without visiting them. `ui.isolate` builds one, owned by a child scope:
+
+```lua
+local area = windowUi.isolate(function(inner)
+  return inner.scroll {
+    contentSize = #rows * 20,
+    props = { size = util.vector2(240, 300) },
+    children = {
+      inner.isolate(function(content) return content.column { children = rows } end),
+    },
+  }
+end)
+```
+
+`area` is an Element: place it among a layout's children. The outer `isolate` keeps a scroll from redrawing the window; the inner one keeps it from redrawing the rows. Measured in game with 1,000 text rows in a window of 300 other widgets, scrolling every frame: 26 ms a frame with neither, 23 ms with only the outer one, 10 ms with both, against 6 ms idle. With 30 rows the three are within a millisecond of each other, so short content does not need it.
+
+`isolate` must be called on a child scope, because the nested Elements are destroyed by that scope's `destroy`.
+
 ## See also
 
 [list](@/h3lp_yours3lf/docs/api/components/list.md) · [grid](@/h3lp_yours3lf/docs/api/components/grid.md) · [slider](@/h3lp_yours3lf/docs/api/components/slider.md)

@@ -982,6 +982,7 @@
 ---@field _isChildScope boolean Whether this context belongs to a disposable child scope.
 ---@field child fun(options?: H3UI.ScopeOptions): H3UI.RecipeContext Create a child recipe context with a separate invalidation target.
 ---@field patch? fun(layout: openmw.ui.Layout, styles: table<string, H3UI.Style>)
+---@field isolate fun(build: fun(inner: H3UI.RecipeContext): openmw.ui.Layout): openmw.ui.Element, H3UI.RecipeContext
 ---@field recipe string
 ---@field scroller fun(layout: openmw.ui.Layout): H3.ScrollController
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[])
@@ -1045,6 +1046,7 @@
 ---@field destroy fun() Destroy Elements created and owned by this scope and its children.
 ---@field explain fun(spec: H3UI.Spec|H3UI.Document): table
 ---@field invalidate? fun(): nil
+---@field isolate fun(build: fun(inner: H3UI.Scope): openmw.ui.Layout): openmw.ui.Element, H3UI.Scope Build a subtree in a nested Element owned by a new child scope. Requires a child scope.
 ---@field patch fun(layout: openmw.ui.Layout, styles: table<string, H3UI.Style>) Patch retained semantic slot targets and invalidate this scope.
 ---@field recipes table<string, H3UI.Recipe>
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout

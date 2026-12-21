@@ -5,6 +5,7 @@ local merge = require 'scripts.h3.ui.merge'
 local mutation = require 'scripts.h3.ui.mutation'
 local specModule = require 'scripts.h3.ui.spec'
 local token = require 'scripts.h3.ui.token'
+local ui = require 'openmw.ui'
 local updateQueue = require 'scripts.h3.ui.updateQueue'
 
 local Assert, Error, Next, StrFormat, TableRemove, ToString, Type =
@@ -198,6 +199,26 @@ local function new(
     childScopes[#childScopes + 1] = child
 
     return child
+  end
+
+  ---Build a subtree in a nested Element of its own, so that what redraws inside it leaves the rest
+  ---of the surface alone, and the other way round. The new child scope owns the Element and destroys
+  ---it with this scope, so this scope must itself be a child: something has to call its `destroy`.
+  ---@param build fun(inner: H3UI.Scope): openmw.ui.Layout Receives the child scope to build with.
+  ---@return openmw.ui.Element element Place it among a layout's children.
+  ---@return H3UI.Scope inner
+  function scope.isolate(build)
+    Assert(Type(build) == 'function', 'H3 UI isolate requires a build function')
+    Assert(scope._isChildScope, 'H3 UI isolate requires a child scope; call scope.child()')
+
+    local element
+    local inner = scope.child {
+      element = function() return element end,
+      _ownsElement = true,
+    }
+    element = ui.create(build(inner))
+
+    return element, inner
   end
 
   constructors(

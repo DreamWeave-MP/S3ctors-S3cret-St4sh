@@ -7,6 +7,7 @@ local selector = require 'scripts.h3.ui.selector'
 local specModule = require 'scripts.h3.ui.spec'
 local themeModule = require 'scripts.h3.ui.theme'
 local token = require 'scripts.h3.ui.token'
+local ui = require 'openmw.ui'
 
 local Assert, Error, Next, SetMetatable, StrFormat, TableConcat, TableSort, ToString, Type =
   assert, error, next, setmetatable, string.format, table.concat, table.sort, tostring, type
@@ -331,6 +332,23 @@ local function new(registry, publicComponents)
     ---@param layout openmw.ui.Layout
     ---@return H3.ScrollController
     function context.scroller(layout) return scope.scroller(layout) end
+
+    ---@param build fun(inner: H3UI.RecipeContext): openmw.ui.Layout
+    ---@return openmw.ui.Element element
+    ---@return H3UI.RecipeContext inner
+    function context.isolate(build)
+      Assert(Type(build) == 'function', 'H3 UI isolate requires a build function')
+      Assert(context._isChildScope, 'H3 UI isolate requires a child scope; call scope.child()')
+
+      local element
+      local inner = context.child {
+        element = function() return element end,
+        _ownsElement = true,
+      }
+      element = ui.create(build(inner))
+
+      return element, inner
+    end
 
     ---@param childOptions? H3UI.ScopeOptions
     ---@return H3UI.RecipeContext
