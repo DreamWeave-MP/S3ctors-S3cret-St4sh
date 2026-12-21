@@ -144,6 +144,16 @@ local function wrap(options, spec)
 
   local controller
 
+  ---The row at a height on screen, from the pointer's last known place inside the container.
+  ---@param positionY number
+  ---@return integer?
+  local function indexUnder(positionY)
+    local along = positionY - originY + controller.offset()
+    local index = MathFloor(along / pitch) + 1
+    if index < 1 or index > rowCount or along - (index - 1) * pitch >= rowHeight then return end
+    return index
+  end
+
   ---@param offset number
   ---@return nil
   local function scrolled(offset)
@@ -164,7 +174,18 @@ local function wrap(options, spec)
     ---@param event? openmw.ui.MouseEvent
     ---@return boolean?
     function(event)
-      if event then originY = event.position.y - event.offset.y end
+      if not event then return true end
+
+      originY = event.position.y - event.offset.y
+
+      -- The pointer moved, so the engine is tracking it again. A row that was told it had the
+      -- pointer after a wheel turn is released unless the pointer is still on it; the engine
+      -- never thought that row had it and would not release it.
+      if hovered then
+        local index = indexUnder(event.position.y)
+        if not index or rowAt(index) ~= hovered then tell(hovered, 'focusLoss') end
+        hovered = nil
+      end
       return true
     end
   )
@@ -179,13 +200,7 @@ local function wrap(options, spec)
       function(event)
         if not event or not originY then return end
 
-        local along = event.position.y - originY + controller.offset()
-        ---@type integer?
-        local index = MathFloor(along / pitch) + 1
-        if index < 1 or index > rowCount or along - (index - 1) * pitch >= rowHeight then
-          index = nil
-        end
-        hover(index)
+        hover(indexUnder(event.position.y))
       end
     )
   end
