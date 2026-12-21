@@ -23,11 +23,7 @@ local InputBindingColumnWidth = 128
 local InputBindingColumnSize = UtilVector2(InputBindingColumnWidth, 0)
 local RecordButtonSize = UtilVector2(InputBindingColumnWidth, 28)
 
-local BindingState = {
-  Configured = 'configured',
-  Cleared = 'cleared',
-  Uninitialized = 'uninitialized',
-}
+local BindingState = H3Input.BindingState
 
 local RecordingCancelKeys = {
   [input.KEY.Backspace] = true,
@@ -341,8 +337,13 @@ local function onControllerButtonPress(button)
   bindInputButton(button ~= input.CONTROLLER_BUTTON.Back and 'controller' or nil, button)
 end
 
+---Whether the page is waiting for the button to bind, so the next press is not an intent.
+---@return boolean
+local function isRecording() return inputBindingRecording ~= nil end
+
 return {
   bindInputButton = bindInputButton,
+  isRecording = isRecording,
   onControllerButtonPress = onControllerButtonPress,
   onKeyPress = onKeyPress,
   onMouseButtonPress = onMouseButtonPress,

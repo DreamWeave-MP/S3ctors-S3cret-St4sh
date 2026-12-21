@@ -972,6 +972,11 @@
 ---@field info openmw.input.ActionInfo
 ---@field settingKey string
 
+---@class H3UI.InputBindingStates
+---@field Cleared 'cleared'
+---@field Configured 'configured'
+---@field Uninitialized 'uninitialized'
+
 ---@class H3UI.InputBindingRecord
 ---@field button integer
 ---@field device H3UI.InputBindingDevice

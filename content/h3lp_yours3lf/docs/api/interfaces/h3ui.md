@@ -300,6 +300,16 @@ editor.isTop()
 
 `surface.intent` always acts on its own surface, on top or not. Input from the player goes to the top surface only.
 
+### Input from the player
+
+H3 turns button presses into intents and delivers them to the top surface. The buttons are the six bindings on the H3UI page of the settings: W, A, S, D, Enter and Backspace on the keyboard and the D-pad, A and B on a controller, until the player changes them. A binding the player cleared does nothing.
+
+Menu scripts and player scripts each have their own H3UI and their own surfaces. The menu's receives presses while the main menu is up. The player's receives them in any other interface mode. Neither receives them during play, so a HUD is not navigated by the movement keys.
+
+The engine does not report a key press that a text field used. While the player types in a field, letters, Enter and Backspace go to the field and focus does not move; a controller still moves it.
+
+The engine reports a held key once, so holding a direction moves focus one step.
+
 ### What each control does with an intent
 
 The focused control is offered every intent before focus moves:

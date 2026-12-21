@@ -3,6 +3,8 @@
 local ScriptContext = require 'scripts.s3.scriptContext'
 local CurrentContext = ScriptContext.get()
 
+local ui = require 'openmw.ui'
+
 local H3UI = require 'scripts.h3.ui'
 local Input = require 'scripts.h3.input'
 local services = require 'scripts.h3.ui.services'
@@ -18,18 +20,73 @@ local engineHandlers = {
   end,
 }
 
-if CurrentContext == ScriptContext.Types.Menu then
+local IsMenu = CurrentContext == ScriptContext.Types.Menu
+
+---Whether this script's surfaces are the ones on screen. Menu and player scripts both see every
+---button press: the menu script takes them while the main menu is up, the player script in any
+---other interface mode, and neither while the game is being played.
+---@return boolean
+local function receiving()
+  local modes = ui._getUiModeStack()
+  local top = modes[#modes]
+  if IsMenu then return top == 'MainMenu' end
+  return top ~= nil and top ~= 'MainMenu'
+end
+
+---The engine does not send a key press that a text field used, so typing never moves focus.
+---@param device H3UI.InputBindingDevice
+---@param button integer
+---@return nil
+local function deliver(device, button)
+  if not receiving() then return end
+
+  local intent = Input.intentFor(device, button)
+  if intent then Focus.deliver(intent) end
+end
+
+---@param event openmw.input.KeyboardEvent
+---@return nil
+local function onKeyPress(event) deliver('keyboard', event.code) end
+
+---@param button integer
+---@return nil
+local function onControllerButtonPress(button) deliver('controller', button) end
+
+---@param button integer
+---@return nil
+local function onMouseButtonPress(button) deliver('mouse', button) end
+
+if IsMenu then
   ---@omw-context-next menu
   require 'scripts.h3.settings'
 
   ---@omw-context-next menu
   local InputPage = require 'scripts.h3.inputPage'
   InputPage.register()
-  engineHandlers.onControllerButtonPress = InputPage.onControllerButtonPress
-  engineHandlers.onKeyPress = InputPage.onKeyPress
-  engineHandlers.onMouseButtonPress = InputPage.onMouseButtonPress
+
+  ---The binding page takes a press it is waiting for; that press is not also an intent.
+  ---@generic T
+  ---@param record fun(value: T): nil
+  ---@param pass fun(value: T): nil
+  ---@return fun(value: T): nil
+  local function recordingFirst(record, pass)
+    return function(value)
+      if InputPage.isRecording() then return record(value) end
+      record(value)
+      pass(value)
+    end
+  end
+
+  engineHandlers.onControllerButtonPress =
+    recordingFirst(InputPage.onControllerButtonPress, onControllerButtonPress)
+  engineHandlers.onKeyPress = recordingFirst(InputPage.onKeyPress, onKeyPress)
+  engineHandlers.onMouseButtonPress =
+    recordingFirst(InputPage.onMouseButtonPress, onMouseButtonPress)
 else
   Input.registerActions()
+  engineHandlers.onControllerButtonPress = onControllerButtonPress
+  engineHandlers.onKeyPress = onKeyPress
+  engineHandlers.onMouseButtonPress = onMouseButtonPress
 end
 
 return {

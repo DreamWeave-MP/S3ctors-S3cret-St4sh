@@ -52,7 +52,10 @@ local Input = {
 local sections = {}
 local writes = 0
 
+-- One section per name, as in the engine: every script that asks for it reads the same values.
 local function storageSection(name)
+  if sections[name] then return sections[name] end
+
   local values = {}
   local section = {
     values = values,
@@ -381,6 +384,55 @@ local function testClearAndRestoreDefault()
   assert(mouse.clear and mouse.default == nil)
 end
 
+-- Runs before the page exists: nothing is stored, so each slot answers with its default.
+local function testIntentsBeforeThePageUseDefaults()
+  assert(next(Bindings.values) == nil, 'this test must run before the page stores defaults')
+  assert(H3Input.intentFor('keyboard', KEY.W) == 'up')
+  assert(H3Input.intentFor('keyboard', KEY.S) == 'down')
+  assert(H3Input.intentFor('keyboard', KEY.A) == 'left')
+  assert(H3Input.intentFor('keyboard', KEY.D) == 'right')
+  assert(H3Input.intentFor('keyboard', KEY.Enter) == 'activate')
+  assert(H3Input.intentFor('keyboard', KEY.Backspace) == 'cancel')
+  assert(H3Input.intentFor('controller', CONTROLLER_BUTTON.DPadUp) == 'up')
+  assert(H3Input.intentFor('controller', CONTROLLER_BUTTON.A) == 'activate')
+  assert(H3Input.intentFor('controller', CONTROLLER_BUTTON.B) == 'cancel')
+  assert(H3Input.intentFor('keyboard', KEY.X) == nil)
+  -- The same number on another device is another button.
+  assert(H3Input.intentFor('mouse', KEY.W) == nil)
+end
+
+-- A key no other test binds.
+local UnusedKey = 99
+
+local function testIntentsFollowTheStoredBindings()
+  -- A cleared slot is unbound: its default no longer answers.
+  activate(slotControls(4, 1).clear)
+  assert(H3Input.intentFor('keyboard', KEY.D) == nil)
+  -- The other slots of the same intent are untouched, whatever earlier tests stored in them.
+  local controller = Bindings.values['H3UI.NavigateRight.controller']
+  assert(H3Input.intentFor(controller.device, controller.button) == 'right')
+
+  -- A recorded button answers and the default it replaced does not.
+  activate(slotControls(4, 1).record)
+  InputPage.onKeyPress(keyPress(UnusedKey))
+  assert(H3Input.intentFor('keyboard', UnusedKey) == 'right')
+  assert(H3Input.intentFor('keyboard', KEY.D) == nil)
+
+  -- The mouse slot has no default and answers once something is recorded in it.
+  assert(H3Input.intentFor('mouse', 5) == nil)
+  activate(slotControls(6, 2).record)
+  assert(InputPage.isRecording())
+  InputPage.onMouseButtonPress(5)
+  assert(not InputPage.isRecording())
+  assert(H3Input.intentFor('mouse', 5) == 'cancel')
+
+  activate(slotControls(6, 2).clear)
+  activate(slotControls(4, 1).default)
+  assert(H3Input.intentFor('mouse', 5) == nil)
+  assert(H3Input.intentFor('keyboard', KEY.D) == 'right')
+  assert(H3Input.intentFor('keyboard', UnusedKey) == nil)
+end
+
 local function testSecondRecordingCannotStart()
   activate(slotControls(6, 1).record)
   activate(slotControls(6, 3).record)
@@ -405,6 +457,7 @@ local function testSecondRecordingCannotStart()
 end
 
 testDefinitions()
+testIntentsBeforeThePageUseDefaults()
 testInputOutsideRecordingWritesNothing()
 testRegisterActionsBeforePage()
 testDefaultsInitialised()
@@ -413,6 +466,7 @@ testRecordingWritesEngineRecord()
 testBackspaceAndBackCancelRecording()
 testEscapeCancelsRecording()
 testClearAndRestoreDefault()
+testIntentsFollowTheStoredBindings()
 testSecondRecordingCannotStart()
 
 print 'H3UI input tests passed'
