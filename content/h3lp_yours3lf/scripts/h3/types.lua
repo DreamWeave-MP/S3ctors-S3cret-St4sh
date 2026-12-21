@@ -1385,7 +1385,7 @@
 ---@field description? string
 ---@field searchHints? string Words the options window's search finds the page by.
 ---@field groups (H3UI.SettingsGroupOptions|H3UI.SettingsGroupDescription)[]
----@field size? openmw.util.Vector2
+---@field size? openmw.util.Vector2 The page's size in pixels. Defaults to the room the options window has as it first opens.
 ---@field enginePage? boolean Whether the engine also draws a page of its own for the groups. Defaults to false.
 
 ---@class H3UI.RegisteredSettingsPage
@@ -1413,6 +1413,9 @@
 ---@field field? H3UI.SettingsFieldDescription Absent for a group's heading.
 ---@field top number
 ---@field height number
+---@field descriptionHeight number The height of the description under the row; 0 without one.
+---@field nameWidth? number The width a field's name may take before it wraps.
+---@field nameLines? integer The lines the name is reckoned to take.
 ---@field index? integer The row's place among the page's rows.
 ---@field layout? openmw.ui.Layout
 ---@field shown? boolean|number|string The value the row's control was last drawn with.

@@ -9,13 +9,16 @@ local I = require 'openmw.interfaces'
 local async = require 'openmw.async'
 local core = require 'openmw.core'
 local ui = require 'openmw.ui'
+local util = require 'openmw.util'
 
 local H3UI = require 'scripts.h3.ui'
 local settingsDescription = require 'scripts.h3.settingsPage.description'
 
-local Error, PCall, StrFormat, ToString, Type = error, pcall, string.format, tostring, type
+local Error, MathFloor, MathMax, PCall, StrFormat, ToString, Type =
+  error, math.floor, math.max, pcall, string.format, tostring, type
 
-local AsyncCallback, L10n, UiCreate = async.callback, core.l10n, ui.create
+local AsyncCallback, L10n, UiCreate, UtilVector2 =
+  async.callback, core.l10n, ui.create, util.vector2
 
 local Describe, EngineGroup, IsDescribed =
   settingsDescription.describe, settingsDescription.engineGroup, settingsDescription.isDescribed
@@ -25,12 +28,38 @@ local Pages = {}
 ---@type table<string, boolean>
 local PageKeys = {}
 
+-- The options window opens at this share of the screen unless the player has resized it. Its
+-- list of pages, its borders and its scroll bar take this many pixels of its width, and its
+-- title, tabs and button this many of its height. Nothing tells a script what size the window
+-- has now.
+local WindowShare, ChromeAcross, ChromeDown = 0.8, 360, 130
+local SmallestPage = UtilVector2(480, 320)
+
+---The room a page has in the options window as it first opens. The page scrolls its own rows:
+---the window's scroll view does not hear the wheel over a page a script drew, and comes into
+---play only once the player has made the window smaller than this.
+---@return openmw.util.Vector2
+local function pageSize()
+  -- A layer is as large as the screen is in the interface's own pixels, whatever its scale.
+  local layers, screen = ui.layers, nil
+  for index = 1, #layers do
+    local layer = layers[index]
+    if not screen or layer.name == 'Windows' then screen = layer.size end
+  end
+  screen = screen or ui.screenSize()
+
+  return UtilVector2(
+    MathMax(SmallestPage.x, MathFloor(screen.x * WindowShare) - ChromeAcross),
+    MathMax(SmallestPage.y, MathFloor(screen.y * WindowShare) - ChromeDown)
+  )
+end
+
 ---@param page H3UI.RegisteredSettingsPage
 ---@return nil
 local function create(page)
   page.element = UiCreate(page.ui.settingsPage {
     groups = page.groups,
-    size = page.size,
+    size = page.size or pageSize(),
     events = page.events,
     controlEvents = page.events,
   })

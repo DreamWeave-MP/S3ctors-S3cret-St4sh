@@ -47,9 +47,16 @@ package.preload['openmw.interfaces'] = function()
   }
 end
 
+package.preload['openmw.util'] = function()
+  return { vector2 = function(x, y) return { x = x, y = y } end }
+end
+
 local created, destroyed, listed = {}, 0, {}
+-- The screen, as the interface's layers report it.
+local screen = { x = 1920, y = 1080 }
 package.preload['openmw.ui'] = function()
   return {
+    layers = { { name = 'HUD', size = { x = 1, y = 1 } }, { name = 'Windows', size = screen } },
     create = function(layout)
       local element = { layout = layout }
       element.destroy = function() destroyed = destroyed + 1 end
@@ -196,6 +203,9 @@ local function testAPageRegistersItsGroupsAndItself()
 
   local spec = created[1].layout.page
   assertEqual(#spec.groups, 2, 'the page shows both groups')
+  -- Four fifths of the screen are the window; 360 pixels across and 130 down are not the page's.
+  assertEqual(spec.size.x, 1176, 'as wide as the options window leaves it')
+  assertEqual(spec.size.y, 734, 'and as tall')
   assertEqual(description.isDescribed(spec.groups[1]), true, 'checked')
   assertEqual(
     spec.events,
