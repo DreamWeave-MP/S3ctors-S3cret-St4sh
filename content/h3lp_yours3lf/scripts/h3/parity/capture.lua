@@ -30,6 +30,8 @@ local Attempts, DefaultMessageSeconds, DefaultSettleFrames = 2, 15, 10
 ---@type H3UI.ParityVariant[]
 local Variants = { 'baseline', 'vanilla', 'h3' }
 local EmptyOptions, NoWindows = {}, {}
+local DialogClose =
+  'Close %s: %s Click through any character creation window that follows, then press Insert.'
 
 -- The engine adds builtin.omwscripts before every configured file (apps/openmw/main.cpp).
 local AllowedContent = {
@@ -54,6 +56,9 @@ local reconstruction
 -- The mode last set with a window list, while its other windows are still disabled.
 ---@type string?
 local limitedMode
+-- The character creation dialog that is on screen until it is closed by hand.
+---@type H3UI.ParityManifestEntry?
+local openDialog
 
 ---@param event string
 ---@param phase string
@@ -262,6 +267,20 @@ local function captureAutomatically(entry)
   end
 end
 
+-- The reconstruction over the screen as it stands, for a layout whose baseline has no mode.
+---@param entry H3UI.ParityManifestEntry
+---@return nil
+local function captureReconstruction(entry)
+  if not reconstructions[entry.layout] then return end
+
+  for attempt = 1, Attempts do
+    waitQuiet()
+    showReconstruction(entry)
+    shoot(entry, 'h3', attempt)
+    destroyReconstruction()
+  end
+end
+
 -- No Lua call opens these windows, and the player cannot act while the world is paused, so the
 -- world runs while the steps are followed by hand and pauses again for each capture.
 ---@param entry H3UI.ParityManifestEntry
@@ -286,14 +305,36 @@ local function captureByHand(entry)
     shoot(entry, 'baseline', attempt)
   end
 
-  if not reconstructions[entry.layout] then return end
+  captureReconstruction(entry)
+end
 
+-- The engine removes a character creation dialog only when the player clicks through it
+-- (apps/openmw/mwgui/charactercreation.cpp). Setting no mode leaves it on screen, modal and out of
+-- reach, where it keeps every other menu shut; setting its mode again makes a second one. So no
+-- mode stands in for the baseline, the dialog opens once for both vanilla captures, and it is
+-- closed by hand.
+---@param entry H3UI.ParityManifestEntry
+---@return nil
+local function captureDialog(entry)
+  clearModes()
   for attempt = 1, Attempts do
     waitQuiet()
-    showReconstruction(entry)
-    shoot(entry, 'h3', attempt)
-    destroyReconstruction()
+    shoot(entry, 'baseline', attempt)
   end
+
+  waitQuiet()
+  I.UI.setMode(entry.opens.mode)
+  openDialog = entry
+  for attempt = 1, Attempts do
+    waitQuiet()
+    shoot(entry, 'vanilla', attempt)
+  end
+
+  announce(StrFormat(DialogClose, entry.layout, entry.opens.closes))
+  waitInsert()
+  openDialog = nil
+
+  captureReconstruction(entry)
 end
 
 ---@return nil
@@ -346,11 +387,19 @@ end
 
 ---@return nil
 local function finish()
+  local dialog = openDialog
+  openDialog = nil
+
   destroyReconstruction()
-  clearModes()
+  -- Clearing the mode would strand an open dialog, so its mode stays for it to be clicked through.
+  if not dialog then clearModes() end
   I.UI.setHudVisibility(hudWasVisible)
   core.sendGlobalEvent 'H3UIParityUnpause'
   runner = nil
+
+  if dialog then
+    ui.showMessage(StrFormat('%s is still open. %s', dialog.layout, dialog.opens.closes))
+  end
 end
 
 ---@param options? H3UI.ParityCaptureOptions
@@ -383,15 +432,23 @@ local function run(options)
 
     for index = 1, #entries do
       local entry = entries[index]
-      emit('layout', 'start', { layout = entry.layout })
+      local opens = entry.opens
 
-      if entry.opens.kind == 'manual' then
-        captureByHand(entry)
+      if opens.kind == 'dialog' and not opens.closes then
+        emit('layout', 'skip', { layout = entry.layout, reason = 'no closing steps' })
       else
-        captureAutomatically(entry)
-      end
+        emit('layout', 'start', { layout = entry.layout })
 
-      emit('layout', 'done', { layout = entry.layout })
+        if opens.kind == 'manual' then
+          captureByHand(entry)
+        elseif opens.kind == 'dialog' then
+          captureDialog(entry)
+        else
+          captureAutomatically(entry)
+        end
+
+        emit('layout', 'done', { layout = entry.layout })
+      end
     end
 
     waitQuiet()

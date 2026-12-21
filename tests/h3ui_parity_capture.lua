@@ -413,6 +413,95 @@ local function testLeavesTheGameUsableWhenARunFails()
   assert(#calls == hidden + 5)
 end
 
+local function firstIndexOf(call)
+  for index = 1, #calls do
+    if calls[index] == call then return index end
+  end
+  return nil
+end
+
+local CloseTextInput =
+  'message Close text_input: Type a name and click OK. Click through any character creation window that follows, then press Insert.'
+
+-- The engine removes a character creation dialog only when it is clicked through, so setting its
+-- mode twice, or clearing the mode while it is up, strands a dialog on screen.
+local function testOpensADialogOnceAndHasItClosedByHand()
+  reset()
+  reconstructions.text_input = function() return { name = 'text_input reconstruction' } end
+  start { layouts = { 'text_input' }, settleFrames = 1 }
+  finishRun()
+  reconstructions.text_input = nil
+
+  assert(
+    shotTraces()
+      == 'text_input baseline 1|text_input baseline 2|text_input vanilla 1|text_input vanilla 2|text_input h3 1|text_input h3 2',
+    shotTraces()
+  )
+
+  local opened = firstIndexOf 'mode ChargenName'
+  local closed = firstIndexOf(CloseTextInput)
+  assert(opened and closed and opened < closed)
+  assert(screenshotsBefore(opened) == 2)
+  assert(screenshotsBefore(closed) == 4)
+
+  local created = firstIndexOf 'create text_input reconstruction'
+  assert(created and created > closed)
+
+  for index = 1, #calls do
+    local call = calls[index]
+    assert(call ~= 'mode ChargenName none' and call ~= 'mode ChargenName all', call)
+    if index ~= opened then assert(call ~= 'mode ChargenName', 'the dialog was opened twice') end
+    if index > opened and index < closed then
+      assert(call ~= 'mode nil', 'the mode was cleared under the open dialog')
+    end
+  end
+end
+
+local function testLeavesAnOpenDialogItsModeWhenStopped()
+  reset()
+  start { layouts = { 'text_input' }, settleFrames = 1 }
+  pressInsert()
+  for _ = 1, 200 do
+    if firstIndexOf 'mode ChargenName' then break end
+    waitSeconds(1)
+  end
+
+  local opened = firstIndexOf 'mode ChargenName'
+  assert(opened, 'the dialog never opened')
+
+  Parity.stop()
+  for index = opened + 1, #calls do
+    assert(calls[index] ~= 'mode nil', 'the mode was cleared under the open dialog')
+  end
+  assert(calls[#calls - 2] == 'hud true')
+  assert(calls[#calls - 1] == 'H3UIParityUnpause')
+  assert(
+    calls[#calls] == 'message text_input is still open. Type a name and click OK.',
+    calls[#calls]
+  )
+end
+
+local function testSkipsADialogWithNoClosingSteps()
+  reset()
+  start { layouts = { 'chargen_race' }, settleFrames = 1 }
+  finishRun()
+
+  assert(shotTraces() == '', shotTraces())
+  assert(not firstIndexOf 'mode ChargenRace')
+  assert(not firstIndexOf 'mode ChargenRace all')
+  assert(not firstIndexOf 'mode ChargenRace none')
+
+  local skipped
+  for index = 1, #traces do
+    local trace = traces[index]
+    if trace.event == 'layout' then
+      assert(trace.phase == 'skip', trace.phase)
+      skipped = trace
+    end
+  end
+  assert(skipped and skipped.layout == 'chargen_race' and skipped.reason == 'no closing steps')
+end
+
 local function testRecordsTheConditions()
   reset()
   start { layouts = { 'messagebox' }, messageSeconds = 12, settleFrames = 3 }
@@ -451,6 +540,9 @@ testRunsTheWorldOnlyWhileAStepIsFollowedByHand()
 testGivesBackTheWindowsItHid()
 testGivesBackTheWindowsWhenStopped()
 testLeavesTheGameUsableWhenARunFails()
+testOpensADialogOnceAndHasItClosedByHand()
+testLeavesAnOpenDialogItsModeWhenStopped()
+testSkipsADialogWithNoClosingSteps()
 testRecordsTheConditions()
 
 print 'H3UI parity capture tests passed'

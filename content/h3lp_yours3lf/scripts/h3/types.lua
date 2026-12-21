@@ -929,8 +929,9 @@
 ---@field status 'not started'|'fixture'|'diffed'|'exact'
 
 ---@class H3UI.ParityOpens
+---@field closes? string How a dialog is closed by hand; the fixture skips a dialog without it.
 ---@field inMode? string
----@field kind 'mode'|'message'|'interactiveMessage'|'hud'|'manual'
+---@field kind 'mode'|'dialog'|'message'|'interactiveMessage'|'hud'|'manual'
 ---@field mode? string
 ---@field steps? string
 ---@field text? string

@@ -49,7 +49,8 @@ The manifest test holds it to the metrics module:
 - every extracted layout is classified exactly once, so a layout added upstream fails the test
   until it has an entry;
 - every mask names a widget of its layout;
-- every mode and window is one Lua can open at the engine commit the metrics came from.
+- every mode and window is one Lua can open at the engine commit the metrics came from;
+- only a dialog entry gives closing steps.
 
 ## Capturing in game
 
@@ -79,6 +80,13 @@ The run starts when you close the console and press Insert. It then:
    trace line, calls `debug.takeScreenshot()`, and closes the window again.
 5. **Hands manual layouts to you.** It runs the world, announces the steps, waits for Insert,
    then pauses the world again to capture.
+6. **Has you close character creation dialogs.** It captures the baseline with no UI mode, opens
+   the dialog once for both vanilla captures, announces how to close it, and waits for Insert.
+   An entry with no closing steps yet is skipped, with a `layout`/`skip` trace line.
+
+A run that is stopped, or that fails, gives back the windows it hid, shows the HUD, runs the world
+again and says why on screen. A dialog that is open at that moment keeps its mode, so it can still
+be clicked through.
 
 Engine limits it works around, all at the metrics' engine commit:
 
@@ -92,6 +100,10 @@ Engine limits it works around, all at the metrics' engine commit:
   one.
 - **An interactive message box stays until OK is clicked,** and Lua cannot close it. The fixture
   waits for Insert after each one.
+- **A character creation dialog stays until it is clicked through.** Clearing its UI mode leaves
+  it on screen, modal and out of reach, where it keeps every other menu shut; setting the mode
+  again makes a second one (`apps/openmw/mwgui/charactercreation.cpp`). Clicking through one
+  changes the character, and moves character creation on, so capture them in a new game.
 - **Lua cannot tell whether a UI replacer is loaded from a data folder.** Only the content list is
   checked; the rest is a capture condition you set by hand.
 

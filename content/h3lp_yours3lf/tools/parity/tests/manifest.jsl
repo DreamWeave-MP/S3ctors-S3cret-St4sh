@@ -83,6 +83,34 @@ suite.it('fails on a message entry without its text', function()
   expect(problems).toEqual { 'entry 1 (inventory_window): a message entry needs the text it shows' }
 end)
 
+suite.it('fails on a dialog entry with no mode Lua can open, or with empty closing steps', function()
+  local wrong = entry 'inventory_window'
+  wrong.opens = { kind = 'dialog', mode = 'ChargenGender', closes = '' }
+
+  local problems = manifest.check({ wrong }, metricsWith { 'inventory_window' })
+  expect(problems).toEqual {
+    'entry 1 (inventory_window): ChargenGender is not a mode Lua can open',
+    'entry 1 (inventory_window): closes must say how a dialog entry is closed by hand',
+  }
+end)
+
+suite.it('passes a dialog entry with or without closing steps', function()
+  local skipped = entry 'inventory_window'
+  skipped.opens = { kind = 'dialog', mode = 'ChargenRace' }
+  local closed = entry 'stats_window'
+  closed.opens = { kind = 'dialog', mode = 'ChargenName', closes = 'Type a name and click OK.' }
+
+  expect(manifest.check({ skipped, closed }, metricsWith { 'inventory_window', 'stats_window' })).toEqual {}
+end)
+
+suite.it('fails on closing steps for an entry that is no dialog', function()
+  local wrong = entry 'inventory_window'
+  wrong.opens = { kind = 'mode', mode = 'Interface', closes = 'Click OK.' }
+
+  local problems = manifest.check({ wrong }, metricsWith { 'inventory_window' })
+  expect(problems).toEqual { 'entry 1 (inventory_window): closes must say how a dialog entry is closed by hand' }
+end)
+
 suite.it('fails on a manual entry without steps, and on an unknown status', function()
   local wrong = entry 'inventory_window'
   wrong.opens = { kind = 'manual' }

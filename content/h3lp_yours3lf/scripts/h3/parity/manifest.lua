@@ -5,6 +5,10 @@
 -- group: main, dialogue, services, chargen, system or overlays.
 -- opens: how the capture fixture opens the vanilla window.
 --   mode: I.UI.setMode(mode, { windows = windows }).
+--   dialog: I.UI.setMode(mode), for a character creation dialog. The engine removes one only when
+--     it is clicked through (apps/openmw/mwgui/charactercreation.cpp), so the fixture opens it
+--     once and waits while it is closed by hand, following closes. An entry with no closes is
+--     skipped.
 --   message: ui.showMessage(text), with no UI mode.
 --   interactiveMessage: I.UI.showInteractiveMessage(text); with inMode, inside that mode, which
 --     makes the engine load the _notransp layout (apps/openmw/mwgui/messagebox.cpp). The box
@@ -141,8 +145,8 @@ return {
   {
     layout = 'text_input',
     group = 'dialogue',
-    opens = { kind = 'mode', mode = 'ChargenName' },
-    state = 'A throwaway save: character creation modes can change the character.',
+    opens = { kind = 'dialog', mode = 'ChargenName', closes = 'Type a name and click OK.' },
+    state = 'A new game nobody will keep: closing the dialog names the character.',
     masks = {},
     status = 'fixture',
   },
@@ -253,7 +257,7 @@ return {
   {
     layout = 'chargen_race',
     group = 'chargen',
-    opens = { kind = 'mode', mode = 'ChargenRace' },
+    opens = { kind = 'dialog', mode = 'ChargenRace' },
     state = 'A throwaway save: character creation modes can change the character.',
     masks = { 'PreviewImage' },
     status = 'not started',
@@ -261,7 +265,7 @@ return {
   {
     layout = 'chargen_class',
     group = 'chargen',
-    opens = { kind = 'mode', mode = 'ChargenClassPick' },
+    opens = { kind = 'dialog', mode = 'ChargenClassPick' },
     state = 'A throwaway save: character creation modes can change the character.',
     masks = {},
     status = 'not started',
@@ -277,7 +281,7 @@ return {
   {
     layout = 'chargen_create_class',
     group = 'chargen',
-    opens = { kind = 'mode', mode = 'ChargenClassCreate' },
+    opens = { kind = 'dialog', mode = 'ChargenClassCreate' },
     state = 'A throwaway save: character creation modes can change the character.',
     masks = {},
     status = 'not started',
@@ -293,7 +297,7 @@ return {
   {
     layout = 'chargen_birth',
     group = 'chargen',
-    opens = { kind = 'mode', mode = 'ChargenBirth' },
+    opens = { kind = 'dialog', mode = 'ChargenBirth' },
     state = 'A throwaway save: character creation modes can change the character.',
     masks = {},
     status = 'not started',
@@ -301,7 +305,7 @@ return {
   {
     layout = 'chargen_review',
     group = 'chargen',
-    opens = { kind = 'mode', mode = 'ChargenClassReview' },
+    opens = { kind = 'dialog', mode = 'ChargenClassReview' },
     state = 'A throwaway save: character creation modes can change the character.',
     masks = {},
     status = 'not started',
@@ -436,8 +440,8 @@ return {
   {
     layout = 'infobox',
     group = 'system',
-    opens = { kind = 'mode', mode = 'ChargenClass' },
-    state = 'A throwaway save: character creation modes can change the character.',
+    opens = { kind = 'dialog', mode = 'ChargenClass', closes = 'Click Pick a class, then OK.' },
+    state = 'A new game nobody will keep: closing the dialog changes the character\'s class.',
     masks = {},
     status = 'fixture',
   },
