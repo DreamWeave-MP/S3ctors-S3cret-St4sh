@@ -105,6 +105,13 @@ end
 package.preload['scripts.omw.mwui.constants'] = function()
   return { padding = 2, border = 2, thickBorder = 4, whiteTexture = { path = 'white' } }
 end
+-- The real appearance module has no themes until scripts.h3.ui has loaded in the same script, and
+-- every script gets its own copy of both. The mock refuses in the same way.
+local facadeLoaded = false
+package.preload['scripts.h3.ui'] = function()
+  facadeLoaded = true
+  return {}
+end
 package.preload['scripts.h3.ui.appearance'] = function()
   local chrome = require 'scripts.h3.ui.chrome'
   local tokens = {
@@ -119,8 +126,14 @@ package.preload['scripts.h3.ui.appearance'] = function()
     ['transparency.menu'] = 0.84,
   }
   return {
-    chrome = function(path) return chrome.resolve(nil, path) end,
-    token = function(path) return tokens[path] end,
+    chrome = function(path)
+      assert(facadeLoaded, 'H3 UI appearance is not initialized')
+      return chrome.resolve(nil, path)
+    end,
+    token = function(path)
+      assert(facadeLoaded, 'H3 UI appearance is not initialized')
+      return tokens[path]
+    end,
   }
 end
 

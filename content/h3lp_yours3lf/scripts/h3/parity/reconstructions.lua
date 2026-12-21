@@ -8,6 +8,10 @@ local util = require 'openmw.util'
 
 local calendar = require 'openmw_aux.calendar'
 
+-- Every script has its own copy of each module, and the appearance module has no themes until the
+-- facade has loaded beside it. Nothing else in the capture script loads the facade.
+require 'scripts.h3.ui'
+
 local appearance = require 'scripts.h3.ui.appearance'
 local button = require 'scripts.h3.components.button'
 local column = require 'scripts.h3.components.column'
