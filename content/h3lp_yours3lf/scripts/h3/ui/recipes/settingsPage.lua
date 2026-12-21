@@ -191,6 +191,7 @@ local function settingsPage(ctx, spec)
     described.labelExternal = { grow = 1 }
     described.rowName = field.key
     described.rowProps = { size = UtilVector2(rowWidth, 0) }
+    if described.kind ~= 'custom' then described.events = spec.controlEvents end
 
     return ctx.settings {
       name = StrFormat('field_%s_%s', group.key, field.key),
@@ -228,6 +229,7 @@ local function settingsPage(ctx, spec)
     name = spec.name,
     props = { size = size },
     external = spec.external,
+    events = spec.events,
     contentSize = top,
     children = layouts,
   }

@@ -17,6 +17,15 @@ local StoredType = {
   textInput = 'string',
 }
 
+-- The engine's renderer for each kind, for the group as its own settings page draws it.
+local EngineRenderer = {
+  toggle = 'checkbox',
+  slider = 'number',
+  numberInput = 'number',
+  selector = 'select',
+  textInput = 'textLine',
+}
+
 ---@param group string
 ---@param message string
 ---@param ... any
@@ -280,6 +289,46 @@ local function enabled(field, read)
   return read(field.enabledBy) == true
 end
 
+---The same group as the engine's settings interface registers it, so the defaults and the
+---storage lifetime have one source and the engine's own page can draw the group.
+---@param description H3UI.SettingsGroupDescription
+---@param page string The key of the engine settings page the group belongs to.
+---@param order? number
+---@return table
+local function engineGroup(description, page, order)
+  local settings = {}
+  for index = 1, #description.fields do
+    local field = description.fields[index]
+    local argument
+    if StoredType[field.kind] == 'number' then
+      argument = { integer = field.integer }
+      if field.min ~= -MathHuge then argument.min = field.min end
+      if field.max ~= MathHuge then argument.max = field.max end
+    elseif field.kind == 'selector' then
+      argument = { l10n = description.l10n, items = field.options }
+    end
+    settings[index] = {
+      key = field.key,
+      renderer = EngineRenderer[field.kind],
+      name = field.name,
+      description = field.description,
+      default = field.default,
+      argument = argument,
+    }
+  end
+
+  return {
+    key = description.key,
+    page = page,
+    order = order,
+    l10n = description.l10n,
+    name = description.name,
+    description = description.description,
+    permanentStorage = description.permanentStorage,
+    settings = settings,
+  }
+end
+
 -- Lets a caller tell a checked description from the table it was made from.
 ---@param value any
 ---@return boolean
@@ -292,6 +341,7 @@ end
 return {
   describe = describe,
   enabled = enabled,
+  engineGroup = engineGroup,
   isDescribed = isDescribed,
   limits = limits,
   valid = valid,

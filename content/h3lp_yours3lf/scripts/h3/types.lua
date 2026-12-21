@@ -1376,7 +1376,31 @@
 ---@field byKey table<string, H3UI.SettingsFieldDescription>
 ---@field dependents table<string, string[]> The fields to draw again when the keyed field changes.
 
+---@class H3UI.SettingsPageRegistration A mod's settings, registered as one H3UI page.
+---@field key string The page's key: the engine page its groups belong to.
+---@field l10n string The localisation context of the page's name and description.
+---@field name string Localisation key of the page's name.
+---@field description? string
+---@field searchHints? string Words the options window's search finds the page by.
+---@field groups (H3UI.SettingsGroupOptions|H3UI.SettingsGroupDescription)[]
+---@field size? openmw.util.Vector2
+---@field enginePage? boolean Whether the engine also draws a page of its own for the groups. Defaults to false.
+
+---@class H3UI.RegisteredSettingsPage
+---@field key string
+---@field name string
+---@field searchHints? string
+---@field groups H3UI.SettingsGroupDescription[]
+---@field size? openmw.util.Vector2
+---@field events table
+---@field ui H3UI.Scope
+---@field element openmw.ui.Element
+---@field options openmw.ui.SettingsPageOptions
+---@field surface H3UI.Surface
+
 ---@class H3UI.SettingsPageOptions
+---@field events? table Events of the page's own frame.
+---@field controlEvents? table Events every control of the page takes as well as its own.
 ---@field groups (H3UI.SettingsGroupOptions|H3UI.SettingsGroupDescription)[] The groups the page shows, in order.
 ---@field size? openmw.util.Vector2 The page's size in pixels. Defaults to 900 by 640.
 ---@field name? string
