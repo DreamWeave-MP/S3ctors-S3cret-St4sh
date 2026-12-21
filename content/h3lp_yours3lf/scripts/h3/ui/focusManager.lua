@@ -32,8 +32,10 @@ local function new(registry)
 
   ---@param surface H3UI.FocusSurface
   ---@param entry? H3UI.FocusEntry
+  ---@param reveal? boolean Scroll the control into view. Only for a move the player or the
+  ---application made: finding the control again after a redraw must not undo their scrolling.
   ---@return nil
-  local function apply(surface, entry)
+  local function apply(surface, entry, reveal)
     local previous = surface.held.layout
     local layout = entry and entry.layout or nil
 
@@ -55,8 +57,41 @@ local function new(registry)
       surface.path = focus.pathOf(entry)
       -- Set even when the layout is the one already held: its scope may have rebuilt its look.
       registry.setFocused(entry.layout, true)
+
+      -- Every scrolling container around the control, outermost first, shows the child that
+      -- leads to it. The innermost is remembered for when its row scrolls out of what is built.
+      local chain = entry.chain
+      surface.row = nil
+      for depth = 1, #chain do
+        local step = chain[depth]
+        if step.rows then
+          if reveal then step.rows.ensure(step.index) end
+          surface.row = { rows = step.rows, index = step.index, depth = depth }
+        end
+      end
     else
       surface.path = nil
+      surface.row = nil
+    end
+  end
+
+  ---Whether the remembered path still names a control exactly.
+  ---@param entries H3UI.FocusEntry[]
+  ---@param path (string|integer)[]
+  ---@return H3UI.FocusEntry?
+  local function exact(entries, path)
+    for index = 1, #entries do
+      local chain = entries[index].chain
+      if #chain == #path then
+        local same = true
+        for depth = 1, #chain do
+          if chain[depth].key ~= path[depth] then
+            same = false
+            break
+          end
+        end
+        if same then return entries[index] end
+      end
     end
   end
 
@@ -78,6 +113,19 @@ local function new(registry)
     local index = focus.resolve(entries, surface.path)
     apply(surface, index and entries[index] or nil)
     return index
+  end
+
+  ---The controls on a surface, for acting on focus. If the focused row was scrolled out of what
+  ---its list has built, the list is scrolled back to it first, so the intent acts on the control
+  ---that holds focus and not on a neighbour.
+  ---@param surface H3UI.FocusSurface
+  ---@return H3UI.FocusEntry[]?
+  local function recall(surface)
+    local row = surface.row
+    if row and not surface.held.layout and row.index <= row.rows.count() then
+      row.rows.ensure(row.index)
+    end
+    return entriesOf(surface)
   end
 
   ---@param surface H3UI.FocusSurface
@@ -112,7 +160,7 @@ local function new(registry)
   function manager.navigate(surface, direction)
     Assert(Directions[direction], 'H3 UI focus direction must be up, down, left or right')
 
-    local entries = entriesOf(surface)
+    local entries = recall(surface)
     if not entries or #entries == 0 then
       apply(surface, nil)
       return false
@@ -122,7 +170,7 @@ local function new(registry)
     if not index then
       -- Nothing held yet: the first move puts focus on the surface.
       local forward = direction == 'down' or direction == 'right'
-      apply(surface, entries[forward and 1 or #entries])
+      apply(surface, entries[forward and 1 or #entries], true)
       return true
     end
 
@@ -134,7 +182,7 @@ local function new(registry)
     end
     if not entry then return false end
 
-    apply(surface, entry)
+    apply(surface, entry, true)
     return true
   end
 
@@ -153,7 +201,7 @@ local function new(registry)
 
     for index = 1, #entries do
       if entries[index].layout == layout then
-        apply(surface, entries[index])
+        apply(surface, entries[index], true)
         return true
       end
     end
@@ -167,8 +215,14 @@ local function new(registry)
     local entries = entriesOf(surface)
     if not entries then return end
 
-    local index = current(surface, entries)
-    return index and entries[index].layout or nil
+    -- Reading must not move focus, so this does not fall back to the nearest survivor.
+    local held = surface.held.layout
+    for index = 1, #entries do
+      if entries[index].layout == held then return held end
+    end
+
+    local entry = surface.path and exact(entries, surface.path)
+    return entry and entry.layout or nil
   end
 
   ---Find the held control again after content changed. Rows and children are rebuilt as new
@@ -181,16 +235,26 @@ local function new(registry)
     local entries = entriesOf(surface)
     if not entries then return end
 
-    local index = focus.resolve(entries, surface.path)
     local held = surface.held.layout
-    local entry = index and entries[index] or nil
     for position = 1, #entries do
-      if entries[position].layout == held then
-        entry = entries[position]
-        break
-      end
+      if entries[position].layout == held then return apply(surface, entries[position]) end
     end
-    apply(surface, entry)
+
+    local entry = exact(entries, surface.path)
+    if entry then return apply(surface, entry) end
+
+    -- The row is still in its list but scrolled out of what is built. Focus has not gone
+    -- anywhere: it shows again when the row is built, and the next move starts from the rows
+    -- that are.
+    local row = surface.row
+    if row and row.index <= row.rows.count() then
+      if held then registry.setFocused(held, false) end
+      surface.held.layout = nil
+      return
+    end
+
+    local index = focus.resolve(entries, surface.path)
+    apply(surface, index and entries[index] or nil)
   end
 
   -- Open surfaces, oldest first. The last one receives intents.
@@ -296,7 +360,7 @@ local function new(registry)
       'H3 UI intent must be up, down, left, right, activate or cancel'
     )
 
-    local entries = entriesOf(surface)
+    local entries = recall(surface)
     local entry
     if entries then
       local index = current(surface, entries)

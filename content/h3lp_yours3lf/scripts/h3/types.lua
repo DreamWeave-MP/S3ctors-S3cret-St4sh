@@ -412,7 +412,9 @@
 
 ---@class H3.ScrollController
 ---@field content openmw.ui.Layout The widget that holds the scrolled children.
+---@field horizontal boolean
 ---@field maxOffset fun(): number
+---@field reveal fun(start: number, length: number): boolean Scrolls just far enough to show a span of the content. Returns whether the offset changed.
 ---@field offset fun(): number
 ---@field scrollTo fun(offset: number): boolean Clamps, moves and calls `onScroll`. Returns whether the offset changed.
 ---@field setContentSize fun(length: number) Changes the content length, clamps the offset and calls `onScroll`.
@@ -799,6 +801,7 @@
 ---@field onCancel? fun(): nil
 ---@field path? (string|integer)[]
 ---@field root fun(): openmw.ui.Layout?
+---@field row? { rows: H3UI.FocusRows, index: integer, depth: integer } The innermost scrolling row that leads to the focused control.
 
 ---@class H3UI.SurfaceOptions
 ---@field onCancel? fun(): nil Runs when Cancel reaches the surface and the focused control did not use it.
@@ -820,6 +823,7 @@
 ---@field wrap boolean
 
 ---@class H3UI.FocusRows
+---@field axis? 'horizontal'|'vertical' The direction the rows run in, when the body is not a row or column that says so itself.
 ---@field count fun(): integer Rows the collection has, built or not.
 ---@field ensure fun(index: integer): openmw.ui.LayoutOrElement? Scrolls to a row, building it, and returns it.
 ---@field first fun(): integer Index of the first row the body currently holds.

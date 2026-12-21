@@ -325,9 +325,18 @@ local function scroll(options)
 
   Controllers[layout] = {
     content = contentLayout,
+    horizontal = direction == 'horizontal',
     offset = function() return offset end,
     maxOffset = function() return maxOffset end,
     scrollTo = scrollTo,
+    reveal = function(start, length)
+      if start < offset then return scrollTo(start) end
+      if start + length > offset + viewLength then
+        -- Something longer than the viewport shows its start.
+        return scrollTo(MathMin(start, start + length - viewLength))
+      end
+      return false
+    end,
     setContentSize = function(nextLength)
       Assert(
         Type(nextLength) == 'number' and nextLength >= 0,
@@ -348,8 +357,45 @@ end
 ---@return H3.ScrollController?
 local function controller(layout) return Controllers[layout] end
 
+---The layout that holds a container's children and those children by position, for focus to
+---walk. A child can be scrolled to when it gives a pixel `position` and `size`; the engine does not
+---report where it placed anything else.
+---@param layout openmw.ui.Layout
+---@return openmw.ui.Layout? body
+---@return H3UI.FocusRows? rows
+local function rows(layout)
+  local found = Controllers[layout]
+  if not found then return end
+
+  local held = found.content
+  local horizontal = found.horizontal
+
+  return held,
+    {
+      axis = horizontal and 'horizontal' or 'vertical',
+      count = function() return #held.content end,
+      first = function() return 1 end,
+      ensure = function(index)
+        local child = held.content[index]
+        -- A nested Element stands for the layout it was created from.
+        local childLayout = Type(child) == 'table' and child or child and child.layout
+        local props = childLayout and childLayout.props
+        local position, size = props and props.position, props and props.size
+        if position and size then
+          if horizontal then
+            found.reveal(position.x, size.x)
+          else
+            found.reveal(position.y, size.y)
+          end
+        end
+        return child
+      end,
+    }
+end
+
 return {
   barSpace = BarThickness + BarGap,
+  rows = rows,
   build = scroll,
   controller = controller,
   thumbMetrics = thumbMetrics,

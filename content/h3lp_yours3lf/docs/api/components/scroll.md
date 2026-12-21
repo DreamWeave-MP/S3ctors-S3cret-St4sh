@@ -56,6 +56,10 @@ The mouse wheel over the container, a press on either arrow, and `step` all move
 
 A wheel turn that cannot move the container any further is passed to the widget around it, so a scroll container inside another hands the wheel outward at either end of its content.
 
+## Focus
+
+Up and Down move focus through the children of a vertical container, Left and Right through those of a horizontal one. Focus scrolls a direct child into view when the child has a pixel `position` and `size`; see [Keeping the focused control in view](../interfaces/h3ui.md#keeping-the-focused-control-in-view). For rows of equal height, `list` with `scroll = true` does this without positions.
+
 ## Driving it from code
 
 `ui.scroller(scrollLayout)` returns the container's handle:

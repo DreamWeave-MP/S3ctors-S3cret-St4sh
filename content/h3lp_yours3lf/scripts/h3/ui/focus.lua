@@ -19,6 +19,16 @@ local function axisOf(layout)
   return 'vertical'
 end
 
+---The direction a container lays its children along. A scroll container says which way it
+---scrolls, since its children are placed by hand and carry no direction themselves.
+---@param step H3UI.FocusStep
+---@return 'horizontal'|'vertical'|'none'
+local function stepAxis(step)
+  local rows = step.rows
+  if rows and rows.axis then return rows.axis end
+  return axisOf(step.container)
+end
+
 ---Every control under a root that can take focus, in layout order, each with the containers that
 ---hold it from the root down. A control is one stop: its own children are not searched. A nested
 ---Element is searched through its layout, and a hidden layout is skipped with all it holds.
@@ -150,11 +160,11 @@ local function enter(entries, candidates, depth, from, axis, forward)
     local step = entries[candidates[1]].chain[depth]
     if not step then break end
 
-    local containerAxis = axisOf(step.container)
+    local containerAxis = stepAxis(step)
     local cross
     if containerAxis ~= axis and containerAxis ~= 'none' then
       local left = from[depth]
-      cross = left and axisOf(left.container) == containerAxis and left.index or 1
+      cross = left and stepAxis(left) == containerAxis and left.index or 1
     end
 
     local chosen
@@ -223,7 +233,7 @@ local function move(entries, current, direction, registry)
   for depth = #chain, 1, -1 do
     local step = chain[depth]
     local container = step.container
-    local containerAxis = axisOf(container)
+    local containerAxis = stepAxis(step)
 
     if containerAxis == axis or containerAxis == 'none' then
       local nearest, lowest, highest

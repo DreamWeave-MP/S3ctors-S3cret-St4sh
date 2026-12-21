@@ -220,6 +220,7 @@ return {
     invalidateOn = 'onScroll',
     contentTarget = function(layout) return scroll.controller(layout).content end,
     controller = scroll.controller,
+    rows = scroll.rows,
     slots = {
       root = root(),
       viewport = { props = 'viewportProps' },

@@ -265,7 +265,14 @@ Focus stops at the edge. Pass `focusWrap = true` to a `row`, `column`, `list` or
 
 The first move on a surface that has no focus puts it on the first control, or the last when the move is Up or Left.
 
-In a scrolling `list` or `grid`, moving to a row scrolls it into view. A list that builds its rows on demand builds the row focus moves to, so focus can walk all of it.
+### Keeping the focused control in view
+
+Moving focus to a control scrolls every scrolling container around it just far enough to show it:
+
+- In a scrolling `list` or `grid`, the row is scrolled into view. A list that builds its rows on demand builds the row focus moves to, so focus can walk all of it.
+- In a `scroll` container, a direct child that has a pixel `position` and `size` is scrolled into view. The engine does not report where it placed anything else, so a child without both is not scrolled to. Up and Down move through the children of a vertical container, Left and Right through those of a horizontal one.
+
+Only a move scrolls: an intent, or `surface.focus(layout)`. When the player scrolls the focused row away with the wheel, the view stays where they put it. In a list that builds rows on demand the row may stop existing; focus is not shown until it is built again, `surface.focused()` returns `nil`, and the next intent scrolls back to the row and acts from there.
 
 Focus is remembered by the control's place and not by its layout: the `name` of each layout on the way down to it, or its position where a layout has no name. When content is replaced, focus stays on the control with the same place. When that control is gone it goes to the nearest one left. Name the controls and containers whose order can change.
 
