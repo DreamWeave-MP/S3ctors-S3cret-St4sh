@@ -71,7 +71,11 @@ local function groupsOf(spec)
   local groups, seen = {}, {}
   for index = 1, #given do
     local group = given[index]
-    if not IsDescribed(group) then group = Describe(group) end
+    if not IsDescribed(group) then
+      ---@cast group H3UI.SettingsGroupOptions
+      group = Describe(group)
+    end
+    ---@cast group H3UI.SettingsGroupDescription
     Assert(
       not seen[group.key],
       StrFormat('H3 UI settingsPage: group %s is listed twice', group.key)
@@ -93,6 +97,7 @@ local function settingsPage(ctx, spec)
 
   -- What the controls' own functions hold, so the page is followed for as long as it is shown.
   ---@type H3UI.SettingsPageState
+  ---@diagnostic disable-next-line: missing-fields
   local state = {}
 
   ---@type H3UI.SettingsPageRow[]
@@ -259,6 +264,7 @@ local function settingsPage(ctx, spec)
     described.rowName = field.key
     described.rowProps = { size = UtilVector2(rowWidth, 0) }
     if described.kind ~= 'custom' then
+      ---@diagnostic disable-next-line: inject-field
       described.events = spec.controlEvents
       -- A field that cannot be changed now cannot be put back either.
       described.actions = {

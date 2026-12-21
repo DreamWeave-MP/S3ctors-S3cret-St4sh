@@ -687,6 +687,8 @@
 ---@field nineSlice fun(options: H3UI.NineSliceOptions): openmw.ui.Layout
 ---@field registerTheme fun(spec: H3UI.ThemeRegistration)
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout
+---@field describeSettings fun(description: H3UI.SettingsGroupOptions): H3UI.SettingsGroupDescription Checks a settings group written as data; a mistake raises, naming the field.
+---@field registerSettingsPage fun(options: H3UI.SettingsPageRegistration) Registers a mod's settings groups with the engine and adds an H3UI page for them. Menu scripts only.
 ---@field scope fun(options?: H3UI.ScopeOptions): H3UI.Scope
 ---@field slots fun(component: string): string[]
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.

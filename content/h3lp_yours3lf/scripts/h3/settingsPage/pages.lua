@@ -83,7 +83,11 @@ local function register(options)
   local groups = {}
   for index = 1, #options.groups do
     local group = options.groups[index]
-    groups[index] = IsDescribed(group) and group or Describe(group)
+    if not IsDescribed(group) then
+      ---@cast group H3UI.SettingsGroupOptions
+      group = Describe(group)
+    end
+    groups[index] = group --[[@as H3UI.SettingsGroupDescription]]
   end
 
   -- The engine refuses a section that is registered already, so a group has one set of defaults.
@@ -120,6 +124,7 @@ local function register(options)
       if page.surface and page.surface.isOpen() then page.surface.close() end
     end),
   }
+  ---@diagnostic disable-next-line: missing-fields
   page = {
     key = options.key,
     name = names(options.name),

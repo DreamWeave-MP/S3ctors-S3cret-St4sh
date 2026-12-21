@@ -44,7 +44,7 @@ local function isWhole(value) return Type(value) == 'number' and MathFloor(value
 
 -- A limit taken from another field of the group: that field's value plus an offset.
 ---@param group string
----@param field H3UI.SettingsFieldDescription
+---@param field H3UI.SettingsFieldOptions
 ---@param name 'minFrom'|'maxFrom'
 ---@param byKey table<string, H3UI.SettingsFieldDescription>
 ---@return H3UI.SettingsLimitSource?
@@ -70,7 +70,7 @@ local function limitSource(group, field, name, byKey)
 end
 
 ---@param group string
----@param field H3UI.SettingsFieldDescription
+---@param field H3UI.SettingsFieldOptions
 ---@return H3UI.SettingsFieldDescription
 local function describeField(group, field)
   local key = field.key
@@ -125,6 +125,7 @@ local function describeField(group, field)
     if Type(options) ~= 'table' or #options == 0 then
       fail(group, 'field %s: a selector needs a list of options', key)
     end
+    ---@cast options string[]
     local found, copy, seen = false, {}, {}
     for index = 1, #options do
       local option = options[index]
