@@ -30,10 +30,16 @@ local DefaultSize = UtilVector2(900, 640)
 -- a layout, so each row is given its place.
 local BarRoom, HeadingHeight, FieldHeight = 18, 36, 34
 
--- A description wraps under its row. Its height is the lines it is reckoned to take: one for each
--- line written, and one more for each time a line is longer than the page is wide, at the width
--- an average letter of the interface font has. The reckoning errs on the side of room.
+-- A description wraps under its row, and a name wraps beside its control. The height of either is
+-- the lines it is reckoned to take: one for each line written, and one more for each time a line
+-- is longer than its room is wide, at the width an average letter of the interface font has. The
+-- reckoning errs on the side of room.
 local LineHeight, DescriptionGap, LetterWidth = 18, 4, 8.4
+
+-- The room a field's control and its reset button take from the row; its name has the rest. A
+-- selector is as wide as its longest option, which is added to what its arrows take.
+local ResetRoom, NarrowestName = 106, 120
+local ControlRoom = { toggle = 60, numberInput = 160, textInput = 160, slider = 210, selector = 70 }
 
 ---@param text string
 ---@param width number
@@ -54,6 +60,25 @@ local function descriptionHeight(text, width)
   if not text then return 0 end
 
   return linesOf(text, width) * LineHeight + DescriptionGap
+end
+
+---The width a field's name may take before it wraps.
+---@param group H3UI.SettingsGroupDescription
+---@param field H3UI.SettingsFieldDescription
+---@param rowWidth number
+---@return number
+local function nameWidth(group, field, rowWidth)
+  local room = ControlRoom[field.kind]
+  if field.kind == 'selector' then
+    local names, longest = L10n(group.l10n), 0
+    local options = field.options --[[@as string[] ]]
+    for index = 1, #options do
+      longest = MathMax(longest, #names(options[index]))
+    end
+    room = room + longest * LetterWidth
+  end
+
+  return MathMax(NarrowestName, rowWidth - room - ResetRoom)
 end
 
 local NumberFormat = '%.6g'
@@ -256,7 +281,7 @@ local function settingsPage(ctx, spec)
       autoSize = false,
       multiline = true,
       wordWrap = true,
-      size = UtilVector2(rowWidth, row.height - (field and FieldHeight or HeadingHeight)),
+      size = UtilVector2(rowWidth, row.descriptionHeight),
     }
 
     if not field then
@@ -299,6 +324,12 @@ local function settingsPage(ctx, spec)
     described.description = field.description and names(field.description) or nil
     described.descriptionProps = descriptionProps
     described.labelExternal = { grow = 1 }
+    described.labelProps = {
+      autoSize = false,
+      multiline = true,
+      wordWrap = true,
+      size = UtilVector2(row.nameWidth, row.nameLines * LineHeight),
+    }
     described.rowName = field.key
     described.rowProps = { size = UtilVector2(rowWidth, 0) }
     if described.kind ~= 'custom' then
@@ -331,17 +362,27 @@ local function settingsPage(ctx, spec)
   for groupIndex = 1, #groups do
     local group = groups[groupIndex]
     local names = L10n(group.l10n)
-    local heading = HeadingHeight
-      + descriptionHeight(group.description and names(group.description), rowWidth)
-    rows[#rows + 1] = { group = group, top = top, height = heading }
+    local about = descriptionHeight(group.description and names(group.description), rowWidth)
+    local heading = HeadingHeight + about
+    rows[#rows + 1] = { group = group, top = top, height = heading, descriptionHeight = about }
     top = top + heading
 
     rowOf[group.key] = {}
     for fieldIndex = 1, #group.fields do
       local field = group.fields[fieldIndex]
-      local height = FieldHeight
-        + descriptionHeight(field.description and names(field.description), rowWidth)
-      local row = { group = group, field = field, top = top, height = height }
+      local wide = nameWidth(group, field, rowWidth)
+      local lines = linesOf(names(field.name), wide)
+      local fieldAbout = descriptionHeight(field.description and names(field.description), rowWidth)
+      local height = FieldHeight + (lines - 1) * LineHeight + fieldAbout
+      local row = {
+        group = group,
+        field = field,
+        top = top,
+        height = height,
+        descriptionHeight = fieldAbout,
+        nameWidth = wide,
+        nameLines = lines,
+      }
       rows[#rows + 1], rowOf[group.key][field.key] = row, row
       top = top + height
     end

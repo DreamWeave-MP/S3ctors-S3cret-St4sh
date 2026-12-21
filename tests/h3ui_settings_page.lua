@@ -261,6 +261,33 @@ local function testALongDescriptionIsGivenTheLinesItNeeds()
   )
 end
 
+local function testALongNameWrapsBesideItsControl()
+  fresh()
+  local written = group()
+  -- 80 letters at 8.4 pixels are 672 pixels, and a toggle leaves 518 - 18 - 60 - 106 = 334.
+  written.fields[1].name = string.rep('n', 80)
+  local page = settingsPage(
+    newContext(),
+    { groups = { written }, size = require('openmw.util').vector2(518, 400) }
+  )
+
+  local _, row, field = controlOf(page, 'on')
+  local label = row.children[1]
+  assertEqual(label.props.size.x, 334, 'a name has the room its control leaves')
+  assertEqual(label.props.wordWrap, true, 'and wraps in it')
+  assertEqual(label.props.size.y, 3 * 18, 'over the lines it needs')
+  local _, _, nextField = controlOf(page, 'low')
+  assertEqual(
+    nextField.props.position.y - field.props.position.y,
+    34 + 2 * 18 + 22,
+    'and the field is taller by the lines past the first'
+  )
+
+  local _, shortRow = controlOf(page, 'low')
+  assertEqual(shortRow.children[1].props.size.y, 18, 'a short name has one line')
+  assertEqual(shortRow.children[1].props.size.x, 500 - 160 - 106, 'beside a number')
+end
+
 local function testAChangeIsWrittenAtOnce()
   fresh { on = true, low = 10, high = 30, volume = 0.25, mode = 'loud', label = 'hello' }
   local page = settingsPage(newContext(), { groups = { group() } })
@@ -557,6 +584,7 @@ end
 
 testAPageShowsWhatIsStored()
 testALongDescriptionIsGivenTheLinesItNeeds()
+testALongNameWrapsBesideItsControl()
 testAChangeIsWrittenAtOnce()
 testAnEqualValueIsNotWritten()
 testAValueIsWrittenWithinItsLimits()
