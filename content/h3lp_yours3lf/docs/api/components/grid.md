@@ -72,7 +72,9 @@ With `scroll = true` the grid's rows sit in a [scroll](@/h3lp_yours3lf/docs/api/
 | `props.size` | Vector2 | Size of the container in pixels. Required with `scroll`. |
 | `offset`, `step`, `onScroll` | | As for `scroll`. `step` defaults to two rows. |
 
-The `itemGrid` recipe takes the same fields. A grid does not re-derive hover after a wheel turn the way a list does, because it is not told how wide its items are.
+`renderItem`, `itemCount` and `overscan` build only the rows in view, as for a [list](@/h3lp_yours3lf/docs/api/components/list.md#building-only-the-rows-in-view); `renderItem` returns one item, and the grid makes the rows.
+
+The `itemGrid` recipe takes the same fields, and `windowed = true` in place of `renderItem`. A grid does not re-derive hover after a wheel turn the way a list does, because it is not told how wide its items are.
 
 ## See also
 

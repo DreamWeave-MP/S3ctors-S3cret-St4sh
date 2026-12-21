@@ -275,8 +275,11 @@
 ---@class H3.CollectionScrollOptions
 ---@field buttonEndProps? table
 ---@field buttonStartProps? table
+---@field itemCount? integer Number of items when `renderItem` builds them.
 ---@field offset? number Initial scroll offset in pixels.
 ---@field onScroll? fun(offset: number)
+---@field overscan? integer Rows built beyond each end of the view when `renderItem` is set. Defaults to 4.
+---@field renderItem? fun(index: integer): openmw.ui.Layout Builds one item on demand, so only the rows in view exist.
 ---@field scroll? boolean Put the rows in a scroll container. Requires `props.size` and the row height.
 ---@field step? number Pixels moved by one wheel notch. Defaults to two rows.
 ---@field thumbProps? table
@@ -928,9 +931,11 @@
 ---@class H3UI.ItemGridOptions
 ---@field offset? number
 ---@field onScroll? fun(offset: number)
+---@field overscan? integer
 ---@field rowHeight? number Height of a slot row; required with `scroll`.
 ---@field scroll? boolean Put the grid in a scroll container. Requires `props.size`.
 ---@field step? number
+---@field windowed? boolean With `scroll`, build only the slot rows in view.
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>
 ---@field columnGap? number
@@ -1111,8 +1116,10 @@
 
 ---@class H3UI.SearchableListOptions
 ---@field itemHeight? number Height of a result row; required with `scroll`.
+---@field overscan? integer
 ---@field scroll? boolean Put the results in a scroll container. Requires `listProps.size`.
 ---@field step? number
+---@field windowed? boolean With `scroll`, build only the result rows in view.
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>
 ---@field clearable? boolean

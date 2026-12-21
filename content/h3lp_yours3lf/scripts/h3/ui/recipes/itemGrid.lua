@@ -70,8 +70,12 @@ local function itemGrid(ctx, spec)
     return child
   end
 
-  for index = 1, #items do
-    children[index] = build(index)
+  -- With windowed the grid asks for a slot when its row comes into view.
+  local windowed = spec.scroll and spec.windowed
+  if not windowed then
+    for index = 1, #items do
+      children[index] = build(index)
+    end
   end
 
   return ctx.grid {
@@ -93,6 +97,9 @@ local function itemGrid(ctx, spec)
     offset = spec.offset,
     step = spec.step,
     onScroll = spec.onScroll,
+    overscan = spec.overscan,
+    itemCount = windowed and #items or nil,
+    renderItem = windowed and build or nil,
     external = spec.external,
     events = spec.events,
     userData = spec.userData,

@@ -2,7 +2,7 @@
 
 local ui = require 'openmw.ui'
 
-local Next = next
+local Assert, Next, Type = assert, next, type
 
 local UiContent, UiType = ui.content, ui.TYPE
 
@@ -19,12 +19,23 @@ local function scrollingList(options, children)
   local rootProps, bodyProps = scrollBody.splitProps(options.props)
   bodyProps.horizontal = false
 
+  local renderItem = options.renderItem
+  ---@type integer?
+  local rowCount = #children
+  if renderItem then
+    Assert(Type(renderItem) == 'function', 'H3 list renderItem must be a function')
+    Assert(Type(options.itemCount) == 'number', 'H3 list renderItem requires itemCount')
+    rowCount = options.itemCount
+    children = EmptyContent
+  end
+
   return scrollBody.wrap(options, {
     rowHeight = options.itemHeight,
     gap = bodyProps.gap,
-    rowCount = #children,
+    rowCount = rowCount,
     rootProps = rootProps,
     rows = children,
+    renderRow = renderItem,
     hoverRows = true,
     body = { type = UiType.Flex, props = bodyProps, content = UiContent(children) },
   })
@@ -33,7 +44,8 @@ end
 ---Build a vertical list Flex layout.
 ---Allocates fresh layout, props, external, and content tables. Items are passed through as
 ---child layouts; callers own item identity, events, and later Element updates.
----With `scroll` the Flex sits inside a scroll container.
+---With `scroll` the Flex sits inside a scroll container, and with `renderItem` only the rows in view
+---are built.
 ---@param options? H3.ListOptions
 ---@return openmw.ui.Layout
 local function list(options)
