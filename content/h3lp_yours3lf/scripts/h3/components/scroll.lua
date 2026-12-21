@@ -8,6 +8,7 @@ local util = require 'openmw.util'
 
 local appearance = require 'scripts.h3.ui.appearance'
 local chrome = require 'scripts.h3.ui.chrome'
+local eventHandlers = require 'scripts.h3.components.eventHandlers'
 
 local Assert, MathFloor, MathMax, MathMin, Next, SetMetatable, Type =
   assert, math.floor, math.max, math.min, next, setmetatable, type
@@ -201,12 +202,122 @@ local function scroll(options)
   offset = MathFloor(UtilClamp(options.offset or 0, 0, maxOffset) + 0.5)
   apply()
 
+  ---@param point openmw.util.Vector2
+  ---@return number
+  local function along(point)
+    if vertical then return point.y end
+    return point.x
+  end
+
+  -- The engine hands an event to the parent only when a handler returns true. A wheel turn that
+  -- cannot move this container any further is handed on, so an outer container takes it.
+  local events = copy(options.events)
+  eventHandlers.add(
+    events,
+    'mouseWheel',
+    ---@param event? { delta: number|openmw.util.Vector2 }
+    ---@return boolean?
+    function(event)
+      if not event then return end
+
+      local delta = event.delta
+      if Type(delta) ~= 'number' then
+        delta = (not vertical and delta.x ~= 0) and delta.x or delta.y
+      end
+      if delta == 0 then return true end
+
+      if not scrollTo(offset - (delta > 0 and step or -step)) then return true end
+    end
+  )
+
+  ---@param direction number
+  ---@return table
+  local function stepEvents(direction)
+    local result = {}
+    eventHandlers.add(
+      result,
+      'mousePress',
+      ---@param event? openmw.ui.MouseEvent
+      ---@return nil
+      function(event)
+        if event and event.button == 1 then scrollTo(offset + direction * step) end
+      end
+    )
+    return result
+  end
+
+  buttonStart.events = stepEvents(-1)
+  buttonEnd.events = stepEvents(1)
+
+  -- A press on the track beside the thumb moves one viewport towards the pointer.
+  local trackEvents = {}
+  eventHandlers.add(
+    trackEvents,
+    'mousePress',
+    ---@param event? openmw.ui.MouseEvent
+    ---@return nil
+    function(event)
+      if not event or event.button ~= 1 then return end
+
+      local at = along(event.offset) - TrackInset
+      if at < thumbPosition then
+        scrollTo(offset - viewLength)
+      elseif at >= thumbPosition + thumbLength then
+        scrollTo(offset + viewLength)
+      end
+    end
+  )
+  track.events = trackEvents
+
+  -- The engine keeps sending moves to the pressed widget while the button is held, wherever the
+  -- pointer goes, so the drag is measured from the press in screen pixels and does not end when
+  -- the pointer leaves the thumb.
+  local dragStart, dragOffset
+  local thumbEvents = {}
+  eventHandlers.add(
+    thumbEvents,
+    'mousePress',
+    ---@param event? openmw.ui.MouseEvent
+    ---@return nil
+    function(event)
+      if not event or event.button ~= 1 then return end
+
+      dragStart, dragOffset = along(event.position), offset
+    end
+  )
+  eventHandlers.add(
+    thumbEvents,
+    'mouseMove',
+    ---@param event? openmw.ui.MouseEvent
+    ---@return nil
+    function(event)
+      if not dragStart or not event then return end
+
+      if event.button ~= 1 then
+        dragStart = nil
+        return
+      end
+
+      local travel = trackLength - thumbLength
+      if travel <= 0 then return end
+
+      scrollTo(dragOffset + (along(event.position) - dragStart) * maxOffset / travel)
+    end
+  )
+  eventHandlers.add(
+    thumbEvents,
+    'mouseRelease',
+    ---@return nil
+    function() dragStart = nil end
+  )
+  thumb.events = thumbEvents
+
   local layout = {
     type = UiType.Widget,
     name = options.name,
     props = props,
     external = options.external and copy(options.external) or nil,
-    events = options.events,
+    events = events,
     userData = options.userData,
     template = options.template,
     content = UiContent { viewport, bar },

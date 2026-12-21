@@ -50,6 +50,12 @@ The scroll bar takes 18 pixels off the side of the viewport (below it for a hori
 
 The content area is as wide as the viewport and `contentSize` long. Children are positioned inside it, so a `column` or `list` placed as the only child lays its rows out as usual.
 
+## Scrolling
+
+The mouse wheel over the container, a press on either arrow, and `step` all move by `step` pixels. A press on the track beside the thumb moves by one viewport. Dragging the thumb follows the pointer, and keeps following it when the pointer leaves the thumb.
+
+A wheel turn that cannot move the container any further is passed to the widget around it, so a scroll container inside another hands the wheel outward at either end of its content.
+
 ## Driving it from code
 
 `ui.scroller(scrollLayout)` returns the container's handle:
