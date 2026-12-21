@@ -67,7 +67,7 @@ local function buildInset(child, ignorePointerEvents, paddingX, paddingY)
   }
 end
 
-local Inset = SetMetatable({ template = templateFor(DefaultPadding), templateFor = templateFor }, {
+local Inset = SetMetatable({ template = templateFor(DefaultPadding) }, {
   ---@param _ table
   ---@param child openmw.ui.LayoutOrElement
   ---@param ignorePointerEvents? boolean

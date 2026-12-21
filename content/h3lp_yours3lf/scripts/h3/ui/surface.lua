@@ -5,7 +5,6 @@ local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local chrome = require 'scripts.h3.ui.chrome'
-local inset = require 'scripts.h3.components.inset'
 
 local Assert, Next, SetMetatable, TableConcat, ToString, Type =
   assert, next, setmetatable, table.concat, tostring, type
@@ -13,8 +12,33 @@ local Assert, Next, SetMetatable, TableConcat, ToString, Type =
 local UiContent, UiType, UtilVector2 = ui.content, ui.TYPE, util.vector2
 local FullSize = UtilVector2(1, 1)
 
+local NoOffset = UtilVector2(0, 0)
+
 local WeakKeys = { __mode = 'k' }
 local TemplateCache = SetMetatable({}, WeakKeys)
+
+-- The engine sizes a Container's template children against its content, not against the
+-- Container. Chrome laid out for a surface's own size is therefore moved and grown by the room
+-- the padding adds on both sides, as far as each part follows the size it is laid out against.
+---@param children openmw.ui.Layout[]
+---@param padding number
+---@return nil
+local function growByPadding(children, padding)
+  local growth = 2 * padding
+
+  for index = 1, #children do
+    local props = children[index].props
+    local position, size = props.position or NoOffset, props.size or NoOffset
+    local relativePosition = props.relativePosition or NoOffset
+    local relativeSize = props.relativeSize or NoOffset
+
+    props.position = UtilVector2(
+      position.x + relativePosition.x * growth,
+      position.y + relativePosition.y * growth
+    )
+    props.size = UtilVector2(size.x + relativeSize.x * growth, size.y + relativeSize.y * growth)
+  end
+end
 
 ---@param skin H3UI.ChromeFrame
 ---@param thickness number
@@ -43,20 +67,30 @@ local function surfaceTemplate(skin, thickness, tint, alpha, backgroundProps, pa
   if cached then return cached end
 
   local content = chrome.backgroundChildren(skin, tint, alpha, backgroundProps, true)
+  local borderSlices = chrome.frameChildren(skin, thickness, tint, alpha, nil, false)
 
   local marginVector = UtilVector2(padding, padding)
 
-  content[#content + 1] = {
-    name = 'h3ui_content',
-    external = { slot = true },
-    props = {
-      position = marginVector,
-      size = UtilVector2(-2 * padding, -2 * padding),
-      relativeSize = FullSize,
-    },
-  }
+  -- A surface of a set size insets its slot on every side. An auto-sized one is as large as its
+  -- content, so two blanks give it the padding's room and its chrome grows to cover that room.
+  local padded = boxType ~= UiType.Widget and padding > 0
+  local slotProps = { position = marginVector, relativeSize = FullSize }
+  if padded then
+    growByPadding(content, padding)
+    growByPadding(borderSlices, padding)
+    content[#content + 1] = { props = { size = marginVector } }
+  else
+    slotProps.size = UtilVector2(-2 * padding, -2 * padding)
+  end
 
-  local borderSlices = chrome.frameChildren(skin, thickness, tint, alpha, nil, false)
+  content[#content + 1] = { name = 'h3ui_content', external = { slot = true }, props = slotProps }
+
+  if padded then
+    content[#content + 1] = {
+      props = { position = marginVector, relativePosition = FullSize, size = marginVector },
+    }
+  end
+
   for index = 1, #borderSlices do
     content[#content + 1] = borderSlices[index]
   end
@@ -87,14 +121,7 @@ local function surface(options)
   local fixed = props.size or props.relativeSize
   local boxType = fixed and UiType.Widget or UiType.Container
 
-  -- The engine sizes a Container's template children against its content, so a frame drawn in
-  -- the template of an auto-sized surface is exactly as large as what it holds. Padding is
-  -- therefore part of the content: an inset around it, which the frame then fits.
   local content = options.content or {}
-  if not fixed and padding > 0 then
-    content = { { template = inset.templateFor(padding), content = UiContent(content) } }
-    padding = 0
-  end
 
   local template = surfaceTemplate(
     skin,

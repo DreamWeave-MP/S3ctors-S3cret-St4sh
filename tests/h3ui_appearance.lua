@@ -256,27 +256,49 @@ appearance.selectTheme 'starwind'
 flushTimers()
 local box = require 'scripts.h3.components.box'
 local button = require 'scripts.h3.components.button'
-local directBox = box { content = {} }
--- An auto-sized box pads its content rather than its template, so its frame fits the padding too.
-assert(directBox.template.content[1].name == 'h3ui_content')
+local directBox = box { content = { { name = 'child' } } }
+-- An auto-sized box is as large as its content, so its template makes the padding's room with
+-- two blanks beside the slot and grows its chrome by that room. The content stays the caller's.
+assert(directBox.content[1].name == 'child')
+assert(directBox.template.content[1].props.size.x == 4)
+assert(directBox.template.content[1].props.size.y == 4)
+assert(directBox.template.content[2].name == 'h3ui_content')
 assert(
-  directBox.template.content[1].external ~= nil and directBox.template.content[1].external.slot
+  directBox.template.content[2].external ~= nil and directBox.template.content[2].external.slot
 )
-assert(directBox.template.content[1].props.position.x == 0)
-assert(directBox.template.content[1].props.size.x == 0)
+assert(directBox.template.content[2].props.position.x == 4)
+assert(directBox.template.content[2].props.position.y == 4)
+assert(directBox.template.content[2].props.size == nil)
+assert(directBox.template.content[3].props.relativePosition.x == 1)
+assert(directBox.template.content[3].props.position.x == 4)
 assert(
-  directBox.template.content[2].props.resource.path == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
+  directBox.template.content[4].props.resource.path == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
 )
-local boxPadding = directBox.content[1].template
-assert(boxPadding.content[1].props.size.x == 4 and boxPadding.content[1].props.size.y == 4)
-assert(boxPadding.content[2].external.slot)
-assert(boxPadding.content[2].props.position.x == 4 and boxPadding.content[2].props.position.y == 4)
+local function templatePart(layout, name)
+  for index = 1, #layout.template.content do
+    local part = layout.template.content[index]
+    if part.name == name then return part end
+  end
+end
 local fixedBox = box { content = {}, props = { size = require('openmw.util').vector2(40, 40) } }
-assert(fixedBox.template.content[1].props.position.x == 4)
-assert(
-  fixedBox.template.content[1].props.size.x == -8
-    and fixedBox.template.content[1].props.size.y == -8
-)
+local fixedSlot = templatePart(fixedBox, 'h3ui_content')
+assert(fixedSlot.props.position.x == 4 and fixedSlot.props.size.x == -8)
+-- The top edge spans the width and the right edge sits at the far side: both follow the padding
+-- on an auto-sized box and neither moves on one of a set size.
+local autoTop, fixedTop = templatePart(directBox, 'h3ui_top'), templatePart(fixedBox, 'h3ui_top')
+assert(autoTop.props.size.x == fixedTop.props.size.x + 8)
+assert(autoTop.props.size.y == fixedTop.props.size.y)
+local autoRight = templatePart(directBox, 'h3ui_right')
+local fixedRight = templatePart(fixedBox, 'h3ui_right')
+assert(autoRight.props.position.x == fixedRight.props.position.x + 8)
+assert(autoRight.props.size.y == fixedRight.props.size.y + 8)
+local autoCorner = templatePart(directBox, 'h3ui_bottomRight')
+assert(autoCorner.props.position.x == 8 and autoCorner.props.position.y == 8)
+assert(templatePart(directBox, 'h3ui_topLeft').props.position.x == 0)
+-- Replacing the children leaves the padding where it was.
+require('scripts.h3.ui.mutation').setChildren(directBox, { { name = 'replacement' } })
+assert(directBox.content[1].name == 'replacement')
+assert(directBox.template.content[2].props.position.x == 4)
 local directButton = button { label = 'Configured button' }
 local function findDescendant(layout, predicate)
   if predicate(layout) then return layout end
