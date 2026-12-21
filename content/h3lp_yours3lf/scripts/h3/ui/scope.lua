@@ -127,7 +127,17 @@ local function new(
   ---@param children openmw.ui.LayoutOrElement[] Fresh child layouts.
   ---@return nil
   function scope.setChildren(layout, children)
-    mutation.setChildren(layout, children, scope.invalidate)
+    Assert(Type(layout) == 'table', 'H3 UI setChildren layout must be a table')
+    mutation.setChildren(environment.registry.contentTarget(layout), children, scope.invalidate)
+  end
+
+  ---The handle for reading and moving a mounted scroll container.
+  ---@param layout openmw.ui.Layout Layout returned by `scroll`.
+  ---@return H3.ScrollController
+  function scope.scroller(layout)
+    local controller = environment.registry.controller(layout)
+    Assert(controller, 'H3 UI scroller target is not a scroll layout')
+    return controller
   end
 
   ---Patch a retained component slot and invalidate its owning scope.

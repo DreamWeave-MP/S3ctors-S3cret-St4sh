@@ -19,6 +19,7 @@ local meter = require 'scripts.h3.components.meter'
 local numberInput = require 'scripts.h3.components.numberInput'
 local pinButton = require 'scripts.h3.components.pinButton'
 local row = require 'scripts.h3.components.row'
+local scroll = require 'scripts.h3.components.scroll'
 local searchInput = require 'scripts.h3.components.searchInput'
 local selector = require 'scripts.h3.components.selector'
 local slider = require 'scripts.h3.components.slider'
@@ -192,6 +193,22 @@ return {
     isPublic = true,
     builder = row,
     slots = { root = root() },
+  },
+
+  scroll = {
+    isPublic = true,
+    builder = scroll.build,
+    invalidateOn = 'onScroll',
+    contentTarget = function(layout) return scroll.controller(layout).content end,
+    controller = scroll.controller,
+    slots = {
+      root = root(),
+      viewport = { props = 'viewportProps' },
+      track = { props = 'trackProps' },
+      thumb = { props = 'thumbProps' },
+      buttonStart = { props = 'buttonStartProps' },
+      buttonEnd = { props = 'buttonEndProps' },
+    },
   },
 
   searchInput = {

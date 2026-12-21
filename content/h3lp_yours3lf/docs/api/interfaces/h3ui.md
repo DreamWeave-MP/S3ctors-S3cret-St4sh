@@ -65,6 +65,7 @@ The public component constructors are:
 | [`meter`](@/h3lp_yours3lf/docs/api/components/meter.md) | Bounded fill meter. |
 | [`numberInput`](@/h3lp_yours3lf/docs/api/components/number-input.md) | Numeric text input. |
 | [`row`](@/h3lp_yours3lf/docs/api/components/row.md) | Horizontal flex layout. |
+| [`scroll`](@/h3lp_yours3lf/docs/api/components/scroll.md) | Fixed viewport over longer content, with a scroll bar. |
 | [`searchInput`](@/h3lp_yours3lf/docs/api/components/search-input.md) | Search text input with clear control. |
 | [`selector`](@/h3lp_yours3lf/docs/api/components/selector.md) | Previous/next value selector. |
 | [`slider`](@/h3lp_yours3lf/docs/api/components/slider.md) | Bounded pointer-controlled value. |

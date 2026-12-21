@@ -325,8 +325,12 @@ local function new(registry, publicComponents)
     ---@param children openmw.ui.LayoutOrElement[]
     ---@return nil
     function context.setChildren(layout, children)
-      mutation.setChildren(layout, children, invalidate)
+      mutation.setChildren(registry.contentTarget(layout), children, invalidate)
     end
+
+    ---@param layout openmw.ui.Layout
+    ---@return H3.ScrollController
+    function context.scroller(layout) return scope.scroller(layout) end
 
     ---@param childOptions? H3UI.ScopeOptions
     ---@return H3UI.RecipeContext

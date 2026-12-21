@@ -373,6 +373,33 @@
 ---@field selected? number
 ---@field userData? H3.UserData
 
+---@class H3.ScrollController
+---@field content openmw.ui.Layout The widget that holds the scrolled children.
+---@field maxOffset fun(): number
+---@field offset fun(): number
+---@field scrollTo fun(offset: number): boolean Clamps, moves and calls `onScroll`. Returns whether the offset changed.
+---@field setContentSize fun(length: number) Changes the content length, clamps the offset and calls `onScroll`.
+
+---@class H3.ScrollOptions
+---@field buttonEndProps? table
+---@field buttonStartProps? table
+---@field children? openmw.ui.Content|openmw.ui.LayoutOrElement[]
+---@field content? openmw.ui.Content|openmw.ui.LayoutOrElement[]
+---@field contentSize number Length of the content along the scroll direction, in pixels.
+---@field direction? 'vertical'|'horizontal' Defaults to vertical.
+---@field events? table
+---@field external? table
+---@field name? string
+---@field offset? number Initial scroll offset in pixels; clamped to the content.
+---@field onScroll? fun(offset: number)
+---@field props table Requires `size` in pixels.
+---@field step? number Pixels moved by one wheel notch or arrow press. Defaults to 36.
+---@field template? openmw.ui.Template
+---@field thumbProps? table
+---@field trackProps? table
+---@field userData? H3.UserData
+---@field viewportProps? table
+
 ---@class H3.SliderOptions
 ---@field emptyProps? table
 ---@field events? table
@@ -690,6 +717,8 @@
 ---@field _styledOptions? table<string, boolean>
 ---@field _targetMarkers? table<string, boolean>
 ---@field builder fun(options: table): openmw.ui.Layout
+---@field contentTarget? fun(layout: openmw.ui.Layout): openmw.ui.Layout Names the layout that holds the children when the root does not.
+---@field controller? fun(layout: openmw.ui.Layout): table? Returns the handle that drives a built layout.
 ---@field invalidateOn? string|string[]
 ---@field isPublic? boolean
 ---@field runtimeState? boolean
@@ -754,6 +783,7 @@
 ---@field searchableList fun(spec?: H3UI.SearchableListOptions): openmw.ui.Layout
 ---@field searchInput fun(options?: H3UI.SearchInputOptions): openmw.ui.Layout
 ---@field section fun(spec?: H3UI.SectionOptions): openmw.ui.Layout
+---@field scroll fun(options: H3UI.ScrollOptions): openmw.ui.Layout
 ---@field selector fun(options?: H3UI.SelectorOptions): openmw.ui.Layout
 ---@field settings fun(spec?: H3UI.SettingsOptions): openmw.ui.Layout
 ---@field slider fun(options?: H3UI.SliderOptions): openmw.ui.Layout
@@ -953,10 +983,13 @@
 ---@field child fun(options?: H3UI.ScopeOptions): H3UI.RecipeContext Create a child recipe context with a separate invalidation target.
 ---@field patch? fun(layout: openmw.ui.Layout, styles: table<string, H3UI.Style>)
 ---@field recipe string
+---@field scroller fun(layout: openmw.ui.Layout): H3.ScrollController
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[])
 ---@field setSelected? fun(layout: openmw.ui.Layout, selected: boolean)
 
 ---@class H3UI.Registry
+---@field contentTarget fun(layout: openmw.ui.Layout): openmw.ui.Layout
+---@field controller fun(layout: openmw.ui.Layout): table?
 ---@field build fun(name: string, args: table, themeStyles: table, inlineStyles: table, stateStyles: table?, invalidate: fun()?, selectionStyles: table?, selected: boolean?): openmw.ui.Layout
 ---@field get fun(name: string): H3UI.ComponentAdapter
 ---@field has fun(name: string): boolean
@@ -1016,6 +1049,7 @@
 ---@field recipes table<string, H3UI.Recipe>
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout
 ---@field resolveTheme fun(): H3UI.Theme
+---@field scroller fun(layout: openmw.ui.Layout): H3.ScrollController The handle for reading and moving a mounted scroll container.
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[]) Replace a mounted layout's content with fresh children and invalidate the owning scope.
 ---@field setSelected fun(layout: openmw.ui.Layout, selected: boolean) Change retained selection state and invalidate this scope.
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.
@@ -1196,6 +1230,8 @@
 ---@field onLabel? string
 ---@field value? boolean
 
+---@class H3UI.ScrollOptions: H3.ScrollOptions, H3UI.ComponentOptions
+
 ---@class H3UI.SliderOptions: H3.SliderOptions, H3UI.ComponentOptions
 
 ---@class H3UI.SpacerOptions: H3.SpacerOptions, H3UI.ComponentOptions
@@ -1224,6 +1260,7 @@
 ---@field searchableList fun(spec?: H3UI.SearchableListOptions): H3UI.Spec
 ---@field searchInput fun(options?: H3UI.SearchInputOptions): H3UI.Spec
 ---@field section fun(spec?: H3UI.SectionOptions): H3UI.Spec
+---@field scroll fun(options: H3UI.ScrollOptions): H3UI.Spec
 ---@field selector fun(options?: H3UI.SelectorOptions): H3UI.Spec
 ---@field settings fun(spec?: H3UI.SettingsOptions): H3UI.Spec
 ---@field slider fun(options?: H3UI.SliderOptions): H3UI.Spec

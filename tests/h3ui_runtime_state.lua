@@ -835,6 +835,7 @@ local function testInteractionRedrawCoalescing()
   }, {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = { 'button' },
   })
@@ -868,6 +869,7 @@ local function testElementRedrawDeduplicationAndRequeue()
   local environment = {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   }
@@ -895,6 +897,7 @@ local function testSharedElementRedrawDeduplication()
   local environment = {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   }
@@ -958,6 +961,7 @@ local function testSetChildren()
   }, {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   })
@@ -984,6 +988,7 @@ local function testScopeElementResolver()
   }, {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   })
@@ -1015,6 +1020,7 @@ local function testScopeElementResolver()
   }, {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   })

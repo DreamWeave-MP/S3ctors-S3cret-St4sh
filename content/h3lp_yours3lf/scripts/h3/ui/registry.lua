@@ -963,6 +963,24 @@ local function new(definitions)
     return layout
   end
 
+  ---The layout that holds a component's children. Most components hold their own; one that wraps
+  ---them, as scroll does, names the wrapper.
+  ---@param layout openmw.ui.Layout
+  ---@return openmw.ui.Layout
+  function registry.contentTarget(layout)
+    local adapter = layoutAdapters[layout]
+    if adapter and adapter.contentTarget then return adapter.contentTarget(layout) end
+    return layout
+  end
+
+  ---The handle a component keeps for driving one of its layouts after construction, if it has one.
+  ---@param layout openmw.ui.Layout
+  ---@return table?
+  function registry.controller(layout)
+    local adapter = layoutAdapters[layout]
+    if adapter and adapter.controller then return adapter.controller(layout) end
+  end
+
   ---@param layout openmw.ui.Layout
   ---@param styles table<string, H3UI.Style>
   ---@return nil

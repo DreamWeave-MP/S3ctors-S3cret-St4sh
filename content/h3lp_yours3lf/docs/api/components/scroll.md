@@ -1,0 +1,68 @@
+---
+title: scroll
+description: Show content longer than its frame, with a scroll bar.
+weight: 25
+extra:
+  kind: api
+---
+
+Builds a fixed-size viewport over a content area that is longer than it, and a scroll bar drawn from the chrome's scroll art. The content is cropped to the viewport and moved by the scroll offset.
+
+## Example
+
+```lua
+local util = require 'openmw.util'
+
+local rows = {}
+for index = 1, 40 do
+  rows[index] = ui.text {
+    text = string.format('Track %d', index),
+    props = { position = util.vector2(0, (index - 1) * 20) },
+  }
+end
+
+ui.scroll {
+  contentSize = 40 * 20,
+  props = { size = util.vector2(240, 200) },
+  children = rows,
+}
+```
+
+## Parameters
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `contentSize` | number | Length of the content along the scroll direction, in pixels. Required. |
+| `direction` | string? | `'vertical'` (default) or `'horizontal'`. |
+| `offset` | number? | Initial scroll offset in pixels. Clamped to the content. |
+| `step` | number? | Pixels moved by one step. Defaults to `36`. |
+| `onScroll` | function? | Receives the new offset after it changes. |
+| `children` | table? | Layouts placed in the scrolled content area. |
+| `viewportProps`, `trackProps`, `thumbProps`, `buttonStartProps`, `buttonEndProps` | table? | Properties for the matching part. |
+
+Common layout fields are documented on the [UI Components overview](@/h3lp_yours3lf/docs/api/components/_index.md).
+
+## Sizes
+
+`props.size` is required and is in pixels; a relative size raises an error. Lua cannot read where the engine placed a widget, so the component cannot measure its content either: `contentSize` is required, and a missing one raises an error during construction instead of producing a view that silently does not scroll.
+
+The scroll bar takes 18 pixels off the side of the viewport (below it for a horizontal one), whether or not it is shown. It is hidden while the content fits.
+
+The content area is as wide as the viewport and `contentSize` long. Children are positioned inside it, so a `column` or `list` placed as the only child lays its rows out as usual.
+
+## Driving it from code
+
+`ui.scroller(scrollLayout)` returns the container's handle:
+
+| Function | Description |
+| --- | --- |
+| `offset()` | The current offset in pixels. |
+| `maxOffset()` | The largest offset the content allows. |
+| `scrollTo(offset)` | Clamps and moves. Returns whether the offset changed, and calls `onScroll` when it did. |
+| `setContentSize(length)` | Changes the content length, clamps the offset, and calls `onScroll`. |
+
+`ui.setChildren(scrollLayout, children)` replaces the scrolled children, not the viewport and bar around them. Call `setContentSize` as well when the new children are a different length.
+
+## See also
+
+[list](@/h3lp_yours3lf/docs/api/components/list.md) · [grid](@/h3lp_yours3lf/docs/api/components/grid.md) · [slider](@/h3lp_yours3lf/docs/api/components/slider.md)
