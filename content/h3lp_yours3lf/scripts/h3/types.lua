@@ -10,6 +10,11 @@
 ---| 'magicMenu'
 ---| 'inventoryPanel'
 ---| 'applicationForm'
+---| 'statsWindow'
+---| 'inventoryWindow'
+---| 'spellWindow'
+---| 'containerWindow'
+---| 'dialogueWindow'
 ---| 'appearanceCoverage'
 ---| 'boundaries'
 ---| 'controlStates'
@@ -53,7 +58,7 @@
 
 ---@alias H3UI.Palette table<string, string>
 
----@alias H3UI.ParityReconstruction fun(entry: H3UI.ParityManifestEntry): openmw.ui.Layout
+---@alias H3UI.ParityReconstruction fun(entry: H3UI.ParityManifestEntry, scope?: table, hooks?: H3UI.ParityLive): openmw.ui.Layout
 
 ---@alias H3UI.ParityVariant 'baseline'|'vanilla'|'h3'
 
@@ -1108,9 +1113,14 @@
 ---@field settleSeconds? number Real seconds between a change to the screen and its capture.
 ---@field shotSeconds? number Real seconds the engine is left to write each capture.
 
+---@class H3UI.ParityLive What a reconstruction built live does that a captured one does not.
+---@field invalidate? fun() Redraws the window once it has been moved.
+---@field onDrop fun(source: H3UI.DragSlot, target: H3UI.DragSlot) Called on the slot an item is dropped in.
+
 ---@class H3UI.ParityManifestEntry
 ---@field group 'main'|'dialogue'|'services'|'chargen'|'system'|'overlays'
 ---@field layout string
+---@field object? openmw.LObject The container or actor a window is about, when the caller has chosen one.
 ---@field masks string[]
 ---@field opens H3UI.ParityOpens
 ---@field state string

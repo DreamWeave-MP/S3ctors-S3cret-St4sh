@@ -13,20 +13,32 @@ local calendar = require 'openmw_aux.calendar'
 require 'scripts.h3.ui'
 
 local appearance = require 'scripts.h3.ui.appearance'
-local button = require 'scripts.h3.components.button'
-local column = require 'scripts.h3.components.column'
 local inset = require 'scripts.h3.components.inset'
-local itemSlot = require 'scripts.h3.components.itemSlot'
-local meter = require 'scripts.h3.components.meter'
 local metrics = require 'scripts.h3.parity.vanillaMetrics'
 local nearestOf = require 'scripts.h3.parity.target'
-local row = require 'scripts.h3.components.row'
-local scroll = require('scripts.h3.components.scroll').build
-local slider = require 'scripts.h3.components.slider'
 local surface = require 'scripts.h3.ui.surface'
-local text = require 'scripts.h3.components.text'
-local textInput = require 'scripts.h3.components.textInput'
-local window = require 'scripts.h3.components.window'
+
+-- The components a reconstruction is built from. A capture builds from the bare components, which
+-- draw one state and never change. The component test harness passes a scope instead, and the
+-- same window then scrolls, takes focus and drags.
+---@type table<string, fun(options: table): openmw.ui.Layout>
+local Bare = {
+  button = require 'scripts.h3.components.button',
+  column = require 'scripts.h3.components.column',
+  itemSlot = require 'scripts.h3.components.itemSlot',
+  meter = require 'scripts.h3.components.meter',
+  row = require 'scripts.h3.components.row',
+  scroll = require('scripts.h3.components.scroll').build,
+  slider = require 'scripts.h3.components.slider',
+  text = require 'scripts.h3.components.text',
+  textInput = require 'scripts.h3.components.textInput',
+  window = require 'scripts.h3.components.window',
+}
+local kit = Bare
+
+-- What a live window does when it is moved or an item is dropped in it; nil in a capture.
+---@type H3UI.ParityLive?
+local live
 
 local Assert, MathCeil, MathFloor, MathMax, ToNumber, ToString =
   assert, math.ceil, math.floor, math.max, tonumber, tostring
@@ -261,7 +273,7 @@ local function editBox(widget, props, label, external)
     props = props,
     external = external,
     content = {
-      textInput {
+      kit.textInput {
         text = label or '',
         props = {
           autoSize = false,
@@ -348,10 +360,12 @@ reconstruct = function(widget, parentSize, context, flowing)
       props.anchor = UtilVector2(1, props.anchor.y)
       props.position = UtilVector2(props.position.x + declared[3], props.position.y)
     end
-    return button { label = label, props = props, external = external }
+    return kit.button { label = label, props = props, external = external }
   end
 
-  if kind == 'Button' then return button { label = label, props = props, external = external } end
+  if kind == 'Button' then
+    return kit.button { label = label, props = props, external = external }
+  end
 
   if kind == 'TextBox' or kind == 'AutoSizedTextBox' or property(widget, 'Static') == 'true' then
     -- A text box that names no alignment has its skin's.
@@ -368,7 +382,7 @@ reconstruct = function(widget, parentSize, context, flowing)
     props.wordWrap = property(widget, 'WordWrap') == 'true'
     props.textAlignH = horizontal
     props.textAlignV = vertical
-    return text { text = label or '', props = props, external = external }
+    return kit.text { text = label or '', props = props, external = external }
   end
 
   if kind == 'EditBox' or kind == 'NumericEditBox' then
@@ -385,7 +399,7 @@ reconstruct = function(widget, parentSize, context, flowing)
   if kind == 'ScrollBar' then
     local range = context.sliderRange or 2
     local stretched = props.relativeSize and props.relativeSize.x ~= 0
-    return slider {
+    return kit.slider {
       min = 0,
       max = range - 1,
       value = context.sliderValue or 0,
@@ -399,7 +413,7 @@ reconstruct = function(widget, parentSize, context, flowing)
     -- HBox::align and VBox::align, components/widgets/box.cpp, centre each child across the box.
     local spacing = ToNumber(property(widget, 'Spacing')) or Engine.boxSpacing
     local children = reconstructChildren(widget.widgets, inner, context, kind)
-    local flex = kind == 'HBox' and row or column
+    local flex = kind == 'HBox' and kit.row or kit.column
     props.arrange = UiAlignment.Center
     -- A box with a place of its own keeps that size, and its stretching children share it.
     if not flowing then props.autoSize = false end
@@ -495,7 +509,7 @@ end
 local function fittedDialog(root, children, sides, gap)
   return dialogSurface(root, {
     inset(
-      column { gap = gap, props = { arrange = UiAlignment.Center }, children = children },
+      kit.column { gap = gap, props = { arrange = UiAlignment.Center }, children = children },
       true,
       sides,
       0
@@ -544,12 +558,13 @@ end
 ---@return openmw.ui.Layout
 local function captionedWindow(root, key, title, children)
   local position, size = windowRect(key)
-  local layout = window {
+  local layout = kit.window {
     title = title,
     position = position,
     size = size,
     padding = 0,
-    movable = false,
+    movable = live ~= nil,
+    onMove = live and live.invalidate,
     resizable = false,
     pinnable = root.skin == 'MW_Window_Pinnable',
     children = children,
@@ -567,7 +582,7 @@ end
 ---@return openmw.ui.Layout
 local function line(label, left, top, skin)
   local right = skin == 'SandTextRight'
-  return text {
+  return kit.text {
     text = label,
     props = {
       anchor = UtilVector2(right and 1 or 0, 1),
@@ -595,7 +610,7 @@ local function statBar(props, stat, colour, nudge)
     type = UiType.Widget,
     props = props,
     content = UiContent {
-      meter {
+      kit.meter {
         value = current,
         max = maximum,
         fillProps = { color = colour },
@@ -603,7 +618,7 @@ local function statBar(props, stat, colour, nudge)
         -- The meter has a size of its own unless it is given one.
         props = { relativeSize = FullSize, size = UtilVector2(0, 0) },
       },
-      text {
+      kit.text {
         text = StrFormat('%d/%d', current, maximum),
         props = {
           anchor = UtilVector2(0.5, 0.5),
@@ -623,7 +638,7 @@ end
 ---@param options? { bright?: boolean, right?: boolean }
 ---@return openmw.ui.Layout
 local function centredLine(label, left, top, height, options)
-  return text {
+  return kit.text {
     text = label,
     props = {
       anchor = UtilVector2(options and options.right and 1 or 0, 0.5),
@@ -764,10 +779,13 @@ local function itemView(props, size, inventory, worn)
   for index = 1, #items do
     local entry = items[index]
     local item = entry.item
-    slots[index] = itemSlot {
+    slots[index] = kit.itemSlot {
       resource = { path = item.type.record(item).icon },
       count = item.count > 1 and item.count or nil,
       selected = entry.worn,
+      name = item.type.record(item).name,
+      draggable = live ~= nil,
+      onDrop = live and live.onDrop,
       iconProps = { size = UtilVector2(32, 32) },
       props = {
         position = UtilVector2(MathFloor((index - 1) / rows) * cell, (index - 1) % rows * cell),
@@ -777,7 +795,7 @@ local function itemView(props, size, inventory, worn)
   end
 
   return boxed(props, {
-    scroll {
+    kit.scroll {
       direction = 'horizontal',
       props = { position = UtilVector2(3, 3), size = viewSize },
       contentSize = MathMax(MathCeil(#items / rows), 1) * cell,
@@ -790,6 +808,8 @@ end
 ---@param entry H3UI.ParityManifestEntry
 ---@return openmw.LObject
 local function targetOf(entry)
+  if entry.object then return entry.object end
+
   local wanted = entry.opens.target --[[@as string]]
   return Assert(nearestOf(wanted), StrFormat('no %s is near the player', wanted))
 end
@@ -894,7 +914,7 @@ local function statsWindow()
     item(resolveTags '#{sReputation}', '0')
     item(resolveTags '#{sBounty}', ToString(types.Player.getCrimeLevel(self)))
 
-    return scroll {
+    return kit.scroll {
       props = { position = props.position, size = viewSize },
       contentSize = top,
       children = lines,
@@ -965,7 +985,7 @@ local function inventoryWindow()
   context.fills = {
     -- InventoryWindow::onOpen shows every kind of item, and marks that button.
     AllButton = function(_, external)
-      return button {
+      return kit.button {
         label = resolveTags '#{sAllTab}',
         labelProps = { textColor = appearance.token 'color.active' },
         external = external,
@@ -1140,7 +1160,7 @@ local function spellWindow()
     end
 
     return boxed(props, {
-      scroll {
+      kit.scroll {
         props = { position = UtilVector2(3, 3), size = scrollSize },
         contentSize = top,
         children = lines,
@@ -1176,12 +1196,12 @@ local function spellWindow()
     SpellView = spells,
     FilterEdit = function(props)
       props.autoSize = false
-      return row {
+      return kit.row {
         props = props,
         children = {
-          textInput { props = { size = UtilVector2(0, props.size.y) }, external = { grow = 1 } },
+          kit.textInput { props = { size = UtilVector2(0, props.size.y) }, external = { grow = 1 } },
           blank(3, 0),
-          button { label = resolveTags '#{sDelete}' },
+          kit.button { label = resolveTags '#{sDelete}' },
         },
       }
     end,
@@ -1248,7 +1268,7 @@ local function dialogueWindow(entry)
     end
     lines[#lines + 1] = rule(2, #services * lineHeight, listSize.x - 6 - 4)
     return boxed(props, {
-      scroll {
+      kit.scroll {
         props = { position = UtilVector2(3, 3), size = listSize - UtilVector2(6, 6) },
         contentSize = (#services + 1) * lineHeight,
         children = lines,
@@ -1291,11 +1311,11 @@ local function messagebox(entry)
   return dialogSurface(
     root,
     {
-      column {
+      kit.column {
         props = { arrange = UiAlignment.Center },
         children = {
           blank(width, 0),
-          text {
+          kit.text {
             text = entry.opens.text,
             props = {
               autoSize = true,
@@ -1329,7 +1349,7 @@ local function interactiveMessage(layoutName)
 
     return fittedDialog(root, {
       blank(0, margins[2] + padding),
-      text {
+      kit.text {
         text = entry.opens.text,
         props = {
           autoSize = true,
@@ -1340,7 +1360,7 @@ local function interactiveMessage(layoutName)
         },
       },
       blank(0, padding),
-      row { gap = padding, children = { button { label = resolveTags '#{Interface:OK}' } } },
+      kit.row { gap = padding, children = { kit.button { label = resolveTags '#{Interface:OK}' } } },
       blank(0, padding + margins[4] - margins[2]),
     }, margins[1] + Engine.interactiveWidthPaddings * padding / 2)
   end
@@ -1369,7 +1389,7 @@ local function confirmationDialog()
 
   return fittedDialog(root, {
     blank(0, top),
-    text {
+    kit.text {
       text = resolveTags(context.texts.Message),
       props = { autoSize = true, multiline = true, wordWrap = true, textAlignH = horizontal },
     },
@@ -1476,25 +1496,42 @@ local function infobox()
   -- comes out of the main margin on the far sides.
   local children = { blank(0, margins[2] + mainMargin) }
   for index = 1, #labels do
-    children[#children + 1] = button { label = resolveTag(labels[index]), padding = textInset }
+    children[#children + 1] = kit.button { label = resolveTag(labels[index]), padding = textInset }
   end
   children[#children + 1] = blank(0, mainMargin - (margins[4] - margins[2]))
 
   return fittedDialog(root, children, mainMargin + buttonMargin, buttonMargin)
 end
 
+-- A reconstruction built from the bare components, or from a scope's when one is given: the
+-- window is then live, and hooks says what moving it and dropping an item in it do. The bare
+-- components are put back whether or not the build fails.
+---@param build fun(entry: H3UI.ParityManifestEntry): openmw.ui.Layout
+---@return H3UI.ParityReconstruction
+local function built(build)
+  return function(entry, scope, hooks)
+    kit, live = scope or Bare, hooks
+    -- A window about an object raises when none is near the player.
+    local ok, result = pcall(build, entry)
+    kit, live = Bare, nil
+    if not ok then error(result, 0) end
+
+    return result
+  end
+end
+
 ---@type table<string, H3UI.ParityReconstruction>
 return {
-  confirmation_dialog = confirmationDialog,
-  count_window = countWindow,
-  infobox = infobox,
-  interactive_messagebox = interactiveMessage 'interactive_messagebox',
-  container_window = containerWindow,
-  dialogue_window = dialogueWindow,
-  inventory_window = inventoryWindow,
-  messagebox = messagebox,
-  spell_window = spellWindow,
-  stats_window = statsWindow,
-  text_input = textInputDialog,
-  wait_dialog = waitDialog,
+  confirmation_dialog = built(confirmationDialog),
+  count_window = built(countWindow),
+  infobox = built(infobox),
+  interactive_messagebox = built(interactiveMessage 'interactive_messagebox'),
+  container_window = built(containerWindow),
+  dialogue_window = built(dialogueWindow),
+  inventory_window = built(inventoryWindow),
+  messagebox = built(messagebox),
+  spell_window = built(spellWindow),
+  stats_window = built(statsWindow),
+  text_input = built(textInputDialog),
+  wait_dialog = built(waitDialog),
 }
