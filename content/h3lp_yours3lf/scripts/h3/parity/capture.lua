@@ -10,14 +10,15 @@ local manifest = require 'scripts.h3.parity.manifest'
 local reconstructions = require 'scripts.h3.parity.reconstructions'
 local trace = require 'scripts.s3.fixtures.trace'
 
-local CoroutineCreate, CoroutineResume, CoroutineStatus, CoroutineYield, MathMax, StrFormat, TableConcat =
+local CoroutineCreate, CoroutineResume, CoroutineStatus, CoroutineYield, MathMax, StrFormat, TableConcat, ToString =
   coroutine.create,
   coroutine.resume,
   coroutine.status,
   coroutine.yield,
   math.max,
   string.format,
-  table.concat
+  table.concat,
+  tostring
 
 local ContentFiles, GetGmst, GetRealTime, IsKeyPressed =
   core.contentFiles, core.getGMST, core.getRealTime, input.isKeyPressed
@@ -50,6 +51,9 @@ local hudWasVisible = true
 local runner
 ---@type openmw.ui.Element?
 local reconstruction
+-- The mode last set with a window list, while its other windows are still disabled.
+---@type string?
+local limitedMode
 
 ---@param event string
 ---@param phase string
@@ -137,26 +141,33 @@ local function backgroundMode(entry)
   return opens.inMode
 end
 
+---@param mode string
+---@param windows string[]
+---@return nil
+local function setLimitedMode(mode, windows)
+  I.UI.setMode(mode, { windows = windows })
+  limitedMode = mode
+end
+
+-- setMode with a window list disables the mode's other windows until a mode is next set without
+-- one (scripts/omw/ui.lua, updateHidden). Setting no mode does not give them back, and a window
+-- left disabled will not open for the player either, so they are given back before closing.
+---@return nil
+local function clearModes()
+  if limitedMode then I.UI.setMode(limitedMode) end
+  limitedMode = nil
+  I.UI.setMode()
+end
+
 ---@param entry H3UI.ParityManifestEntry
 ---@return nil
 local function showBackground(entry)
   local mode = backgroundMode(entry)
   if mode then
-    I.UI.setMode(mode, { windows = NoWindows })
+    setLimitedMode(mode, NoWindows)
   else
     I.UI.setMode()
   end
-end
-
----@param entry H3UI.ParityManifestEntry
----@return nil
-local function closeBackground(entry)
-  local mode = backgroundMode(entry)
-
-  -- setMode with windows = {} disables the mode's windows until the mode is set again without a
-  -- window list (scripts/omw/ui.lua, updateHidden), so they are given back before closing.
-  if mode then I.UI.setMode(mode) end
-  I.UI.setMode()
 end
 
 ---@param entry H3UI.ParityManifestEntry
@@ -166,7 +177,11 @@ local function showVanilla(entry)
   local kind = opens.kind
 
   if kind == 'mode' then
-    I.UI.setMode(opens.mode, { windows = opens.windows })
+    if opens.windows then
+      setLimitedMode(opens.mode, opens.windows)
+    else
+      I.UI.setMode(opens.mode, EmptyOptions)
+    end
   elseif kind == 'message' then
     I.UI.setMode()
     ui.showMessage(opens.text)
@@ -186,11 +201,11 @@ local function closeVanilla(entry)
   local kind = entry.opens.kind
 
   if kind == 'mode' then
-    I.UI.setMode()
+    clearModes()
   elseif kind == 'interactiveMessage' then
     announce 'Click OK, then press Insert.'
     waitInsert()
-    closeBackground(entry)
+    clearModes()
   elseif kind == 'hud' then
     I.UI.setHudVisibility(false)
   end
@@ -227,7 +242,7 @@ local function closeVariant(entry, variant)
   if variant == 'vanilla' then return closeVanilla(entry) end
 
   destroyReconstruction()
-  closeBackground(entry)
+  clearModes()
 end
 
 ---@param entry H3UI.ParityManifestEntry
@@ -332,7 +347,7 @@ end
 ---@return nil
 local function finish()
   destroyReconstruction()
-  I.UI.setMode()
+  clearModes()
   I.UI.setHudVisibility(hudWasVisible)
   core.sendGlobalEvent 'H3UIParityUnpause'
   runner = nil
@@ -407,8 +422,12 @@ return {
       if not runner then return end
 
       local resumed, problem = CoroutineResume(runner)
-      if not resumed then emit('run', 'error', { reason = tostring(problem) }) end
       if not resumed or CoroutineStatus(runner) == 'dead' then finish() end
+      if not resumed then
+        local reason = ToString(problem)
+        emit('run', 'error', { reason = reason })
+        ui.showMessage(StrFormat('H3UI parity stopped on an error: %s', reason))
+      end
     end,
   },
 }

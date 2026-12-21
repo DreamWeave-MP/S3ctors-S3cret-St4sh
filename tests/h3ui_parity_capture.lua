@@ -347,6 +347,72 @@ local function testRunsTheWorldOnlyWhileAStepIsFollowedByHand()
   assert(announced == 2)
 end
 
+local function lastIndexOf(call)
+  for index = #calls, 1, -1 do
+    if calls[index] == call then return index end
+  end
+  error(StrFormat('%s was never called', call))
+end
+
+local function testGivesBackTheWindowsItHid()
+  reset()
+  start { layouts = { 'inventory_window' }, settleFrames = 1 }
+  finishRun()
+
+  local shown = 0
+  for index = 1, #calls do
+    if calls[index] == 'mode Interface Inventory' then
+      shown = shown + 1
+      assert(calls[index + 1] == 'screenshot')
+      assert(calls[index + 2] == 'mode Interface', calls[index + 2])
+      assert(calls[index + 3] == 'mode nil')
+    end
+  end
+  assert(shown == 2, shown)
+end
+
+local function testGivesBackTheWindowsWhenStopped()
+  reset()
+  start { layouts = { 'wait_dialog' }, settleFrames = 50 }
+  pressInsert()
+  waitSeconds(60)
+  frames(5)
+  assert(calls[#calls] == 'mode Rest none', calls[#calls])
+
+  Parity.stop()
+  assert(calls[#calls - 3] == 'mode Rest', calls[#calls - 3])
+  assert(calls[#calls - 2] == 'mode nil')
+  assert(calls[#calls - 1] == 'hud true')
+  assert(calls[#calls] == 'H3UIParityUnpause')
+end
+
+local function testLeavesTheGameUsableWhenARunFails()
+  reset()
+  reconstructions.wait_dialog = function() error 'no themes' end
+  start { layouts = { 'wait_dialog' }, settleFrames = 1 }
+  finishRun()
+  reconstructions.wait_dialog = nil
+
+  local failure = traces[#traces]
+  assert(failure.event == 'run' and failure.phase == 'error')
+  assert(failure.reason:find('no themes', 1, true), failure.reason)
+
+  local hidden = lastIndexOf 'mode Rest none'
+  assert(calls[hidden + 1] == 'mode Rest', calls[hidden + 1])
+  assert(calls[hidden + 2] == 'mode nil')
+  assert(calls[hidden + 3] == 'hud true')
+  assert(calls[hidden + 4] == 'H3UIParityUnpause')
+  assert(
+    calls[hidden + 5]:find('message H3UI parity stopped on an error: ', 1, true) == 1,
+    calls[hidden + 5]
+  )
+  assert(calls[hidden + 5]:find('no themes', 1, true))
+  assert(#calls == hidden + 5)
+
+  frames(20)
+  assert(#calls == hidden + 5)
+end
+
 local function testRecordsTheConditions()
   reset()
   start { layouts = { 'messagebox' }, messageSeconds = 12, settleFrames = 3 }
@@ -382,6 +448,9 @@ testWaitsForTheScreenshotMessage()
 testShowsTheMessageAndItsReconstruction()
 testWaitsForOkOnAnInteractiveMessage()
 testRunsTheWorldOnlyWhileAStepIsFollowedByHand()
+testGivesBackTheWindowsItHid()
+testGivesBackTheWindowsWhenStopped()
+testLeavesTheGameUsableWhenARunFails()
 testRecordsTheConditions()
 
 print 'H3UI parity capture tests passed'
