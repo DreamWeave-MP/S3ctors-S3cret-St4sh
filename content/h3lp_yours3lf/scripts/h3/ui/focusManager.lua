@@ -316,8 +316,8 @@ local function new(registry)
     local index = position(surface)
     if not index then return end
 
-    local carry = services.carry
-    if carry then carry.cancel() end
+    local drag = services.drag
+    if drag then drag.cancel() end
 
     local wasTop = manager.top() == surface
     TableRemove(stack, index)
@@ -371,10 +371,11 @@ local function new(registry)
       entry = index and entries[index] or nil
     end
 
-    -- An item being carried is put back before Cancel means anything else, wherever focus is.
+    -- An item being dragged or carried is put back before Cancel means anything else,
+    -- wherever focus is.
     if intent == 'cancel' then
-      local carry = services.carry
-      if carry and carry.cancel() then return true end
+      local drag = services.drag
+      if drag and drag.cancel() then return true end
     end
 
     -- The focused control is offered every intent first: a slider uses Left and Right itself.

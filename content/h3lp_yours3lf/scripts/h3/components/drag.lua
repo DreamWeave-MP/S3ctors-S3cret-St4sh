@@ -301,15 +301,9 @@ local function cancel()
   return true
 end
 
----Cancel puts a carried item back wherever focus is, and so does closing a surface: the window
----the item was to be placed in may be the one that closed.
-services.carry = {
-  ---@return boolean
-  cancel = function()
-    if not active or not active.carried then return false end
-    return cancel()
-  end,
-}
+---Cancel abandons a drag wherever focus is, and so does closing a surface: the window the item
+---was headed for may be the one that closed.
+services.drag = { cancel = cancel }
 
 ---Called once a frame. A drop that no slot took has ended over the source, over a slot that
 ---takes none, or over no slot at all. A drag whose button is no longer down lost its release,

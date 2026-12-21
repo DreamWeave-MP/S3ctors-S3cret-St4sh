@@ -86,7 +86,9 @@ A drag also ends this way when its window closes under the pointer. One drag run
 
 ### Without a pointer
 
-Activate on a focused draggable slot picks its contents up, and `onDragStart` runs as it does for the pointer. Activate on another slot places them there, by the same rules as letting go over it. Activate on the slot they came from, or Cancel anywhere, puts them back. Cancel while carrying does not reach the surface's `onCancel`. Closing a surface also puts a carried item back.
+Activate on a focused draggable slot picks its contents up, and `onDragStart` runs as it does for the pointer. Activate on another slot places them there, by the same rules as letting go over it. Activate on the slot they came from, or Cancel anywhere, puts them back. Closing a surface also puts a carried item back.
+
+Cancel abandons a pointer drag the same way. Cancel that ends a drag or a carry does not reach the surface's `onCancel`.
 
 While an item is carried its icon waits at the foot of the screen. Lua cannot read where a slot is drawn, so the icon cannot ride on the focused slot.
 
