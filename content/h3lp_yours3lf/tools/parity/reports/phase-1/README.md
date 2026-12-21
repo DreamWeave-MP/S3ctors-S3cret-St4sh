@@ -43,7 +43,7 @@ box and line of text is where vanilla puts it to within a pixel. What still diff
 
 1. **Frame grain.** H3UI draws Morrowind chrome from its own atlas, not from the game's border
    textures, so a frame matches in colour and not pixel for pixel. It is the largest region of
-   every layout: 3272 pixels of text_input, 3520 of count_window, 4144 of wait_dialog, 1912 of
+   every layout but count_window, where the scroll bar is larger: 3272 pixels of text_input, 3520 of count_window, 4144 of wait_dialog, 1912 of
    confirmation_dialog, 1408 of messagebox, 3794 of interactive_messagebox and 4072 of infobox.
 2. **Text in SandText is one pixel low.** The skin draws its text one pixel above its widget
    (`SandText`, basis offset `0 -1`); H3UI's text has no such offset. Moving H3UI's text up one
