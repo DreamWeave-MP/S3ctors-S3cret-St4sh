@@ -199,8 +199,12 @@ local function testAPageShowsWhatIsStored()
   assertEqual(#page.children, 7, 'a heading and six fields')
 
   local heading = page.children[1]
-  assertEqual(heading.children[1].text, 'Test:group', 'the group is named in its own context')
-  assertEqual(heading.children[2].text, 'Test:group_about', 'and described')
+  assertEqual(
+    heading.children[1].children[1].text,
+    'Test:group',
+    'the group is named in its own context'
+  )
+  assertEqual(heading.children[1].children[2].text, 'Test:group_about', 'and described')
   assertEqual(heading.props.position.y, 0, 'the heading comes first')
   assertEqual(heading.props.size.x, 882, 'beside the scroll bar')
 
@@ -469,6 +473,66 @@ local function testAPageNoLongerShownIsLetGo()
   assertEqual(held.ctx, nil, 'and a change after that reaches nothing')
 end
 
+-- The button that puts a field back, which follows the field's control.
+---@param page table
+---@param key string
+---@return table?
+local function resetOf(page, key)
+  local _, row = controlOf(page, key)
+  return row.children[3]
+end
+
+local function testAFieldIsPutBackToItsDefault()
+  local section =
+    fresh { on = true, low = 10, high = 30, volume = 0.25, mode = 'loud', label = 'hi' }
+  local ctx = newContext()
+  local page = settingsPage(ctx, { groups = { group() } })
+
+  local button = resetOf(page, 'volume')
+  assertEqual(button.component, 'button', 'every field has a button')
+  assertEqual(button.label, 'H3:settings_reset_field', 'named by H3UI')
+
+  assertEqual(button.onActivate(), true, 'the press is used')
+  settle()
+  assertEqual(section.values.volume, 0.5, 'the default is written')
+  assertEqual(controlOf(page, 'volume').value, 0.5, 'and the control is drawn with it')
+  assertEqual(ctx.replaced, 1, 'in one redraw')
+  assertEqual(#writes, 1, 'of one write')
+
+  resetOf(page, 'volume').onActivate()
+  settle()
+  assertEqual(#writes, 1, 'a field already at its default is not written again')
+  assertEqual(section.values.low, 10, 'and no other field is touched')
+end
+
+local function testAGroupIsPutBackToItsDefaults()
+  local section =
+    fresh { on = true, low = 10, high = 30, volume = 0.5, mode = 'loud', label = 'hi' }
+  local ctx = newContext()
+  local page = settingsPage(ctx, { groups = { group() } })
+
+  local button = page.children[1].children[2]
+  assertEqual(button.label, 'H3:settings_reset_group', 'the heading has a button for the group')
+  button.onActivate()
+  settle()
+
+  assertEqual(section.values.low, 0, 'every field is written')
+  assertEqual(section.values.high, 120, 'with its default')
+  assertEqual(section.values.mode, 'calm', 'of every kind')
+  assertEqual(section.values.label, 'x', 'text too')
+  assertEqual(#writes, 4, 'but not one that held its default already')
+  assertEqual(controlOf(page, 'low').value, 0, 'and the page shows them')
+  assertEqual(controlOf(page, 'mode').selected, 1, 'each one')
+end
+
+local function testAFieldThatCannotBeChangedCannotBePutBack()
+  fresh { on = false, low = 10, high = 30 }
+  local page = settingsPage(newContext(), { groups = { group() } })
+
+  assertEqual(resetOf(page, 'low'), nil, 'a field its toggle switches off has no button')
+  assertEqual(resetOf(page, 'on').component, 'button', 'the toggle has one')
+end
+
 testAPageShowsWhatIsStored()
 testAChangeIsWrittenAtOnce()
 testAnEqualValueIsNotWritten()
@@ -483,5 +547,8 @@ testAFieldFollowsTheFieldsItLeansOn()
 testAWholeSectionChangeRedrawsEveryFieldThatDiffers()
 testTwoPagesFollowOneSection()
 testAPageNoLongerShownIsLetGo()
+testAFieldIsPutBackToItsDefault()
+testAGroupIsPutBackToItsDefaults()
+testAFieldThatCannotBeChangedCannotBePutBack()
 
 print 'H3UI settings page tests passed'

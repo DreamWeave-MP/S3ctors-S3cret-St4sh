@@ -89,7 +89,7 @@ local function settingsPage(ctx, spec)
   local groups = groupsOf(spec)
   local size = spec.size or DefaultSize
   local rowWidth = size.x - BarRoom
-  local interface = L10n 'Interface'
+  local interface, own = L10n 'Interface', L10n 'H3'
 
   -- What the controls' own functions hold, so the page is followed for as long as it is shown.
   ---@type H3UI.SettingsPageState
@@ -121,6 +121,21 @@ local function settingsPage(ctx, spec)
 
     state.shown(group.key, field.key, value)
     section:set(field.key, value)
+  end
+
+  ---Put one field, or every field of a group, back to its default. The value is written and the
+  ---row is drawn again when storage says so, as for a change made anywhere else.
+  ---@param group H3UI.SettingsGroupDescription
+  ---@param only? H3UI.SettingsFieldDescription
+  ---@return nil
+  local function reset(group, only)
+    local section = PlayerSection(group.key)
+    for index = 1, #group.fields do
+      local field = group.fields[index]
+      if (not only or field == only) and section:get(field.key) ~= field.default then
+        section:set(field.key, field.default)
+      end
+    end
   end
 
   ---@param group H3UI.SettingsGroupDescription
@@ -206,14 +221,30 @@ local function settingsPage(ctx, spec)
     local props = { position = UtilVector2(0, row.top), size = UtilVector2(rowWidth, row.height) }
 
     if not field then
-      return ctx.column {
+      return ctx.row {
         role = 'group',
         name = StrFormat('group_%s', group.key),
         props = props,
         children = {
-          ctx.text { role = 'title', text = names(group.name) },
-          group.description and ctx.text { role = 'description', text = names(group.description) }
-            or nil,
+          ctx.column {
+            external = { grow = 1 },
+            children = {
+              ctx.text { role = 'title', text = names(group.name) },
+              group.description
+                  and ctx.text { role = 'description', text = names(group.description) }
+                or nil,
+            },
+          },
+          ctx.button {
+            role = 'reset',
+            name = 'reset_group',
+            label = own 'settings_reset_group',
+            events = spec.controlEvents,
+            onActivate = function()
+              reset(group)
+              return true
+            end,
+          },
         },
       }
     end
@@ -227,7 +258,22 @@ local function settingsPage(ctx, spec)
     described.labelExternal = { grow = 1 }
     described.rowName = field.key
     described.rowProps = { size = UtilVector2(rowWidth, 0) }
-    if described.kind ~= 'custom' then described.events = spec.controlEvents end
+    if described.kind ~= 'custom' then
+      described.events = spec.controlEvents
+      -- A field that cannot be changed now cannot be put back either.
+      described.actions = {
+        ctx.button {
+          role = 'reset',
+          name = 'reset_field',
+          label = own 'settings_reset_field',
+          events = spec.controlEvents,
+          onActivate = function()
+            reset(group, field)
+            return true
+          end,
+        },
+      }
+    end
 
     return ctx.settings {
       name = StrFormat('field_%s_%s', group.key, field.key),
