@@ -1,0 +1,225 @@
+---@omw-context menu|player
+
+---Holds where focus is on each H3 UI surface and moves it.
+---@module 'scripts.h3.ui.focusManager'
+
+local focus = require 'scripts.h3.ui.focus'
+
+local Assert, Next, SetMetatable, Type = assert, next, setmetatable, type
+
+local WeakValues = { __mode = 'v' }
+
+local Directions = { up = true, down = true, left = true, right = true }
+
+-- A row asked for may hold nothing that takes focus; this bounds how many rows a single move will
+-- build while looking for one that does.
+local RowSearchLimit = 64
+
+---@param registry H3UI.Registry
+---@return H3UI.FocusManager
+local function new(registry)
+  local manager = {}
+
+  ---@param surface H3UI.FocusSurface
+  ---@return H3UI.FocusEntry[]?
+  local function entriesOf(surface)
+    local root = surface.root()
+    if not root then return end
+    return focus.collect(root, registry)
+  end
+
+  ---@param surface H3UI.FocusSurface
+  ---@param entry? H3UI.FocusEntry
+  ---@return nil
+  local function apply(surface, entry)
+    local previous = surface.held.layout
+    local layout = entry and entry.layout or nil
+
+    if previous ~= layout then
+      if previous then registry.setFocused(previous, false) end
+      surface.held.layout = layout
+    end
+
+    if entry then
+      surface.path = focus.pathOf(entry)
+      -- Set even when the layout is the one already held: its scope may have rebuilt its look.
+      registry.setFocused(entry.layout, true)
+    else
+      surface.path = nil
+    end
+  end
+
+  ---The control that holds focus now. A held layout that is no longer on the surface is replaced
+  ---by the control its remembered path names.
+  ---@param surface H3UI.FocusSurface
+  ---@param entries H3UI.FocusEntry[]
+  ---@return integer? index
+  local function current(surface, entries)
+    local held = surface.held.layout
+    if held then
+      for index = 1, #entries do
+        if entries[index].layout == held then return index end
+      end
+    end
+
+    if not surface.path then return end
+
+    local index = focus.resolve(entries, surface.path)
+    apply(surface, index and entries[index] or nil)
+    return index
+  end
+
+  ---@param surface H3UI.FocusSurface
+  ---@param request H3UI.FocusRowRequest
+  ---@param from H3UI.FocusStep[]
+  ---@param axis 'horizontal'|'vertical'
+  ---@return H3UI.FocusEntry?
+  local function intoRow(surface, request, from, axis)
+    local rows, wanted = request.rows, request.index
+    local step = request.forward and 1 or -1
+
+    for _ = 1, RowSearchLimit do
+      if wanted < 1 or wanted > rows.count() then return end
+
+      rows.ensure(wanted)
+
+      local entries = entriesOf(surface)
+      if not entries then return end
+
+      local found = focus.under(entries, request.depth, request.container, wanted)
+      if #found > 0 then
+        return entries[focus.enter(entries, found, request.depth + 1, from, axis, request.forward)]
+      end
+
+      wanted = wanted + step
+    end
+  end
+
+  ---@param surface H3UI.FocusSurface
+  ---@param direction 'up'|'down'|'left'|'right'
+  ---@return boolean moved
+  function manager.navigate(surface, direction)
+    Assert(Directions[direction], 'H3 UI focus direction must be up, down, left or right')
+
+    local entries = entriesOf(surface)
+    if not entries or #entries == 0 then
+      apply(surface, nil)
+      return false
+    end
+
+    local index = current(surface, entries)
+    if not index then
+      -- Nothing held yet: the first move puts focus on the surface.
+      local forward = direction == 'down' or direction == 'right'
+      apply(surface, entries[forward and 1 or #entries])
+      return true
+    end
+
+    local target, request = focus.move(entries, index, direction, registry)
+    local entry = target and entries[target] or nil
+    if request then
+      local axis = (direction == 'up' or direction == 'down') and 'vertical' or 'horizontal'
+      entry = intoRow(surface, request, entries[index].chain, axis)
+    end
+    if not entry then return false end
+
+    apply(surface, entry)
+    return true
+  end
+
+  ---Put focus on one control, or clear it with nil.
+  ---@param surface H3UI.FocusSurface
+  ---@param layout? openmw.ui.Layout
+  ---@return boolean found
+  function manager.focus(surface, layout)
+    if not layout then
+      apply(surface, nil)
+      return true
+    end
+
+    local entries = entriesOf(surface)
+    if not entries then return false end
+
+    for index = 1, #entries do
+      if entries[index].layout == layout then
+        apply(surface, entries[index])
+        return true
+      end
+    end
+
+    return false
+  end
+
+  ---@param surface H3UI.FocusSurface
+  ---@return openmw.ui.Layout?
+  function manager.focused(surface)
+    local entries = entriesOf(surface)
+    if not entries then return end
+
+    local index = current(surface, entries)
+    return index and entries[index].layout or nil
+  end
+
+  ---Find the held control again after content changed. Rows and children are rebuilt as new
+  ---layouts, which start without the focused look.
+  ---@param surface H3UI.FocusSurface
+  ---@return nil
+  function manager.refresh(surface)
+    if not surface.path then return end
+
+    local entries = entriesOf(surface)
+    if not entries then return end
+
+    local index = focus.resolve(entries, surface.path)
+    local held = surface.held.layout
+    local entry = index and entries[index] or nil
+    for position = 1, #entries do
+      if entries[position].layout == held then
+        entry = entries[position]
+        break
+      end
+    end
+    apply(surface, entry)
+  end
+
+  -- Surfaces that exist, held weakly: one the application dropped goes with its scope.
+  local surfaces = SetMetatable({}, { __mode = 'k' })
+  local touched = false
+
+  ---Note that some scope redrew, so held focus may sit on a layout that was replaced.
+  ---@return nil
+  function manager.touch() touched = true end
+
+  ---Once a frame: find held controls again if anything redrew since the last one.
+  ---@return nil
+  function manager.flush()
+    if not touched then return end
+    touched = false
+
+    for surface in Next, surfaces do
+      manager.refresh(surface)
+    end
+  end
+
+  ---Deliver one intent to a surface.
+  ---@param surface H3UI.FocusSurface
+  ---@param intent H3UI.FocusIntent
+  ---@return boolean handled
+  function manager.intent(surface, intent)
+    if Directions[intent] then return manager.navigate(surface, intent) end
+    return false
+  end
+
+  ---@param root fun(): openmw.ui.Layout?
+  ---@return H3UI.FocusSurface
+  function manager.surface(root)
+    Assert(Type(root) == 'function', 'H3 UI focus surface requires a root function')
+    local surface = { root = root, held = SetMetatable({}, WeakValues) }
+    surfaces[surface] = true
+    return surface
+  end
+
+  return manager
+end
+
+return new

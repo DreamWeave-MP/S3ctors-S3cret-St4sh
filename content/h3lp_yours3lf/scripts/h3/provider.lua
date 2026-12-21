@@ -5,10 +5,17 @@ local CurrentContext = ScriptContext.get()
 
 local H3UI = require 'scripts.h3.ui'
 local Input = require 'scripts.h3.input'
+local services = require 'scripts.h3.ui.services'
 local updateQueue = require 'scripts.h3.ui.updateQueue'
 
+local Focus = services.focus
+
 local engineHandlers = {
-  onFrame = updateQueue.flush,
+  -- Focus is found again first, so the look it restores joins this frame's redraw.
+  onFrame = function()
+    Focus.flush()
+    updateQueue.flush()
+  end,
 }
 
 if CurrentContext == ScriptContext.Types.Menu then

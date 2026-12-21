@@ -24,6 +24,12 @@ local InputPage = {
   end,
 }
 
+-- The real scripts.h3.ui creates the focus manager; this stand-in records what the provider asks.
+local frameLog = {}
+require('scripts.h3.ui.services').focus = {
+  flush = function() frameLog[#frameLog + 1] = 'focus' end,
+}
+
 package.preload['scripts.h3.ui'] = function() return H3UI end
 package.preload['scripts.h3.settings'] = function()
   settingsLoaded = true
@@ -46,10 +52,18 @@ assert(Provider.engineHandlers.onMouseButtonPress == InputPage.onMouseButtonPres
 
 local updateQueue = require 'scripts.h3.ui.updateQueue'
 local updates = 0
-local Element = { layout = {}, update = function() updates = updates + 1 end }
+local Element = {
+  layout = {},
+  update = function()
+    updates = updates + 1
+    frameLog[#frameLog + 1] = 'update'
+  end,
+}
 updateQueue.queue { pending = false, resolveElement = function() return Element end }
 Provider.engineHandlers.onFrame()
 assert(updates == 1)
+-- Focus is found again before the redraw, so the look it restores is in the same frame.
+assert(frameLog[1] == 'focus' and frameLog[2] == 'update')
 
 package.loaded['scripts.h3.provider'] = nil
 package.loaded['scripts.s3.scriptContext'] = nil

@@ -247,6 +247,28 @@ H3UI tracks which generated controls can take focus: `button`, `iconButton`, `to
 
 Lua cannot read where the engine placed a widget, so focus order is the order the layouts were declared in, and each control is known by the rows and columns that hold it. A composite control is one stop: the buttons inside a `selector` are not visited separately. `ui.focusOrder(layout)` returns the controls under a layout in that order; without an argument it uses the layout of the scope's Element.
 
+### Moving focus
+
+`ui.surface()` returns a handle on the scope's mounted Element as a surface focus can move on:
+
+```lua
+local surface = ui.surface()
+
+surface.intent 'down' -- 'up', 'down', 'left' or 'right'; returns whether focus moved
+surface.focus(layout) -- put focus on one control, or clear it with nil
+surface.focused() -- the control that holds focus
+```
+
+Up and Down move along a `column`, Left and Right along a `row`. A move the container cannot make is passed to the container around it, so Right at the end of a row goes to whatever sits beside the row, and Down in a row goes to what is below it. Moving down into a row keeps the place focus had in the row it left, so a column of rows behaves as a grid; `grid` and `itemGrid` are built that way. Children placed by hand in a `box` or a plain Widget have no direction, so any move steps through them in the order they were declared.
+
+Focus stops at the edge. Pass `focusWrap = true` to a `row`, `column`, `list` or `grid` to make it wrap from one end to the other.
+
+The first move on a surface that has no focus puts it on the first control, or the last when the move is Up or Left.
+
+In a scrolling `list` or `grid`, moving to a row scrolls it into view. A list that builds its rows on demand builds the row focus moves to, so focus can walk all of it.
+
+Focus is remembered by the control's place and not by its layout: the `name` of each layout on the way down to it, or its position where a layout has no name. When content is replaced, focus stays on the control with the same place. When that control is gone it goes to the nearest one left. Name the controls and containers whose order can change.
+
 ## Mounting interactive UI
 
 H3UI builds layouts; the application mounts the root. Give the root scope a function returning that mounted element; semantic controls then redraw themselves with no further plumbing. Recipes may create nested Elements for deliberately isolated update domains, but those recipes require a child scope rather than the immortal `I.H3UI` facade or a root scope. The child scope owns the nested Element and destroys it recursively with its parent; OpenMW itself detaches nested roots rather than destroying them with the parent.

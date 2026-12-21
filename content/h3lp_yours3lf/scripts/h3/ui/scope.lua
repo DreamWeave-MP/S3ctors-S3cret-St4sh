@@ -49,6 +49,17 @@ local function new(
     invalidate = function() updateQueue.queue(updateRequest) end
   end
 
+  -- A redraw may have replaced the layout focus sits on; the focus manager looks again next frame.
+  local focusManager = environment.focus
+  if invalidate and focusManager then
+    local redraw = invalidate
+    ---@return nil
+    invalidate = function()
+      focusManager.touch()
+      return redraw()
+    end
+  end
+
   local recipes = inheritedRecipes or environment.recipes
   if options.recipes ~= nil then
     Assert(merge.isPlainTable(options.recipes), 'H3 UI scope recipes must be a plain table')
@@ -149,6 +160,33 @@ local function new(
       layouts[index] = entries[index].layout
     end
     return layouts
+  end
+
+  ---A handle on this scope's mounted Element as a surface focus can move on.
+  ---@return H3UI.Surface
+  function scope.surface()
+    Assert(focusManager, 'H3 UI focus is not available in this environment')
+    Assert(options.element, 'H3 UI surface requires a scope with an element')
+
+    local surface = focusManager.surface(function()
+      local element = options.element()
+      return element and element.layout or nil
+    end)
+
+    local handle = {}
+
+    ---@param intent H3UI.FocusIntent
+    ---@return boolean handled
+    function handle.intent(intent) return focusManager.intent(surface, intent) end
+
+    ---@param layout? openmw.ui.Layout
+    ---@return boolean found
+    function handle.focus(layout) return focusManager.focus(surface, layout) end
+
+    ---@return openmw.ui.Layout?
+    function handle.focused() return focusManager.focused(surface) end
+
+    return handle
   end
 
   ---The handle for reading and moving a mounted scroll container.
