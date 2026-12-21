@@ -63,20 +63,24 @@ function Differ.layout(metrics: Table, entry: Table, captures: Captures): Layout
   end
 
   for _, variant in Variants do
-    local images = (captures :: Table)[variant] :: { Image }
-    if #images == 1 then return result(name, 'unstable', `one {variant} capture, where two are needed`) end
-
-    if #images == 2 then
-      local differing = compare.count(images[1], images[2])
-      if differing > 0 then return result(name, 'unstable', `the two {variant} captures differ in {differing} pixels`) end
-    end
+    if #(captures :: Table)[variant] :: { Image } == 1 then return result(name, 'unstable', `one {variant} capture, where two are needed`) end
   end
 
   local baseline, vanilla = captures.baseline[1], captures.vanilla[1]
   local window = compare.boundingBox(baseline, vanilla)
-  if not window then return result(name, 'no window', 'the vanilla capture is identical to its baseline') end
+  local masks = if window then Differ.masks(metrics, entry, window) else {}
 
-  local masks = Differ.masks(metrics, entry, window)
+  -- A masked widget may change between two captures: a text caret blinks.
+  for _, variant in Variants do
+    local images = (captures :: Table)[variant] :: { Image }
+
+    if #images == 2 then
+      local differing = compare.count(images[1], images[2], masks)
+      if differing > 0 then return result(name, 'unstable', `the two {variant} captures differ in {differing} pixels`) end
+    end
+  end
+
+  if not window then return result(name, 'no window', 'the vanilla capture is identical to its baseline') end
   local reconstruction = captures.h3[1]
   if not reconstruction then
     local only = result(name, 'vanilla only', 'no H3UI reconstruction was captured')

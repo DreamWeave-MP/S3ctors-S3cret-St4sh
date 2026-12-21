@@ -68,8 +68,15 @@ suite.describe('the pixel count', function()
     end).toThrow 'captures differ in size: 8x6 and 8x7'
 
     expect(function()
-      compare.count(canvas(), magick.new(9, 6, Black))
+      compare.count(canvas(), magick.new(9, 6, Black), {})
     end).toThrow 'captures differ in size'
+  end)
+
+  suite.it('is zero between two whole captures for a change inside a mask', function()
+    local changed = window(Gold):set(3, 2, 0, 0, 255, 255)
+
+    expect(compare.count(window(Gold), changed, {})).toBe(1)
+    expect(compare.count(window(Gold), changed, { { left = 3, top = 2, width = 1, height = 1 } })).toBe(0)
   end)
 
   suite.it('counts only inside the compared rectangle', function()

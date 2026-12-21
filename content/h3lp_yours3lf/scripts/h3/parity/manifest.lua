@@ -147,7 +147,7 @@ return {
     group = 'dialogue',
     opens = { kind = 'dialog', mode = 'ChargenName', closes = 'Type a name and click OK.' },
     state = 'A new game nobody will keep: closing the dialog names the character.',
-    masks = {},
+    masks = { 'TextEdit' },
     status = 'fixture',
   },
   {
@@ -251,7 +251,7 @@ return {
     group = 'services',
     opens = { kind = 'manual', steps = 'In the inventory, drag the stack of five Ash Yams.' },
     state = 'Exactly five Ash Yams in the inventory: player->additem ingred_ash_yam_01 5.',
-    masks = {},
+    masks = { 'ItemEdit' },
     status = 'fixture',
   },
   {

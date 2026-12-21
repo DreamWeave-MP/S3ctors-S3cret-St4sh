@@ -142,7 +142,8 @@ jess workspace run diff --trusted -- <openmw.log> <screenshots folder> <output f
   as saved or failed. Screenshots are found by file name in the folder given.
 - **Per layout, in manifest order:**
   - **not captured:** a capture is missing, or failed to save. The reason is given.
-  - **unstable:** the two captures of a variant differ, so the window had not settled.
+  - **unstable:** the two captures of a variant differ outside the manifest's masks, so the
+    window had not settled.
   - **no window:** the vanilla capture matches its baseline.
   - **vanilla only:** there is no H3UI capture. The window is still recorded.
   - **diffed:** the comparison ran:

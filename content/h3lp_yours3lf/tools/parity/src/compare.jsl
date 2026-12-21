@@ -172,13 +172,16 @@ function Compare.compare(reference: Image, candidate: Image, rect: Rect, masks: 
   }
 end
 
---- How many pixels differ between two whole captures.
-function Compare.count(first: Image, second: Image): number
+--- How many pixels differ between two whole captures, leaving out every pixel inside one of
+--- `masks`.
+function Compare.count(first: Image, second: Image, masks: { Rect }): number
   requireSameSize(first, second)
 
   local differing = 0
-  for offset = 0, first.width * first.height * 4 - 4, 4 do
-    if differsAt(first, second, offset) then differing += 1 end
+  for row = 0, first.height - 1 do
+    for column = 0, first.width - 1 do
+      if differsAt(first, second, (row * first.width + column) * 4) and not isMasked(masks, column, row) then differing += 1 end
+    end
   end
 
   return differing
