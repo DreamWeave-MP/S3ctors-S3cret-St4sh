@@ -14,10 +14,17 @@ local Gmst = {
   sClassChoiceMenu3 = 'Create a class',
   sName = 'Name',
   sNext = 'Next',
+  sRest = 'Rest',
+  sRestIllegal = 'Resting here is illegal.',
   sRestMenu2 = 'hours',
-  sRestMenu3 = 'Rest',
+  sRestMenu3 = 'Rest a while',
   sTake = 'Take',
+  sUntilHealed = 'Until Healed',
+  sWait = 'Wait',
 }
+
+-- What the player's cell and health are, which decide the rest window's texts and buttons.
+local Player = { health = 50, noSleep = false }
 
 local L10n = {
   Calendar = { am = 'a.m.', day = 'Day', month3 = 'First Seed', pm = 'p.m.' },
@@ -34,9 +41,27 @@ package.preload['openmw.core'] = function()
     end,
   }
 end
-package.preload['openmw.self'] = function() return { object = 'player' } end
+package.preload['openmw.self'] = function()
+  return {
+    cell = {
+      hasTag = function(_, tag)
+        assert(tag == 'NoSleep')
+        return Player.noSleep
+      end,
+    },
+    object = 'player',
+  }
+end
 package.preload['openmw.types'] = function()
   return {
+    Actor = {
+      stats = {
+        dynamic = {
+          health = function() return { base = 50, current = Player.health, modifier = 0 } end,
+          magicka = function() return { base = 30, current = 40, modifier = 10 } end,
+        },
+      },
+    },
     Ingredient = {
       record = function(id)
         assert(id == 'ingred_ash_yam_01')
@@ -241,8 +266,18 @@ local SyntheticMetrics = {
           type = 'Window',
           widgets = {
             { name = 'LabelT', position = { 5, 7, 290, 17 }, type = 'TextBox' },
-            { name = 'TextEdit', position = { 5, 27, 290, 29 }, type = 'EditBox' },
-            { name = 'OKButton', position = { 250, 59, 40, 22 }, type = 'AutoSizedButton' },
+            {
+              name = 'TextEdit',
+              position = { 5, 27, 290, 29 },
+              skin = 'TestEdit',
+              type = 'EditBox',
+            },
+            {
+              name = 'OKButton',
+              position = { 250, 59, 40, 22 },
+              properties = { { 'ExpandDirection', 'Left' }, { 'Caption', '#{Interface:OK}' } },
+              type = 'AutoSizedButton',
+            },
           },
         },
       },
@@ -263,9 +298,14 @@ local SyntheticMetrics = {
     },
   },
   skins = {
+    MW_Button = { basis = { { offset = { 5, 3, 126, 16 } } }, size = { 136, 24 } },
     TestDialog = {
-      children = { { name = 'Client', offset = { 5, 3, 240, 48 } } },
+      children = { { name = 'Client', offset = { 5, 5, 240, 44 } } },
       size = { 250, 54 },
+    },
+    TestEdit = {
+      children = { { name = 'Client', offset = { 3, 1, 500, 17 } } },
+      size = { 512, 20 },
     },
   },
 }
@@ -338,6 +378,31 @@ local function testSevenReconstructions()
   )
 end
 
+-- The inset an auto-sized dialog keeps on each side, and the blank heights down its column.
+local function hasSides(layout, sides)
+  return nodeWhere(
+    layout,
+    function(node)
+      return node.external
+        and node.external.slot
+        and node.props
+        and same(node.props.position, sides, 0)
+    end
+  ) ~= nil
+end
+
+local function hasBlank(layout, height)
+  return nodeWhere(
+    layout,
+    function(node)
+      return node.type == 'Widget'
+        and not node.content
+        and node.props
+        and same(node.props.size, 0, height)
+    end
+  ) ~= nil
+end
+
 local function testCountWindowFollowsTheMetrics()
   local layout = load(SyntheticMetrics).count_window()
 
@@ -348,14 +413,29 @@ local function testCountWindowFollowsTheMetrics()
   assert(layout.layer == 'Modal')
   assert(texts(layout) == 'Take|5|')
 
+  -- The children sit in the frame's client area, 5 pixels in on every side.
+  assert(
+    nodeWhere(
+      layout,
+      function(node)
+        return node.name == 'h3ui_content'
+          and same(node.props.position, 5, 5)
+          and same(node.props.size, -10, -10)
+      end
+    )
+  )
+
   -- The client area was declared 250 - (250 - 240) = 490 wide: HStretch keeps the child's 0 margin
   -- by stretching with its parent, Right keeps its distance to the far edge, and Top alone centres.
   local label = nodeWithText(layout, 'Take')
   assert(same(label.props.size, 0, 20) and same(label.props.relativeSize, 1, 0))
   assert(same(label.props.position, 0, 3))
 
-  local edit = nodeWithText(layout, '5')
-  assert(same(edit.props.relativePosition, 1, 0) and same(edit.props.position, 400 - 490, 30))
+  local edit = nodeWhere(
+    layout,
+    function(node) return node.props and same(node.props.position, 400 - 490, 30) end
+  )
+  assert(edit and same(edit.props.relativePosition, 1, 0) and same(edit.props.size, 70, 20))
 
   local centred = nodeWithText(layout, '')
   assert(same(centred.props.relativePosition, 0.5, 0) and same(centred.props.anchor, 0.5, 0))
@@ -366,10 +446,30 @@ local function testTextInputKeepsItsDeclaredGeometry()
 
   assert(same(layout.props.size, 310, 90))
   assert(same(layout.props.position, 485, 315))
-  assert(texts(layout) == 'Name|Nerevar|Next')
+  assert(texts(layout) == 'Name|Nerevar|OK', texts(layout))
 
   local label = nodeWithText(layout, 'Name')
   assert(same(label.props.position, 5, 7) and same(label.props.size, 290, 17))
+
+  -- The edit box is a frame of the declared size, and its text keeps the skin's Client margins:
+  -- 3 and 1 in, 512 - 500 and 20 - 17 smaller.
+  local frame = nodeWhere(
+    layout,
+    function(node) return node.props and same(node.props.position, 5, 27) end
+  )
+  assert(frame and same(frame.props.size, 290, 29))
+  local edit = nodeWithText(layout, 'Nerevar')
+  assert(edit.type == 'TextEdit')
+  assert(same(edit.props.position, 3, 1) and same(edit.props.size, -12, -3))
+  assert(same(edit.props.relativeSize, 1, 1) and edit.props.textAlignH == 'Start')
+
+  -- The button sizes itself to its caption and, expanding to the left, keeps its right edge.
+  local ok = nodeWhere(
+    layout,
+    function(node) return node.props and same(node.props.position, 250 + 40, 59) end
+  )
+  assert(ok and same(ok.props.anchor, 1, 0))
+  assert(ok.props.size == nil and ok.props.relativeSize == nil)
 end
 
 local function testMessageBoxFollowsTheMetrics()
@@ -380,10 +480,22 @@ local function testMessageBoxFollowsTheMetrics()
 
   local message = nodeWithText(layout, 'A fixed message.')
   assert(same(message.props.size, 250, 0) and message.props.textAlignH == 'Center')
+  -- The box is the declared width however short the text is.
+  assert(
+    nodeWhere(
+      layout,
+      function(node) return node.props and same(node.props.size, 250, 0) and node.type == 'Widget' end
+    )
+  )
 
   local padded = nodeWhere(
     layout,
-    function(node) return node.external and node.external.slot and same(node.props.position, 13, 13) end
+    function(node)
+      return node.external
+        and node.external.slot
+        and node.props
+        and same(node.props.position, 13, 13)
+    end
   )
   assert(padded, 'the surface is not padded by the layout Padding of 13')
 end
@@ -391,32 +503,53 @@ end
 local function testDialogsUseTheirTexts()
   local reconstructions = load(SyntheticMetrics)
 
+  -- The frame is 5 thick. The message is declared 8 down; the button box is 30 tall and ends
+  -- 110 - 80 - 30 = 0 above the client area's lower edge, so 5 above the window's; the engine's
+  -- 60 leaves 60 - 13 - 30 - 5 = 12 between them, and its 24 leaves 12 on each side.
   local confirmation = reconstructions.confirmation_dialog()
   assert(texts(confirmation) == 'Quit the game?|Yes|No', texts(confirmation))
-  local padding = (24 - (250 - 240)) / 2
+  assert(hasSides(confirmation, 12))
+  assert(hasBlank(confirmation, 13) and hasBlank(confirmation, 12) and hasBlank(confirmation, 5))
   assert(
-    nodeWhere(
-      confirmation,
-      function(node)
-        return node.external and node.external.slot and same(node.props.position, padding, padding)
-      end
-    )
+    nodeWhere(confirmation, function(node) return node.props and same(node.props.size, 11, 0) end)
   )
 
+  -- Ten above the text and below the buttons, with the frame, and three tens of extra width.
   local interactive = reconstructions.interactive_messagebox(Entry.interactive_messagebox)
   assert(texts(interactive) == 'Asked.|OK')
+  assert(hasSides(interactive, 5 + 15))
+  assert(hasBlank(interactive, 5 + 10) and hasBlank(interactive, 10))
 
+  -- The main margin of 10 and the button margin of 6 on each side; the window's own height
+  -- includes the frame, so the lower margin loses the frame's 5.
   local info = reconstructions.infobox()
   assert(texts(info) == 'Answer questions|Pick a class|Create a class|Back')
+  assert(hasSides(info, 16))
+  assert(hasBlank(info, 5 + 10) and hasBlank(info, 10 - 5))
 
+  -- Padding 9 inside the frame's 5; the column's spacing of 5 comes off the first and last.
   local wait = reconstructions.wait_dialog()
   assert(texts(wait) == '17 First Seed (Day 16) 2 p.m.', texts(wait))
-  assert(
-    nodeWhere(
-      wait,
-      function(node) return node.external and node.external.slot and same(node.props.position, 9, 9) end
-    )
-  )
+  assert(hasSides(wait, 5 + 9))
+  assert(hasBlank(wait, 5 + 9 - 5))
+end
+
+local function testRestWindowFollowsThePlayer()
+  local date = '17 First Seed (Day 16) 2 p.m.'
+
+  Player.noSleep, Player.health = true, 20
+  local illegal = texts(load(nil).wait_dialog())
+  assert(illegal == StrFormat('%s|Resting here is illegal.|1 hours|Wait|Cancel', date), illegal)
+
+  Player.noSleep, Player.health = false, 50
+  local healed = texts(load(nil).wait_dialog())
+  assert(healed == StrFormat('%s|Rest a while|1 hours|Rest|Cancel', date), healed)
+
+  Player.health = 20
+  local hurt = texts(load(nil).wait_dialog())
+  assert(hurt == StrFormat('%s|Rest a while|1 hours|Until Healed|Rest|Cancel', date), hurt)
+
+  Player.health = 50
 end
 
 local function testRealMetricsBuildEveryReconstruction()
@@ -426,13 +559,13 @@ local function testRealMetricsBuildEveryReconstruction()
   local textInput = reconstructions.text_input()
   local declared = metrics.layouts.text_input.widgets[1].position
   assert(same(textInput.props.size, declared[3], declared[4]))
-  assert(texts(textInput) == 'Name|Nerevar|Next')
+  assert(texts(textInput) == 'Name|Nerevar|OK', texts(textInput))
 
   assert(
     texts(reconstructions.count_window()) == 'Take|Ash Yam|5|OK|Cancel',
     texts(reconstructions.count_window())
   )
-  reconstructions.confirmation_dialog()
+  assert(texts(reconstructions.confirmation_dialog()) == 'Quit the game?|Yes|No')
   reconstructions.infobox()
   reconstructions.interactive_messagebox(Entry.interactive_messagebox)
   reconstructions.messagebox(Entry.messagebox)
@@ -444,6 +577,7 @@ testCountWindowFollowsTheMetrics()
 testTextInputKeepsItsDeclaredGeometry()
 testMessageBoxFollowsTheMetrics()
 testDialogsUseTheirTexts()
+testRestWindowFollowsThePlayer()
 testRealMetricsBuildEveryReconstruction()
 
 print 'H3UI parity reconstruction tests passed'

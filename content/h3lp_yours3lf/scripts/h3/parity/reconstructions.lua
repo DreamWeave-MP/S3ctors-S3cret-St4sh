@@ -15,13 +15,13 @@ require 'scripts.h3.ui'
 local appearance = require 'scripts.h3.ui.appearance'
 local button = require 'scripts.h3.components.button'
 local column = require 'scripts.h3.components.column'
+local inset = require 'scripts.h3.components.inset'
 local metrics = require 'scripts.h3.parity.vanillaMetrics'
 local row = require 'scripts.h3.components.row'
 local slider = require 'scripts.h3.components.slider'
 local surface = require 'scripts.h3.ui.surface'
 local text = require 'scripts.h3.components.text'
 local textInput = require 'scripts.h3.components.textInput'
-local window = require 'scripts.h3.components.window'
 
 local Assert, MathFloor, StrFormat, StrGmatch, StrGsub, StrMatch, ToNumber, ToString =
   assert, math.floor, string.format, string.gmatch, string.gsub, string.match, tonumber, tostring
@@ -37,18 +37,24 @@ local Metrics = metrics
 local Engine = {
   -- MessageBox::MessageBox, apps/openmw/mwgui/messagebox.cpp.
   messageBottomPadding = 48,
-  -- InteractiveMessageBox::InteractiveMessageBox: the text width, then its paddings.
+  -- InteractiveMessageBox::InteractiveMessageBox: the text's widest, the one padding it uses
+  -- above the text, between text and buttons, between buttons and below them, and how many of
+  -- them the client area is wider than the text.
   interactiveTextWidth = 400,
   interactivePadding = 10,
+  interactiveWidthPaddings = 3,
   -- ConfirmationDialog::askForConfirmation, apps/openmw/mwgui/confirmationdialog.cpp: the window
-  -- is the message's width plus this, frame included.
+  -- is the message's size plus these, frame included.
   confirmationWidthMargin = 24,
+  confirmationHeightMargin = 60,
   -- CountDialog::openCountDialog, apps/openmw/mwgui/countdialog.cpp: the window is
   -- max(item text width + 160, 320) wide, which is 320 for an item name under 160 pixels.
   countWidth = 320,
   -- InfoBoxDialog::onOpen, apps/openmw/mwgui/class.cpp: layoutVertically margins.
   infoButtonMargin = 6,
   infoMainMargin = 10,
+  -- Box::Box, components/widgets/box.cpp: the spacing of a box that declares none.
+  boxSpacing = 4,
 }
 
 -- The item #11's capture steps drag a stack of, so the count window's texts are known.
@@ -169,6 +175,65 @@ local function placement(widget, parentSize, growth)
   }
 end
 
+---@param width number
+---@param height number
+---@return openmw.ui.Layout
+local function blank(width, height)
+  return {
+    type = UiType.Widget,
+    props = { size = UtilVector2(width, height), ignorePointerEvents = true },
+  }
+end
+
+-- The space a skin's frame takes around its Client child: left, top, and the total width and height.
+---@param skinName? string
+---@return integer[]
+local function frameMargins(skinName)
+  local skin = Metrics.skins[skinName or '']
+  local size = skin and skin.size
+  local children = skin and skin.children or EmptyList
+  for index = 1, #children do
+    local child = children[index]
+    local offset = child.offset
+    if child.name == 'Client' and size and offset then
+      return { offset[1], offset[2], size[1] - offset[3], size[2] - offset[4] }
+    end
+  end
+
+  return { 0, 0, 0, 0 }
+end
+
+-- An edit box skin is a thin frame around a Client that holds the text.
+---@param widget H3UI.VanillaWidget
+---@param props table
+---@param label? string
+---@param external? table
+---@return openmw.ui.Layout
+local function editBox(widget, props, label, external)
+  local margins = frameMargins(widget.skin)
+  local textAlign = property(widget, 'TextAlign')
+
+  return surface.build {
+    skin = appearance.chrome 'frame.thin',
+    tint = appearance.token 'color.chromeBorder',
+    alpha = appearance.token 'transparency.chrome',
+    props = props,
+    external = external,
+    content = {
+      textInput {
+        text = label or '',
+        props = {
+          autoSize = false,
+          position = UtilVector2(margins[1], margins[2]),
+          relativeSize = FullSize,
+          size = UtilVector2(-margins[3], -margins[4]),
+          textAlignH = textAlign and textAlignment(textAlign) or UiAlignment.Start,
+        },
+      },
+    },
+  }
+end
+
 local reconstruct
 
 ---@param widgets? H3UI.VanillaWidget[]
@@ -178,10 +243,14 @@ local reconstruct
 ---@return openmw.ui.Layout[]
 local function reconstructChildren(widgets, parentSize, context, flowing)
   local children = {}
+  local hidden = context.hidden or EmptyList
   widgets = widgets or EmptyList
 
   for index = 1, #widgets do
-    children[index] = reconstruct(widgets[index], parentSize, context, flowing)
+    local widget = widgets[index]
+    if not hidden[widget.name or ''] then
+      children[#children + 1] = reconstruct(widget, parentSize, context, flowing)
+    end
   end
 
   return children
@@ -194,18 +263,26 @@ end
 ---@return openmw.ui.Layout
 reconstruct = function(widget, parentSize, context, flowing)
   local props = placement(widget, parentSize, context.growth)
+  local declared = widget.position
   local kind = widget.type
   local caption = context.texts[widget.name or ''] or property(widget, 'Caption')
   local label = caption and resolveTags(caption)
 
   local external
   if flowing then
-    props = { size = props.size }
+    -- A box gives a child with no declared coordinates the size the child asks for.
+    props = declared and { size = props.size } or {}
     if userString(widget, 'HStretch') == 'true' then external = { stretch = 1 } end
   end
 
   if kind == 'AutoSizedButton' then
-    if not flowing then props.size = nil end
+    -- AutoSizedWidget::notifySizeChange, components/widgets/box.cpp: the button takes the size
+    -- its caption asks for, and one that expands to the left keeps its right edge.
+    props.size, props.relativeSize = nil, nil
+    if declared and not flowing and property(widget, 'ExpandDirection') == 'Left' then
+      props.anchor = UtilVector2(1, props.anchor.y)
+      props.position = UtilVector2(props.position.x + declared[3], props.position.y)
+    end
     return button { label = label, props = props, external = external }
   end
 
@@ -222,10 +299,10 @@ reconstruct = function(widget, parentSize, context, flowing)
   end
 
   if kind == 'EditBox' or kind == 'NumericEditBox' then
-    return textInput { text = label or '', props = props, external = external }
+    return editBox(widget, props, label, external)
   end
 
-  local declared = widget.position or { 0, 0, 0, 0 }
+  declared = declared or { 0, 0, 0, 0 }
   -- H3UI's slider maps the pointer through a fixed track width (slider.lua), so a scroll bar that
   -- a box stretches, declared zero wide, has no reconstruction: its space stays empty.
   if kind == 'ScrollBar' and declared[3] <= 0 then
@@ -246,9 +323,11 @@ reconstruct = function(widget, parentSize, context, flowing)
 
   local inner = UtilVector2(declared[3], declared[4])
   if kind == 'HBox' or kind == 'VBox' then
-    local spacing = ToNumber(property(widget, 'Spacing'))
+    -- HBox::align and VBox::align, components/widgets/box.cpp, centre each child across the box.
+    local spacing = ToNumber(property(widget, 'Spacing')) or Engine.boxSpacing
     local children = reconstructChildren(widget.widgets, inner, context, true)
     local flex = kind == 'HBox' and row or column
+    props.arrange = UiAlignment.Center
     return flex { gap = spacing, props = props, external = external, children = children }
   end
 
@@ -292,80 +371,68 @@ end
 ---@return H3UI.VanillaWidget
 local function rootOf(layoutName) return Metrics.layouts[layoutName].widgets[1] end
 
--- The space a skin's frame takes around its Client child: left, top, and the total width and height.
----@param skinName? string
----@return integer[]
-local function frameMargins(skinName)
-  local skin = Metrics.skins[skinName or '']
-  local size = skin and skin.size
-  local children = skin and skin.children or EmptyList
-  for index = 1, #children do
-    local child = children[index]
-    local offset = child.offset
-    if child.name == 'Client' and size and offset then
-      return { offset[1], offset[2], size[1] - offset[3], size[2] - offset[4] }
-    end
-  end
-
-  return { 0, 0, 0, 0 }
-end
-
----@param root H3UI.VanillaWidget
----@param size openmw.util.Vector2
----@param context H3UI.ParityReconstructionContext
----@return openmw.ui.Layout
-local function fixedWindow(root, size, context)
-  local position = root.position or { 0, 0, 0, 0 }
-  local margins = frameMargins(root.skin)
-  local clientSize = UtilVector2(position[3] - margins[3], position[4] - margins[4])
-  local layer = root.layer or 'Windows'
-
-  return window {
-    layer = layer,
-    position = centred(layer, size),
-    size = size,
-    minSize = size,
-    movable = false,
-    resizable = false,
-    innerBorder = false,
-    padding = 0,
-    backgroundProps = opaque(root.skin) and { alpha = 1 } or nil,
-    {
-      type = UiType.Widget,
-      props = { relativeSize = FullSize },
-      content = UiContent(reconstructChildren(root.widgets, clientSize, context, false)),
-    },
-  }
-end
-
 ---@param root H3UI.VanillaWidget
 ---@param children openmw.ui.Layout[]
 ---@param padding number
 ---@param props table
 ---@return openmw.ui.Layout
-local function fittedSurface(root, children, padding, props)
+local function dialogSurface(root, children, padding, props)
   local layout = surface.build {
     skin = frameFor(root.skin),
     tint = appearance.token 'color.chromeBorder',
     alpha = appearance.token 'transparency.chrome',
-    backgroundProps = opaque(root.skin) and { alpha = 1 } or nil,
+    backgroundProps = {
+      alpha = opaque(root.skin) and 1 or appearance.token 'transparency.menu',
+      color = appearance.token 'color.background',
+    },
     padding = padding,
     props = props,
-    content = UiContent(children),
+    content = children,
   }
   layout.layer = root.layer
   return layout
+end
+
+-- A dialog of a set size: its children keep their declared places in the frame's client area.
+---@param root H3UI.VanillaWidget
+---@param size openmw.util.Vector2
+---@param context H3UI.ParityReconstructionContext
+---@return openmw.ui.Layout
+local function fixedDialog(root, size, context)
+  local position = root.position or { 0, 0, 0, 0 }
+  local margins = frameMargins(root.skin)
+  local clientSize = UtilVector2(position[3] - margins[3], position[4] - margins[4])
+
+  return dialogSurface(
+    root,
+    reconstructChildren(root.widgets, clientSize, context, false),
+    margins[1],
+    { position = centred(root.layer or 'Windows', size), size = size }
+  )
+end
+
+-- A dialog the engine sizes to its content: a centred column with the room the engine leaves
+-- around it, frame included.
+---@param root H3UI.VanillaWidget
+---@param children openmw.ui.Layout[]
+---@param sides number
+---@param gap? number
+---@return openmw.ui.Layout
+local function fittedDialog(root, children, sides, gap)
+  return dialogSurface(root, {
+    inset(
+      column { gap = gap, props = { arrange = UiAlignment.Center }, children = children },
+      true,
+      sides,
+      0
+    ),
+  }, 0, { relativePosition = UtilVector2(0.5, 0.5), anchor = UtilVector2(0.5, 0.5) })
 end
 
 ---@param texts table<string, string>
 ---@param growth? openmw.util.Vector2
 ---@return H3UI.ParityReconstructionContext
 local function contextWith(texts, growth) return { growth = growth or NoGrowth, texts = texts } end
-
----@return table
-local function centredProps()
-  return { relativePosition = UtilVector2(0.5, 0.5), anchor = UtilVector2(0.5, 0.5) }
-end
 
 ---@param entry H3UI.ParityManifestEntry
 ---@return openmw.ui.Layout
@@ -374,18 +441,27 @@ local function messagebox(entry)
   local message = root.widgets[1]
   local horizontal = textAlignment(property(message, 'TextAlign'))
   local padding = ToNumber(property(root, 'Padding')) or 0
+  local width = message.position[3]
 
-  return fittedSurface(
+  -- AutoSizedEditBox::getRequestedSize, components/widgets/box.cpp: the declared width and the
+  -- text's height. A Text widget sizes to its text both ways, so a blank holds the width.
+  return dialogSurface(
     root,
     {
-      text {
-        text = entry.opens.text,
-        props = {
-          autoSize = true,
-          multiline = true,
-          wordWrap = true,
-          size = UtilVector2(message.position[3], 0),
-          textAlignH = horizontal,
+      column {
+        props = { arrange = UiAlignment.Center },
+        children = {
+          blank(width, 0),
+          text {
+            text = entry.opens.text,
+            props = {
+              autoSize = true,
+              multiline = true,
+              wordWrap = true,
+              size = UtilVector2(width, 0),
+              textAlignH = horizontal,
+            },
+          },
         },
       },
     },
@@ -405,26 +481,25 @@ local function interactiveMessage(layoutName)
   ---@return openmw.ui.Layout
   return function(entry)
     local root = rootOf(layoutName)
+    local margins = frameMargins(root.skin)
     local padding = Engine.interactivePadding
 
-    return fittedSurface(root, {
-      column {
-        gap = padding,
-        children = {
-          text {
-            text = entry.opens.text,
-            props = {
-              autoSize = true,
-              multiline = true,
-              wordWrap = true,
-              size = UtilVector2(Engine.interactiveTextWidth, 0),
-              textAlignH = UiAlignment.Center,
-            },
-          },
-          row { children = { button { label = resolveTags '#{Interface:OK}' } } },
+    return fittedDialog(root, {
+      blank(0, margins[2] + padding),
+      text {
+        text = entry.opens.text,
+        props = {
+          autoSize = true,
+          multiline = true,
+          wordWrap = true,
+          size = UtilVector2(Engine.interactiveTextWidth, 0),
+          textAlignH = UiAlignment.Center,
         },
       },
-    }, padding, centredProps())
+      blank(0, padding),
+      row { gap = padding, children = { button { label = resolveTags '#{Interface:OK}' } } },
+      blank(0, padding + margins[4] - margins[2]),
+    }, margins[1] + Engine.interactiveWidthPaddings * padding / 2)
   end
 end
 
@@ -433,20 +508,37 @@ local function confirmationDialog()
   local root = rootOf 'confirmation_dialog'
   local context = contextWith { Message = '#{OMWEngine:QuitGameConfirmation}' }
   local message, buttons = root.widgets[1], root.widgets[2]
+  local margins = frameMargins(root.skin)
   local horizontal = textAlignment(property(message, 'TextAlign'))
-  local padding = (Engine.confirmationWidthMargin - frameMargins(root.skin)[3]) / 2
 
-  return fittedSurface(root, {
-    column {
-      children = {
-        text {
-          text = resolveTags(context.texts.Message),
-          props = { autoSize = true, multiline = true, wordWrap = true, textAlignH = horizontal },
-        },
-        reconstruct(buttons.widgets[1], UtilVector2(0, 0), context, true),
-      },
+  -- The message keeps its declared top. The button box keeps its height and, aligned to the
+  -- bottom, its distance to the client area's lower edge; the engine's height leaves the rest
+  -- between the two. The width follows the message alone.
+  local top = margins[2] + message.position[2]
+  local clientHeight = root.position[4] - margins[4]
+  local boxHeight = buttons.position[4]
+  local bottom = clientHeight - buttons.position[2] - boxHeight + margins[4] - margins[2]
+  local between = Engine.confirmationHeightMargin - top - boxHeight - bottom
+
+  local buttonRow = reconstruct(buttons.widgets[1], NoGrowth, context, true)
+  buttonRow.props.relativePosition = UtilVector2(0.5, 0)
+  buttonRow.props.anchor = UtilVector2(0.5, 0)
+
+  return fittedDialog(root, {
+    blank(0, top),
+    text {
+      text = resolveTags(context.texts.Message),
+      props = { autoSize = true, multiline = true, wordWrap = true, textAlignH = horizontal },
     },
-  }, padding, centredProps())
+    blank(0, between),
+    {
+      type = UiType.Widget,
+      external = { stretch = 1 },
+      props = { size = UtilVector2(0, boxHeight) },
+      content = UiContent { buttonRow },
+    },
+    blank(0, bottom),
+  }, Engine.confirmationWidthMargin / 2)
 end
 
 ---@return openmw.ui.Layout
@@ -461,17 +553,21 @@ local function countWindow()
   context.sliderRange = CountItemCount
   context.sliderValue = CountItemCount - 1
 
-  return fixedWindow(root, UtilVector2(Engine.countWidth, root.position[4]), context)
+  return fixedDialog(root, UtilVector2(Engine.countWidth, root.position[4]), context)
 end
 
 ---@return openmw.ui.Layout
 local function textInputDialog()
   local root = rootOf 'text_input'
   local record = Assert(types.NPC.record(self.object), 'The player has no NPC record')
-  local context = contextWith { LabelT = '#{sName}', TextEdit = record.name, OKButton = '#{sNext}' }
+  local context = contextWith { LabelT = '#{sName}', TextEdit = record.name }
 
-  return fixedWindow(root, UtilVector2(root.position[3], root.position[4]), context)
+  return fixedDialog(root, UtilVector2(root.position[3], root.position[4]), context)
 end
+
+---@param stat openmw.types.DynamicStat
+---@return boolean
+local function isFull(stat) return stat.current >= stat.base + stat.modifier end
 
 ---@return openmw.ui.Layout
 local function waitDialog()
@@ -485,6 +581,14 @@ local function waitDialog()
   local monthName = L10n 'Calendar'(StrFormat('month%d', date.month))
   local daysPassed = MathFloor(now / 86400)
 
+  -- WaitDialog::setCanRest: where sleeping is not allowed the player can only wait, and the
+  -- button that rests until healed shows only to a hurt player who can sleep.
+  local canRest = not self.cell:hasTag 'NoSleep'
+  local dynamic = types.Actor.stats.dynamic
+  local health = dynamic.health(self) --[[@as openmw.types.DynamicStat]]
+  local magicka = dynamic.magicka(self) --[[@as openmw.types.DynamicStat]]
+  local healed = isFull(health) and isFull(magicka)
+
   local context = contextWith {
     DateTimeText = StrFormat(
       '%d %s (#{Calendar:day} %d) %d %s',
@@ -494,31 +598,46 @@ local function waitDialog()
       clockHour,
       halfDay
     ),
-    RestText = '#{sRestMenu3}',
+    RestText = canRest and '#{sRestMenu3}' or '#{sRestIllegal}',
     HourText = '1 #{sRestMenu2}',
+    WaitButton = canRest and '#{sRest}' or '#{sWait}',
   }
+  context.hidden = { UntilHealedButton = not canRest or healed }
   context.sliderRange = 24
 
-  return fittedSurface(root, {
-    column {
-      gap = ToNumber(property(root, 'Spacing')),
-      children = reconstructChildren(root.widgets, UtilVector2(0, 0), context, true),
-    },
-  }, ToNumber(property(root, 'Padding')) or 0, centredProps())
+  local margins = frameMargins(root.skin)
+  local padding = ToNumber(property(root, 'Padding')) or 0
+  local spacing = ToNumber(property(root, 'Spacing')) or 0
+  local children = { blank(0, margins[2] + padding - spacing) }
+  local widgets = reconstructChildren(root.widgets, NoGrowth, context, true)
+  for index = 1, #widgets do
+    children[#children + 1] = widgets[index]
+  end
+  children[#children + 1] = blank(0, padding + margins[4] - margins[2] - spacing)
+
+  return fittedDialog(root, children, margins[1] + padding, spacing)
 end
 
 ---@return openmw.ui.Layout
 local function infobox()
   local root = rootOf 'infobox'
+  local margins = frameMargins(root.skin)
+  local buttonMargin, mainMargin = Engine.infoButtonMargin, Engine.infoMainMargin
   local labels = { 'sClassChoiceMenu1', 'sClassChoiceMenu2', 'sClassChoiceMenu3', 'sBack' }
-  local buttons = {}
-  for index = 1, #labels do
-    buttons[index] = button { label = resolveTag(labels[index]) }
-  end
 
-  return fittedSurface(root, {
-    column { gap = Engine.infoButtonMargin, children = buttons },
-  }, Engine.infoMainMargin, centredProps())
+  -- InfoBoxDialog::fitToText: a button is its text plus what its skin keeps around the text.
+  local buttonSkin = Metrics.skins.MW_Button
+  local textInset = (buttonSkin.size[1] - buttonSkin.basis[1].offset[3]) / 2
+
+  -- InfoBoxDialog::layoutVertically sets the window's own size, frame included, so the frame
+  -- comes out of the main margin on the far sides.
+  local children = { blank(0, margins[2] + mainMargin) }
+  for index = 1, #labels do
+    children[#children + 1] = button { label = resolveTag(labels[index]), padding = textInset }
+  end
+  children[#children + 1] = blank(0, mainMargin - (margins[4] - margins[2]))
+
+  return fittedDialog(root, children, mainMargin + buttonMargin, buttonMargin)
 end
 
 ---@type table<string, H3UI.ParityReconstruction>

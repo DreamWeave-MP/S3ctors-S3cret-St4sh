@@ -939,6 +939,7 @@
 
 ---@class H3UI.ParityReconstructionContext
 ---@field growth openmw.util.Vector2 How much larger than declared the reconstruction's root is.
+---@field hidden? table<string, boolean> Widgets the engine hides at run time, by name.
 ---@field sliderRange? integer
 ---@field sliderValue? integer
 ---@field texts table<string, string> Text the engine sets at run time, by widget name; tags are resolved.
