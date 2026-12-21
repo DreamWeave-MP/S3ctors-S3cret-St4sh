@@ -241,7 +241,38 @@
 ---@field template? openmw.ui.Template
 ---@field userData? H3.UserData
 
+---One end of a drag: the slot's `name` and `userData`, as the application gave them.
+---@class H3UI.DragSlot
+---@field name? string
+---@field userData? H3.UserData
+
+---@class H3UI.DragRecord
+---@field acceptsDrop? boolean|fun(source: H3UI.DragSlot, target: H3UI.DragSlot): boolean
+---@field draggable boolean
+---@field iconSize? openmw.util.Vector2
+---@field onDragEnd? fun(source: H3UI.DragSlot, target?: H3UI.DragSlot): nil
+---@field onDragStart? fun(source: H3UI.DragSlot): boolean?
+---@field onDrop? fun(source: H3UI.DragSlot, target: H3UI.DragSlot): nil
+---@field resource? openmw.ui.TextureResource|openmw.ui.TextureResourceOptions
+---@field slot H3UI.DragSlot
+
+---@class H3UI.DragPress
+---@field layout openmw.ui.Layout
+---@field position openmw.util.Vector2
+---@field record H3UI.DragRecord
+
+---@class H3UI.DragState
+---@field dropping boolean The button was let go and the slot under the pointer has not answered yet.
+---@field icon? openmw.ui.Element
+---@field layout openmw.ui.Layout The slot the drag began in.
+---@field record H3UI.DragRecord
+
 ---@class H3.ItemSlotOptions
+---@field acceptsDrop? boolean|fun(source: H3UI.DragSlot, target: H3UI.DragSlot): boolean Whether this slot takes a drop. Without it a slot with `onDrop` takes every drop. A function must return true to take one.
+---@field draggable? boolean The slot's contents can be dragged to another slot.
+---@field onDragEnd? fun(source: H3UI.DragSlot, target?: H3UI.DragSlot): nil Called on the slot a drag began in when it ends. `target` is the slot that took the drop, or nil when none did.
+---@field onDragStart? fun(source: H3UI.DragSlot): boolean? Called when a drag begins. Return false to refuse it.
+---@field onDrop? fun(source: H3UI.DragSlot, target: H3UI.DragSlot): nil Called on the slot that took a drop. The application moves the item.
 ---@field count? string|number
 ---@field countProps? table
 ---@field events? table

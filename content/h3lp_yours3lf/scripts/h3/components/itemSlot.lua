@@ -5,6 +5,7 @@ local util = require 'openmw.util'
 
 local activationEvents = require 'scripts.h3.components.activationEvents'
 local appearance = require 'scripts.h3.ui.appearance'
+local drag = require 'scripts.h3.components.drag'
 local image = require 'scripts.h3.components.image'
 local surface = require 'scripts.h3.ui.surface'
 local text = require 'scripts.h3.components.text'
@@ -78,21 +79,38 @@ local function itemSlot(options)
     end
   end
 
+  local dragging = drag.wanted(options)
+
+  local onActivate = options.onActivate
+  if onActivate and options.draggable == true then
+    local activate = onActivate
+    -- Letting go of a drag over the slot it began in is reported as a click.
+    onActivate = function(event, clicked)
+      if drag.endsHere(clicked) then return true end
+      return activate(event, clicked)
+    end
+  end
+
+  ---@type table<string, function|openmw.async.Callback>?
+  local events = activationEvents(options.events, onActivate)
+  if dragging then events = drag.attach(events, options) end
+
   local layout = {
     name = options.name,
     props = props,
     external = external,
-    events = activationEvents(options.events, options.onActivate),
+    events = events,
     userData = options.userData,
     content = UiContent(content),
   }
 
   if options.template then
     layout.template = options.template
+    if dragging then drag.register(layout, options) end
     return layout
   end
 
-  return surface.build {
+  local built = surface.build {
     skin = appearance.chrome 'frame.thin',
     name = layout.name,
     props = layout.props,
@@ -108,6 +126,9 @@ local function itemSlot(options)
     },
     content = content,
   }
+  if dragging then drag.register(built, options) end
+
+  return built
 end
 
 return itemSlot

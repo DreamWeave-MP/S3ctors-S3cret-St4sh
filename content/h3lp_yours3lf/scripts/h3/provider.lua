@@ -7,6 +7,7 @@ local ui = require 'openmw.ui'
 
 local H3UI = require 'scripts.h3.ui'
 local Input = require 'scripts.h3.input'
+local drag = require 'scripts.h3.components.drag'
 local services = require 'scripts.h3.ui.services'
 local updateQueue = require 'scripts.h3.ui.updateQueue'
 
@@ -15,6 +16,7 @@ local Focus = services.focus
 local engineHandlers = {
   -- Focus is found again first, so the look it restores joins this frame's redraw.
   onFrame = function()
+    drag.flush()
     Focus.flush()
     updateQueue.flush()
   end,

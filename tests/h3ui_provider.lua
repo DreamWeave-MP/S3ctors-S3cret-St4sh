@@ -45,6 +45,10 @@ require('scripts.h3.ui.services').focus = {
   flush = function() frameLog[#frameLog + 1] = 'focus' end,
 }
 
+-- A drop nobody took is settled before focus is looked for and before anything is redrawn.
+package.preload['scripts.h3.components.drag'] = function()
+  return { flush = function() frameLog[#frameLog + 1] = 'drag' end }
+end
 package.preload['scripts.h3.ui'] = function() return H3UI end
 package.preload['scripts.h3.settings'] = function()
   settingsLoaded = true
@@ -107,7 +111,7 @@ updateQueue.queue { pending = false, resolveElement = function() return Element 
 Provider.engineHandlers.onFrame()
 assert(updates == 1)
 -- Focus is found again before the redraw, so the look it restores is in the same frame.
-assert(frameLog[1] == 'focus' and frameLog[2] == 'update')
+assert(frameLog[1] == 'drag' and frameLog[2] == 'focus' and frameLog[3] == 'update')
 
 package.loaded['scripts.h3.provider'] = nil
 package.loaded['scripts.s3.scriptContext'] = nil

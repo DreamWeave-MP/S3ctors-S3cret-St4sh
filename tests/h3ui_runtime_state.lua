@@ -11,6 +11,10 @@ package.preload['openmw.async'] = function()
   }
 end
 
+package.preload['openmw.input'] = function()
+  return { isMouseButtonPressed = function() return false end }
+end
+
 package.preload['openmw.interfaces'] = function()
   return {
     MWUI = {

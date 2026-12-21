@@ -12,6 +12,10 @@ package.preload['openmw.async'] = function()
   return { callback = function(_, fn) return fn end }
 end
 
+package.preload['openmw.input'] = function()
+  return { isMouseButtonPressed = function() return false end }
+end
+
 package.preload['openmw.ui'] = function()
   -- Content as the engine gives it: by position, by a child's name, and with add and indexOf.
   local function content(value)
