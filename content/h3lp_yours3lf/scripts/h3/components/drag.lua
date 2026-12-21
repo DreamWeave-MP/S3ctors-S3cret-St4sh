@@ -130,12 +130,11 @@ end
 ---@param layout openmw.ui.Layout
 ---@return nil
 local function onMousePress(event, layout)
-  if event.button ~= LeftButton or active then return end
+  if event.button ~= LeftButton then return end
 
+  -- Only draggable slots listen for a press.
   local record = Slots[layout]
-  if record and record.draggable then
-    pressed = { layout = layout, record = record, position = event.position }
-  end
+  if record then pressed = { layout = layout, record = record, position = event.position } end
 end
 
 ---While the button is down the engine sends every pointer move to the slot that was pressed,
