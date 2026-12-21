@@ -1,0 +1,29 @@
+--!strict
+-- Every .jsl file in the package passes @jess/style; the payload under src/ is held to strict
+-- mode and no `any` as well.
+
+local style = require '@jess/style'
+local support = require './support'
+local test = require '@jess/test'
+
+local suite, expect = test.new(), test.expect
+
+local Payload: style.Options = { directives = { 'strict' }, noAny = true }
+
+suite.it('passes @jess/style', function()
+  local root = support.packageRoot()
+  local payload = `{root}/src/`
+  local findings: { string } = {}
+
+  for _, path in style.files { root } do
+    local options = if string.sub(path, 1, #payload) == payload then Payload else nil
+
+    for _, finding in style.checkFile(path, options) do
+      table.insert(findings, style.format(finding, path))
+    end
+  end
+
+  expect(table.concat(findings, '\n')).toBe ''
+end)
+
+return suite

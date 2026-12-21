@@ -53,6 +53,10 @@
 
 ---@alias H3UI.Palette table<string, string>
 
+---@alias H3UI.ParityReconstruction fun(entry: H3UI.ParityManifestEntry): openmw.ui.Layout
+
+---@alias H3UI.ParityVariant 'baseline'|'vanilla'|'h3'
+
 ---@alias H3UI.Recipe fun(ctx: H3UI.RecipeContext, spec: table): openmw.ui.Layout
 
 ---@alias H3UI.RecipeConstructor fun(options?: table): openmw.ui.Layout
@@ -76,6 +80,8 @@
 ---@alias H3UI.TokenResolvable H3UI.TokenReference|H3UI.TokenValue
 
 ---@alias H3UI.TokenValue H3UI.TokenScalar|table
+
+---@alias H3UI.VanillaPair [string, string] A MyGUI Property or UserString: key, then value.
 
 ---@class H3.BookFrameOptions
 ---@field backgroundProps? table
@@ -903,6 +909,41 @@
 
 ---@class H3UI.NumberInputOptions: H3.NumberInputOptions, H3UI.ComponentOptions
 
+---@class H3UI.ParityAlignFlags
+---@field bottom boolean
+---@field left boolean
+---@field right boolean
+---@field top boolean
+
+---@class H3UI.ParityCaptureOptions
+---@field layouts? string[] Only these layouts, in manifest order; every layout when absent.
+---@field settleSeconds? number Real seconds between a change to the screen and its capture.
+---@field shotSeconds? number Real seconds the engine is left to write each capture.
+
+---@class H3UI.ParityManifestEntry
+---@field group 'main'|'dialogue'|'services'|'chargen'|'system'|'overlays'
+---@field layout string
+---@field masks string[]
+---@field opens H3UI.ParityOpens
+---@field state string
+---@field status 'not started'|'fixture'|'diffed'|'exact'
+
+---@class H3UI.ParityOpens
+---@field closes? string How a dialog is closed by hand; the fixture skips a dialog without it.
+---@field inMode? string The mode the window opens from; the fixture skips a manual entry without it.
+---@field kind 'mode'|'dialog'|'message'|'interactiveMessage'|'hud'|'manual'
+---@field mode? string
+---@field steps? string The click that opens a manual entry's window.
+---@field text? string
+---@field windows? string[]
+
+---@class H3UI.ParityReconstructionContext
+---@field growth openmw.util.Vector2 How much larger than declared the reconstruction's root is.
+---@field hidden? table<string, boolean> Widgets the engine hides at run time, by name.
+---@field sliderRange? integer
+---@field sliderValue? integer
+---@field texts table<string, string> Text the engine sets at run time, by widget name; tags are resolved.
+
 ---@class H3UI.PendingTheme
 ---@field expectedTheme string
 ---@field id string
@@ -1367,11 +1408,74 @@
 ---@field pending boolean
 ---@field resolveElement fun(): openmw.ui.Element?
 
+---@class H3UI.VanillaBasisSkin
+---@field align? string
+---@field offset? integer[]
+---@field states? H3UI.VanillaSkinState[]
+---@field type string
+
+---@class H3UI.VanillaLayout
+---@field file string
+---@field version? string
+---@field widgets H3UI.VanillaWidget[]
+
+---@class H3UI.VanillaMetrics
+---@field layouts table<string, H3UI.VanillaLayout>
+---@field skins table<string, H3UI.VanillaSkin>
+---@field source H3UI.VanillaMetricsSource
+
+---@class H3UI.VanillaMetricsSource
+---@field build string
+---@field commit string
+---@field path string
+---@field repository string
+
+---@class H3UI.VanillaSkin
+---@field align? string
+---@field basis? H3UI.VanillaBasisSkin[]
+---@field children? H3UI.VanillaSkinChild[]
+---@field file string
+---@field properties? H3UI.VanillaPair[]
+---@field size? integer[]
+---@field texture? string
+---@field type string
+---@field version? string
+---@field widgets? H3UI.VanillaWidget[]
+
+---@class H3UI.VanillaSkinChild
+---@field align? string
+---@field name? string
+---@field offset? integer[]
+---@field properties? H3UI.VanillaPair[]
+---@field skin? string
+---@field type string
+
+---@class H3UI.VanillaSkinState
+---@field colour? string
+---@field name string
+---@field offset? integer[]
+---@field properties? H3UI.VanillaPair[]
+---@field shift? string
+
+---@class H3UI.VanillaWidget
+---@field Align? string MyGUI reads `align`; this capitalised attribute is declared upstream and ignored.
+---@field align? string
+---@field layer? string
+---@field name? string
+---@field position? integer[]
+---@field position_real? number[]
+---@field properties? H3UI.VanillaPair[]
+---@field skin? string
+---@field type string
+---@field userStrings? H3UI.VanillaPair[]
+---@field widgets? H3UI.VanillaWidget[]
+
 ---@class H3UI.WindowOptions: H3.WindowOptions, H3UI.ComponentOptions
 
 ---@class openmw.interfaces
 ---@field H3ComponentTest? openmw.interfaces.H3ComponentTest
 ---@field H3UI? openmw.interfaces.H3UI
+---@field H3UIParity? openmw.interfaces.H3UIParity
 
 ---@class openmw.interfaces.H3ComponentTest
 ---@field appearanceCoverage fun(invalidate?: fun()): openmw.ui.Layout
@@ -1392,3 +1496,7 @@
 ---@field windowGeometry fun(): openmw.ui.Layout
 
 ---@class openmw.interfaces.H3UI: H3UI
+
+---@class openmw.interfaces.H3UIParity
+---@field run fun(options?: H3UI.ParityCaptureOptions): nil
+---@field stop fun(): nil

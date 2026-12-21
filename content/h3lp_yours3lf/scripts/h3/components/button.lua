@@ -18,7 +18,7 @@ local EmptyOptions = {}
 
 local FullSize = UtilVector2(1, 1)
 
-local ButtonPaddingX, ButtonPaddingY = 8, 4
+local ButtonPaddingX, ButtonPaddingY = 12, 4
 
 ---Build a text button. Prefer `onActivate` over raw `events.mouseClick`.
 ---@param options? H3.ButtonOptions

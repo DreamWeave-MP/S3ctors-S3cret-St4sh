@@ -12,8 +12,33 @@ local Assert, Next, SetMetatable, TableConcat, ToString, Type =
 local UiContent, UiType, UtilVector2 = ui.content, ui.TYPE, util.vector2
 local FullSize = UtilVector2(1, 1)
 
+local NoOffset = UtilVector2(0, 0)
+
 local WeakKeys = { __mode = 'k' }
 local TemplateCache = SetMetatable({}, WeakKeys)
+
+-- The engine sizes a Container's template children against its content, not against the
+-- Container. Chrome laid out for a surface's own size is therefore moved and grown by the room
+-- the padding adds on both sides, as far as each part follows the size it is laid out against.
+---@param children openmw.ui.Layout[]
+---@param padding number
+---@return nil
+local function growByPadding(children, padding)
+  local growth = 2 * padding
+
+  for index = 1, #children do
+    local props = children[index].props
+    local position, size = props.position or NoOffset, props.size or NoOffset
+    local relativePosition = props.relativePosition or NoOffset
+    local relativeSize = props.relativeSize or NoOffset
+
+    props.position = UtilVector2(
+      position.x + relativePosition.x * growth,
+      position.y + relativePosition.y * growth
+    )
+    props.size = UtilVector2(size.x + relativeSize.x * growth, size.y + relativeSize.y * growth)
+  end
+end
 
 ---@param skin H3UI.ChromeFrame
 ---@param thickness number
@@ -42,21 +67,23 @@ local function surfaceTemplate(skin, thickness, tint, alpha, backgroundProps, pa
   if cached then return cached end
 
   local content = chrome.backgroundChildren(skin, tint, alpha, backgroundProps, true)
+  local borderSlices = chrome.frameChildren(skin, thickness, tint, alpha, nil, false)
 
   local marginVector = UtilVector2(padding, padding)
 
+  -- A surface of a set size insets its slot on every side. An auto-sized one is as large as its
+  -- content, so two blanks give it the padding's room and its chrome grows to cover that room.
   local padded = boxType ~= UiType.Widget and padding > 0
-  if padded then content[#content + 1] = { props = { size = marginVector } } end
+  local slotProps = { position = marginVector, relativeSize = FullSize }
+  if padded then
+    growByPadding(content, padding)
+    growByPadding(borderSlices, padding)
+    content[#content + 1] = { props = { size = marginVector } }
+  else
+    slotProps.size = UtilVector2(-2 * padding, -2 * padding)
+  end
 
-  content[#content + 1] = {
-    name = 'h3ui_content',
-    external = { slot = true },
-    props = {
-      position = marginVector,
-      size = UtilVector2(-2 * padding, -2 * padding),
-      relativeSize = FullSize,
-    },
-  }
+  content[#content + 1] = { name = 'h3ui_content', external = { slot = true }, props = slotProps }
 
   if padded then
     content[#content + 1] = {
@@ -64,7 +91,6 @@ local function surfaceTemplate(skin, thickness, tint, alpha, backgroundProps, pa
     }
   end
 
-  local borderSlices = chrome.frameChildren(skin, thickness, tint, alpha, nil, false)
   for index = 1, #borderSlices do
     content[#content + 1] = borderSlices[index]
   end
@@ -95,6 +121,8 @@ local function surface(options)
   local fixed = props.size or props.relativeSize
   local boxType = fixed and UiType.Widget or UiType.Container
 
+  local content = options.content or {}
+
   local template = surfaceTemplate(
     skin,
     thickness,
@@ -114,7 +142,7 @@ local function surface(options)
       external = options.external,
       events = options.events,
       userData = options.userData,
-      content = UiContent(options.content or {}),
+      content = UiContent(content),
     }
   end
 
@@ -131,7 +159,6 @@ local function surface(options)
   if overlayProps.relativeSize == nil then overlayProps.relativeSize = FullSize end
   if overlayProps.ignorePointerEvents == nil then overlayProps.ignorePointerEvents = true end
 
-  local content = options.content or {}
   Assert(Type(content) == 'table', 'H3 UI surface selected layer requires table content')
 
   local selectedSkin = selected.skin or skin

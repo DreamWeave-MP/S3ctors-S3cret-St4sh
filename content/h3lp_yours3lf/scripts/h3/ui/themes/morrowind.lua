@@ -65,7 +65,7 @@ return {
       negative = rgb(200, 60, 30),
       count = rgb(223, 201, 159),
       accent = rgb(223, 201, 159),
-      chromeBorder = rgb(150, 124, 67),
+      chromeBorder = rgb(225, 187, 122),
     },
     textSize = {
       normal = 16,
