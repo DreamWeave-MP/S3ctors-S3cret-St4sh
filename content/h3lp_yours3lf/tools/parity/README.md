@@ -147,7 +147,9 @@ jess workspace run diff --trusted -- <openmw.log> <screenshots folder> <output f
   - **no window:** the vanilla capture matches its baseline.
   - **vanilla only:** there is no H3UI capture. The window is still recorded.
   - **diffed:** the comparison ran:
-    - the window is where vanilla differs from its baseline;
+    - the window is where vanilla differs from its baseline. For a layout that opens from a
+      menu (`inMode`), it is the largest 4-connected change: the menu draws its buttons
+      differently once the window has its focus;
     - the compared rectangle also covers wherever the H3UI capture differs from the baseline;
     - the manifest's masks are placed inside the window by the layout's own geometry, as MyGUI
       aligns it;
@@ -174,6 +176,7 @@ jess package test . --package-path .jess/packages
 - **Differ:**
   - identical captures count zero, a one-pixel change counts one, a change inside a mask counts
     zero, and captures of different sizes are an error;
+  - a window opened from a menu is its largest change;
   - log pairing, every layout outcome, and the regions and difference image;
   - the alignment arithmetic, held to `count_window`'s XML by hand;
   - one run end to end.

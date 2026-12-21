@@ -172,6 +172,23 @@ function Compare.compare(reference: Image, candidate: Image, rect: Rect, masks: 
   }
 end
 
+--- The rectangle of the largest 4-connected group of pixels where `first` and `second` differ,
+--- or nil.
+function Compare.largestRegion(first: Image, second: Image): Rect?
+  local box = Compare.boundingBox(first, second)
+  if not box then return nil end
+
+  local grid = buffer.create(box.width * box.height)
+  for row = 0, box.height - 1 do
+    for column = 0, box.width - 1 do
+      local offset = ((box.top + row) * first.width + box.left + column) * 4
+      if differsAt(first, second, offset) then buffer.writeu8(grid, row * box.width + column, 1) end
+    end
+  end
+
+  return regionsOf(grid, box)[1].rect
+end
+
 --- How many pixels differ between two whole captures, leaving out every pixel inside one of
 --- `masks`.
 function Compare.count(first: Image, second: Image, masks: { Rect }): number

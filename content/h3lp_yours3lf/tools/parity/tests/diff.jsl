@@ -205,6 +205,16 @@ suite.describe('a layout', function()
     expect(result.window).toEqual { left = 2, top = 1, width = 4, height = 3 }
   end)
 
+  suite.it('takes the largest change as the window of a layout that opens from a menu', function()
+    local lit = window(Gold):set(7, 5, 9, 9, 9, 255)
+    local captures = { baseline = { canvas(), canvas() }, h3 = {}, vanilla = { lit, lit } }
+
+    expect(differ.layout(metrics, entry, captures).window).toEqual { left = 2, top = 1, width = 6, height = 5 }
+
+    local fromMenu = { layout = 'messagebox', masks = {}, opens = { inMode = 'MainMenu' } }
+    expect(differ.layout(metrics, fromMenu, captures).window).toEqual { left = 2, top = 1, width = 4, height = 3 }
+  end)
+
   suite.it('is compared over the window and wherever the reconstruction strays', function()
     local stray = canvas():rect(1, 1, 4, 3, Gold)
     local result = differ.layout(metrics, entry, { baseline = { canvas(), canvas() }, h3 = { stray, stray }, vanilla = { window(Gold), window(Gold) } })

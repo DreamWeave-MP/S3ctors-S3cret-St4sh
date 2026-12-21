@@ -66,8 +66,11 @@ function Differ.layout(metrics: Table, entry: Table, captures: Captures): Layout
     if #(captures :: Table)[variant] :: { Image } == 1 then return result(name, 'unstable', `one {variant} capture, where two are needed`) end
   end
 
+  -- A window opened from a menu takes the menu's focus, and the menu draws its buttons
+  -- differently without it. That change is not the window, which is the largest change.
   local baseline, vanilla = captures.baseline[1], captures.vanilla[1]
-  local window = compare.boundingBox(baseline, vanilla)
+  local opens = (entry.opens or {}) :: Table
+  local window = if opens.inMode then compare.largestRegion(baseline, vanilla) else compare.boundingBox(baseline, vanilla)
   local masks = if window then Differ.masks(metrics, entry, window) else {}
 
   -- A masked widget may change between two captures: a text caret blinks.
