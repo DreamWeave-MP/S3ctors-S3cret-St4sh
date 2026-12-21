@@ -24,7 +24,8 @@ local IsMenu = CurrentContext == ScriptContext.Types.Menu
 
 ---Whether this script's surfaces are the ones on screen. Menu and player scripts both see every
 ---button press: the menu script takes them while the main menu is up, the player script in any
----other interface mode, and neither while the game is being played.
+---other interface mode, and neither while the game is being played. The options window is not a
+---mode of its own: with it open the main menu is still on top.
 ---@return boolean
 local function receiving()
   local modes = ui._getUiModeStack()

@@ -307,11 +307,15 @@ editor.isTop()
 
 `surface.intent` always acts on its own surface, on top or not. Input from the player goes to the top surface only.
 
+A scope's own redraws find the focused control again by themselves. After replacing a surface's layout by hand, call `surface.refresh()`.
+
 ### Input from the player
 
 H3 turns button presses into intents and delivers them to the top surface. The buttons are the six bindings on the H3UI page of the settings: W, A, S, D, Enter and Backspace on the keyboard and the D-pad, A and B on a controller, until the player changes them. A binding the player cleared does nothing.
 
-Menu scripts and player scripts each have their own H3UI and their own surfaces. The menu's receives presses while the main menu is up. The player's receives them in any other interface mode. Neither receives them during play, so a HUD is not navigated by the movement keys.
+Menu scripts and player scripts each have their own H3UI and their own surfaces. The menu's receives presses while the main menu is up, with or without the options window over it. The player's receives them in any other interface mode. Neither receives them during play, so a HUD is not navigated by the movement keys.
+
+The engine does not say when a settings page is on screen, so a surface over one cannot simply stay open: it would act on presses meant for another page. H3's own binding page opens its surface while the pointer rests on the page and closes it when the pointer leaves. Rest the pointer on that page and the bound keys or a controller move through its buttons, Activate starts recording, clears or restores a binding.
 
 The engine does not report a key press that a text field used. While the player types in a field, letters, Enter and Backspace go to the field and focus does not move; a controller still moves it.
 

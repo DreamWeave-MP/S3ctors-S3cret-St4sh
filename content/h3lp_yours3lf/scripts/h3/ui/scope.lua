@@ -201,6 +201,11 @@ local function new(
     ---@return boolean
     function handle.isTop() return focusManager.top() == surface end
 
+    ---Find the focused control again now. For a surface whose layout was replaced by hand; a
+    ---scope's own redraws do this by themselves.
+    ---@return nil
+    function handle.refresh() focusManager.refresh(surface) end
+
     ---@param intent H3UI.FocusIntent
     ---@return boolean handled
     function handle.intent(intent) return focusManager.intent(surface, intent) end
