@@ -194,7 +194,8 @@
 ---@class H3.EngineUserdata
 ---@field __type? H3UI.RuntimeTypeDescriptor LuaJIT builds only; Luau names the type through typeof.
 
----@class H3.GridOptions
+---@class H3.GridOptions: H3.CollectionScrollOptions
+---@field rowHeight? number Height every row shares; required with `scroll`.
 ---@field columnGap? number
 ---@field columns? integer
 ---@field events? table
@@ -271,11 +272,42 @@
 ---@field template? openmw.ui.Template
 ---@field userData? H3.UserData
 
----@class H3.ListOptions
+---@class H3.CollectionScrollOptions
+---@field buttonEndProps? table
+---@field buttonStartProps? table
+---@field offset? number Initial scroll offset in pixels.
+---@field onScroll? fun(offset: number)
+---@field scroll? boolean Put the rows in a scroll container. Requires `props.size` and the row height.
+---@field step? number Pixels moved by one wheel notch. Defaults to two rows.
+---@field thumbProps? table
+---@field trackProps? table
+---@field viewportProps? table
+
+---@class H3.CollectionScroller: H3.ScrollController
+---@field builtRange fun(): integer, integer First and last row built when rows are built on demand.
+---@field refresh fun() Rebuilds the rows in view after the data behind `renderItem` changed.
+---@field reveal fun(index: integer): boolean Scrolls just far enough to show a row. Returns whether it moved.
+---@field rowAt fun(index: integer): openmw.ui.LayoutOrElement? The row's layout, if it is built.
+---@field setItemCount fun(count: integer) Changes the number of items and rebuilds the rows in view.
+---@field setItems fun(items: openmw.ui.LayoutOrElement[]) Replaces the rows of a list that was given its items.
+
+---@class H3.ScrollBodySpec
+---@field body openmw.ui.Layout The Flex that lays the rows out.
+---@field gap? number
+---@field hoverRows? boolean Whether a row is the thing the pointer hovers.
+---@field renderRow? fun(index: integer): openmw.ui.Layout
+---@field rootProps table
+---@field rowCount? integer Asserted by the helper.
+---@field rowHeight? number Asserted by the helper.
+---@field rows? openmw.ui.Content|openmw.ui.LayoutOrElement[]
+---@field rowsFor? fun(itemCount: integer): integer
+
+---@class H3.ListOptions: H3.CollectionScrollOptions
 ---@field children? openmw.ui.Content|openmw.ui.LayoutOrElement[]
 ---@field content? openmw.ui.Content|openmw.ui.LayoutOrElement[]
 ---@field events? table
 ---@field external? table
+---@field itemHeight? number Height every row shares; required with `scroll`.
 ---@field items? openmw.ui.LayoutOrElement[]
 ---@field name? string
 ---@field props? table
@@ -894,6 +926,11 @@
 ---@field Up 'H3UI.NavigateUp'
 
 ---@class H3UI.ItemGridOptions
+---@field offset? number
+---@field onScroll? fun(offset: number)
+---@field rowHeight? number Height of a slot row; required with `scroll`.
+---@field scroll? boolean Put the grid in a scroll container. Requires `props.size`.
+---@field step? number
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>
 ---@field columnGap? number
@@ -984,7 +1021,7 @@
 ---@field patch? fun(layout: openmw.ui.Layout, styles: table<string, H3UI.Style>)
 ---@field isolate fun(build: fun(inner: H3UI.RecipeContext): openmw.ui.Layout): openmw.ui.Element, H3UI.RecipeContext
 ---@field recipe string
----@field scroller fun(layout: openmw.ui.Layout): H3.ScrollController
+---@field scroller fun(layout: openmw.ui.Layout): H3.CollectionScroller
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[])
 ---@field setSelected? fun(layout: openmw.ui.Layout, selected: boolean)
 
@@ -1051,7 +1088,7 @@
 ---@field recipes table<string, H3UI.Recipe>
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout
 ---@field resolveTheme fun(): H3UI.Theme
----@field scroller fun(layout: openmw.ui.Layout): H3.ScrollController The handle for reading and moving a mounted scroll container.
+---@field scroller fun(layout: openmw.ui.Layout): H3.CollectionScroller The handle for reading and moving a mounted scroll container; a scrolling list or grid adds the row functions.
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[]) Replace a mounted layout's content with fresh children and invalidate the owning scope.
 ---@field setSelected fun(layout: openmw.ui.Layout, selected: boolean) Change retained selection state and invalidate this scope.
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.
@@ -1073,6 +1110,9 @@
 ---@field generation integer
 
 ---@class H3UI.SearchableListOptions
+---@field itemHeight? number Height of a result row; required with `scroll`.
+---@field scroll? boolean Put the results in a scroll container. Requires `listProps.size`.
+---@field step? number
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>
 ---@field clearable? boolean

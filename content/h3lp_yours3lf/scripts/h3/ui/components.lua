@@ -20,6 +20,7 @@ local numberInput = require 'scripts.h3.components.numberInput'
 local pinButton = require 'scripts.h3.components.pinButton'
 local row = require 'scripts.h3.components.row'
 local scroll = require 'scripts.h3.components.scroll'
+local scrollBody = require 'scripts.h3.components.scrollBody'
 local searchInput = require 'scripts.h3.components.searchInput'
 local selector = require 'scripts.h3.components.selector'
 local slider = require 'scripts.h3.components.slider'
@@ -110,6 +111,9 @@ return {
   grid = {
     isPublic = true,
     builder = grid,
+    invalidateOn = 'onScroll',
+    contentTarget = scrollBody.contentTarget,
+    controller = scrollBody.controller,
     slots = { root = root(), row = { props = 'rowProps' } },
   },
 
@@ -152,6 +156,9 @@ return {
   list = {
     isPublic = true,
     builder = list,
+    invalidateOn = 'onScroll',
+    contentTarget = scrollBody.contentTarget,
+    controller = scrollBody.controller,
     slots = { root = root() },
   },
 

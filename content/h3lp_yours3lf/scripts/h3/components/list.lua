@@ -7,13 +7,42 @@ local Next = next
 local UiContent, UiType = ui.content, ui.TYPE
 
 local EmptyOptions, EmptyContent = {}, {}
+
+---A list whose rows share one height, inside a scroll container.
+---@param options H3.ListOptions
+---@param children openmw.ui.Content|openmw.ui.LayoutOrElement[]
+---@return openmw.ui.Layout
+local function scrollingList(options, children)
+  -- Required here so that a plain list needs none of the scroll container's dependencies.
+  local scrollBody = require 'scripts.h3.components.scrollBody'
+
+  local rootProps, bodyProps = scrollBody.splitProps(options.props)
+  bodyProps.horizontal = false
+
+  return scrollBody.wrap(options, {
+    rowHeight = options.itemHeight,
+    gap = bodyProps.gap,
+    rowCount = #children,
+    rootProps = rootProps,
+    rows = children,
+    hoverRows = true,
+    body = { type = UiType.Flex, props = bodyProps, content = UiContent(children) },
+  })
+end
+
 ---Build a vertical list Flex layout.
 ---Allocates fresh layout, props, external, and content tables. Items are passed through as
 ---child layouts; callers own item identity, events, and later Element updates.
+---With `scroll` the Flex sits inside a scroll container.
 ---@param options? H3.ListOptions
 ---@return openmw.ui.Layout
 local function list(options)
   options = options or EmptyOptions
+
+  local children = options.content or options.children or options.items
+  children = children or EmptyContent
+
+  if options.scroll then return scrollingList(options, children) end
 
   local props = {}
   if options.props then
@@ -31,9 +60,6 @@ local function list(options)
   end
 
   props.horizontal = false
-
-  local children = options.content or options.children or options.items
-  children = children or EmptyContent
 
   return {
     type = UiType.Flex,

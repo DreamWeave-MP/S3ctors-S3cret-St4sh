@@ -134,7 +134,7 @@ local function new(
 
   ---The handle for reading and moving a mounted scroll container.
   ---@param layout openmw.ui.Layout Layout returned by `scroll`.
-  ---@return H3.ScrollController
+  ---@return H3.CollectionScroller
   function scope.scroller(layout)
     local controller = environment.registry.controller(layout)
     Assert(controller, 'H3 UI scroller target is not a scroll layout')

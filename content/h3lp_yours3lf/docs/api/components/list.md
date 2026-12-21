@@ -43,6 +43,40 @@ ui.create {
 
 Common layout fields are documented on the [UI Components overview](@/h3lp_yours3lf/docs/api/components/_index.md).
 
+## Scrolling
+
+With `scroll = true` the rows sit in a [scroll](@/h3lp_yours3lf/docs/api/components/scroll.md) container. The list works out the content length itself, so every row must be the same height and the list must be told it.
+
+```lua
+H3UI.list {
+  scroll = true,
+  itemHeight = 20,
+  props = { size = util.vector2(240, 200) },
+  items = rows,
+}
+```
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `scroll` | boolean? | Put the rows in a scroll container. Off by default. |
+| `itemHeight` | number | Height every row shares, in pixels. Required with `scroll`. |
+| `props.size` | Vector2 | Size of the container in pixels. Required with `scroll`. |
+| `offset`, `step`, `onScroll` | | As for `scroll`. `step` defaults to two rows. |
+
+`props.gap`, `props.align` and `props.arrange` still lay the rows out; the other properties place the container. The slots of `scroll` are not exposed on a list: wrap a plain list in `scroll` to style its bar.
+
+`ui.scroller(listLayout)` returns the scroll handle with these added:
+
+| Function | Description |
+| --- | --- |
+| `setItems(items)` | Replaces the rows and the content length. |
+| `reveal(index)` | Scrolls just far enough to show a row. |
+| `rowAt(index)` | The row's layout. |
+
+A wheel turn moves the rows under a pointer that has not moved, and the engine reports what is under the pointer only when it moves. The list tells the row that arrived under the pointer that it is hovered, and the row that left that it is not.
+
+The `searchableList` recipe takes `scroll` and `itemHeight` for its results, with the size in `listProps`.
+
 ## See also
 
 [listItem](@/h3lp_yours3lf/docs/api/components/list-item.md) · [grid](@/h3lp_yours3lf/docs/api/components/grid.md) · [column](@/h3lp_yours3lf/docs/api/components/column.md)

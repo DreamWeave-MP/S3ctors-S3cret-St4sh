@@ -330,7 +330,7 @@ local function new(registry, publicComponents)
     end
 
     ---@param layout openmw.ui.Layout
-    ---@return H3.ScrollController
+    ---@return H3.CollectionScroller
     function context.scroller(layout) return scope.scroller(layout) end
 
     ---@param build fun(inner: H3UI.RecipeContext): openmw.ui.Layout

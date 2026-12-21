@@ -349,6 +349,7 @@ end
 local function controller(layout) return Controllers[layout] end
 
 return {
+  barSpace = BarThickness + BarGap,
   build = scroll,
   controller = controller,
   thumbMetrics = thumbMetrics,

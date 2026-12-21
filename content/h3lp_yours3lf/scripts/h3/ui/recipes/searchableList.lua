@@ -97,9 +97,7 @@ local function searchableList(ctx, spec)
 
     for index = 1, #items do
       if normalizedQuery == '' or StrFind(searchText[index], normalizedQuery, 1, true) then
-        local item = items[index]
-
-        entries[#entries + 1] = listItem(resultsUi, item, index, activate)
+        entries[#entries + 1] = listItem(resultsUi, items[index], index, activate)
       end
     end
 
@@ -112,7 +110,16 @@ local function searchableList(ctx, spec)
   ---@return nil
   local function applyQuery(value, layout)
     if spec.onQueryChange then spec.onQueryChange(value, layout) end
-    resultsUi.setChildren(resultsLayout, matchingEntries(value))
+
+    local entries = matchingEntries(value)
+    if not spec.scroll then
+      resultsUi.setChildren(resultsLayout, entries)
+      return
+    end
+
+    local scroller = resultsUi.scroller(resultsLayout)
+    scroller.scrollTo(0)
+    scroller.setItems(entries)
   end
 
   ---@type openmw.ui.LayoutOrElement[]
@@ -129,11 +136,15 @@ local function searchableList(ctx, spec)
     },
   }
 
+  local initialEntries = matchingEntries(query)
   resultsLayout = resultsUi.list {
     role = 'results',
     style = spec.listStyle,
-    items = matchingEntries(query),
+    items = initialEntries,
     props = spec.listProps,
+    scroll = spec.scroll,
+    itemHeight = spec.itemHeight,
+    step = spec.step,
   }
 
   resultsElement = UiCreate(resultsLayout)

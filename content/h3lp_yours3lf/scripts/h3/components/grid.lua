@@ -31,24 +31,47 @@ local function grid(options)
     'H3 grid rowGap must be a non-negative number'
   )
 
+  ---@return openmw.ui.Layout
+  local function newRow()
+    local rowProps = {}
+    if options.rowProps then
+      for key, value in Next, options.rowProps do
+        rowProps[key] = value
+      end
+    end
+    rowProps.horizontal = true
+    if columnGap and columnGap > 0 then rowProps.gap = columnGap end
+    return { type = UiType.Flex, props = rowProps, content = UiContent {} }
+  end
+
   local rows = {}
   local row
   local items = options.items or EmptyItems
   for index = 1, #items do
     local item = items[index]
     if (index - 1) % columns == 0 then
-      local rowProps = {}
-      if options.rowProps then
-        for key, value in Next, options.rowProps do
-          rowProps[key] = value
-        end
-      end
-      rowProps.horizontal = true
-      if columnGap and columnGap > 0 then rowProps.gap = columnGap end
-      row = { type = UiType.Flex, props = rowProps, content = UiContent {} }
+      row = newRow()
       rows[#rows + 1] = row
     end
     row.content:add(item)
+  end
+
+  if options.scroll then
+    -- Required here so that a plain grid needs none of the scroll container's dependencies.
+    local scrollBody = require 'scripts.h3.components.scrollBody'
+
+    local rootProps, bodyProps = scrollBody.splitProps(options.props)
+    bodyProps.horizontal = false
+    if rowGap and rowGap > 0 then bodyProps.gap = rowGap end
+
+    return scrollBody.wrap(options, {
+      rowHeight = options.rowHeight,
+      gap = bodyProps.gap,
+      rowCount = #rows,
+      rootProps = rootProps,
+      rows = rows,
+      body = { type = UiType.Flex, props = bodyProps, content = UiContent(rows) },
+    })
   end
 
   local props = {}
