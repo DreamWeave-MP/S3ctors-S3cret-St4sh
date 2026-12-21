@@ -90,7 +90,7 @@ Activate on a focused draggable slot picks its contents up, and `onDragStart` ru
 
 While an item is carried its icon waits at the foot of the screen. Lua cannot read where a slot is drawn, so the icon cannot ride on the focused slot.
 
-Activate on a draggable slot picks up, so it does not run that slot's `onActivate`. A slot that is not draggable still activates when nothing is carried.
+While the pointer is dragging, Activate on a slot does nothing: one item moves at a time. Activate on a draggable slot picks up, so it does not run that slot's `onActivate`. A slot that is not draggable still activates when nothing is carried.
 
 The source slot looks the same while its contents are dragged. To dim or empty it, restyle it in `onDragStart` and put it back in `onDragEnd`.
 

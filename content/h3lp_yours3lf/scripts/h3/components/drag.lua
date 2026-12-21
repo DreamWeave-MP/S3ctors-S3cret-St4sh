@@ -229,9 +229,8 @@ local function onIntent(intent, layout)
 
   local state = active
   if state then
-    if not state.carried then return end
-
-    dropOn(layout)
+    -- The pointer is dragging. One item moves at a time, and the slot is not activated either.
+    if state.carried then dropOn(layout) end
     return true
   end
 
