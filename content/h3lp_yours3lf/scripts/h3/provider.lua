@@ -77,6 +77,8 @@ if IsMenu then
     SettingsPages.onStateChanged()
   end
 
+  engineHandlers.onViewportResized = SettingsPages.onViewportResized
+
   ---The binding page takes a press it is waiting for; that press is not also an intent.
   ---@generic T
   ---@param record fun(value: T): nil

@@ -60,6 +60,7 @@ package.preload['openmw.ui'] = function()
     create = function(layout)
       local element = { layout = layout }
       element.destroy = function() destroyed = destroyed + 1 end
+      element.update = function() element.updated = (element.updated or 0) + 1 end
       created[#created + 1] = element
       return element
     end,
@@ -203,9 +204,9 @@ local function testAPageRegistersItsGroupsAndItself()
 
   local spec = created[1].layout.page
   assertEqual(#spec.groups, 2, 'the page shows both groups')
-  -- Four fifths of the screen are the window; 360 pixels across and 130 down are not the page's.
-  assertEqual(spec.size.x, 1176, 'as wide as the options window leaves it')
-  assertEqual(spec.size.y, 734, 'and as tall')
+  -- Four fifths of the screen are the window; 370 pixels across and 150 down are not the page's.
+  assertEqual(spec.size.x, 1166, 'as wide as the options window leaves it')
+  assertEqual(spec.size.y, 714, 'and as tall')
   assertEqual(description.isDescribed(spec.groups[1]), true, 'checked')
   assertEqual(
     spec.events,
@@ -233,6 +234,24 @@ local function testAGameStartReplacesEveryPage()
   assertEqual(surfaces[1].open, false, 'the surface is closed')
   assertEqual(surfaces[1].refreshed, 1, 'and looks for its focus again')
   assertEqual(#engineGroups, 2, 'the groups are not registered again')
+end
+
+local function testAScreenThatChangesSizeResizesEveryPage()
+  screen.x, screen.y = 1280, 720
+  local made, shown = #created, #listed
+  local element = listed[1].element
+  local before = element.layout
+
+  pages.onViewportResized(1280, 720)
+
+  assertEqual(#created, made, 'no element is made: the window may be showing the one it has')
+  assertEqual(#listed, shown, 'and no page leaves the list')
+  assert(element.layout ~= before, 'the page is laid out again')
+  assertEqual(element.updated, 1, 'and drawn again')
+  local spec = element.layout.page
+  assertEqual(spec.size.x, 1024 - 370, 'as wide as the window leaves it now')
+  assertEqual(spec.size.y, 576 - 150, 'and as tall')
+  screen.x, screen.y = 1920, 1080
 end
 
 local function testMistakesAreRefused()
@@ -283,5 +302,6 @@ testAPageRegistersItsGroupsAndItself()
 testAGameStartReplacesEveryPage()
 testMistakesAreRefused()
 testTheEngineCanDrawAPageToo()
+testAScreenThatChangesSizeResizesEveryPage()
 
 print 'H3UI settings registration tests passed'

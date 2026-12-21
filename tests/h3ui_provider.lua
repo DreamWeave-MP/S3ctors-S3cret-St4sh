@@ -28,6 +28,7 @@ end
 local stateChanges = {}
 local SettingsPages = {
   onStateChanged = function() stateChanges[#stateChanges + 1] = 'settings' end,
+  onViewportResized = function() stateChanges[#stateChanges + 1] = 'resized' end,
   register = function() end,
 }
 
@@ -70,6 +71,9 @@ assert(settingsLoaded)
 assert(Provider.interfaceName == 'H3UI')
 assert(Provider.interface == H3UI)
 assert(type(Provider.engineHandlers.onFrame) == 'function')
+Provider.engineHandlers.onViewportResized(1280, 720)
+assert(stateChanges[1] == 'resized', 'the settings pages hear of a screen that changed size')
+stateChanges = {}
 Provider.engineHandlers.onStateChanged()
 assert(
   table.concat(stateChanges, ' ') == 'input settings',

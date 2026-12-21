@@ -32,7 +32,7 @@ local PageKeys = {}
 -- list of pages, its borders and its scroll bar take this many pixels of its width, and its
 -- title, tabs and button this many of its height. Nothing tells a script what size the window
 -- has now.
-local WindowShare, ChromeAcross, ChromeDown = 0.8, 360, 130
+local WindowShare, ChromeAcross, ChromeDown = 0.8, 370, 150
 local SmallestPage = UtilVector2(480, 320)
 
 ---The room a page has in the options window as it first opens. The page scrolls its own rows:
@@ -55,14 +55,20 @@ local function pageSize()
 end
 
 ---@param page H3UI.RegisteredSettingsPage
----@return nil
-local function create(page)
-  page.element = UiCreate(page.ui.settingsPage {
+---@return openmw.ui.Layout
+local function layoutOf(page)
+  return page.ui.settingsPage {
     groups = page.groups,
     size = page.size or pageSize(),
     events = page.events,
     controlEvents = page.events,
-  })
+  }
+end
+
+---@param page H3UI.RegisteredSettingsPage
+---@return nil
+local function create(page)
+  page.element = UiCreate(layoutOf(page))
   page.options = { name = page.name, searchHints = page.searchHints, element = page.element }
   ui.registerSettingsPage(page.options)
 end
@@ -80,6 +86,22 @@ local function rebuild()
 
     if page.surface.isOpen() then page.surface.close() end
     page.surface.refresh()
+  end
+end
+
+---The options window keeps its share of a screen that changes size, so each page is laid out
+---again for the room it has now. The element stays: the window may be showing it, and shows
+---nothing once the page it had chosen is taken off its list.
+---@return nil
+local function resize()
+  for index = 1, #Pages do
+    local page = Pages[index]
+    if not page.size then
+      ---@diagnostic disable-next-line: inject-field
+      page.element.layout = layoutOf(page)
+      page.element:update()
+      page.surface.refresh()
+    end
   end
 end
 
@@ -173,5 +195,6 @@ end
 
 return {
   onStateChanged = rebuild,
+  onViewportResized = resize,
   register = register,
 }
