@@ -45,6 +45,7 @@ local EmptyOptions = {}
 local AllowedContent = {
   ['bloodmoon.esm'] = true,
   ['builtin.omwscripts'] = true,
+  ['h3-parity-auto.omwscripts'] = true,
   ['h3-parity.omwscripts'] = true,
   ['h3lp yours3lf.esp'] = true,
   ['morrowind.esm'] = true,

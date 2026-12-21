@@ -55,7 +55,9 @@ The manifest test holds it to the metrics module:
 ## Capturing in game
 
 `examples/h3-parity.omwscripts` is the opt-in capture fixture, loaded like
-`examples/h3-fixtures.omwscripts`. Start a run from the console:
+`examples/h3-fixtures.omwscripts`. Load `examples/h3-parity-auto.omwscripts` after it, and a run
+starts by itself two seconds into the game, over every layout the manifest has a fixture for. Or
+start a run from the console:
 
 ```text
 luap

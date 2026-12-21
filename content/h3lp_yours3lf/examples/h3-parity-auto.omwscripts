@@ -1,0 +1,3 @@
+# Starts a parity capture run by itself, two seconds into the game, over every layout the manifest
+# has a fixture for. Load it after h3-parity.omwscripts; see tools/parity/README.md.
+PLAYER: scripts/h3/parity/autostart.lua

@@ -255,6 +255,16 @@ local function testRefusesUnexpectedContent()
   assert(#calls == 1)
 end
 
+local function testAllowsTheFileThatStartsARun()
+  reset()
+  contentList[#contentList + 1] = 'h3-parity-auto.omwscripts'
+  Parity.run { layouts = { 'wait_dialog' } }
+  contentList[#contentList] = nil
+
+  assert(lastRunPhase() == 'start')
+  finishRun()
+end
+
 local function testStartsAtOnceWithNoMenuOpen()
   reset()
   Parity.run { layouts = { 'wait_dialog' } }
@@ -639,6 +649,7 @@ local function testRecordsTheConditions()
 end
 
 testRefusesUnexpectedContent()
+testAllowsTheFileThatStartsARun()
 testStartsAtOnceWithNoMenuOpen()
 testWaitsForTheConsoleToClose()
 testCapturesAModeOverABareBaseline()
