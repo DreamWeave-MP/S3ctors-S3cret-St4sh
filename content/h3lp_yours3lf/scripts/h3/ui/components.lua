@@ -66,6 +66,7 @@ return {
   button = {
     isPublic = true,
     builder = button,
+    focusable = true,
     runtimeState = true,
     slots = { root = root(), label = { props = 'labelProps' } },
   },
@@ -83,6 +84,7 @@ return {
   collapsible = {
     isPublic = true,
     builder = collapsible,
+    focusable = true,
     invalidateOn = 'onToggle',
     slots = {
       root = root(false),
@@ -114,6 +116,7 @@ return {
     invalidateOn = 'onScroll',
     contentTarget = scrollBody.contentTarget,
     controller = scrollBody.controller,
+    rows = scrollBody.rows,
     slots = { root = root(), row = { props = 'rowProps' } },
   },
 
@@ -125,6 +128,7 @@ return {
   iconButton = {
     isPublic = true,
     builder = iconButton,
+    focusable = true,
     runtimeState = true,
     selectable = true,
     slots = {
@@ -144,6 +148,7 @@ return {
   itemSlot = {
     isPublic = true,
     builder = itemSlot,
+    focusable = true,
     selectable = true,
     slots = {
       root = root(),
@@ -159,12 +164,14 @@ return {
     invalidateOn = 'onScroll',
     contentTarget = scrollBody.contentTarget,
     controller = scrollBody.controller,
+    rows = scrollBody.rows,
     slots = { root = root() },
   },
 
   listItem = {
     isPublic = true,
     builder = listItem,
+    focusable = true,
     runtimeState = true,
     selectable = true,
     slots = {
@@ -187,6 +194,7 @@ return {
   numberInput = {
     isPublic = true,
     builder = numberInput,
+    focusable = true,
     invalidateOn = 'onCommit',
     slots = { root = root() },
   },
@@ -221,6 +229,7 @@ return {
   searchInput = {
     isPublic = true,
     builder = searchInput,
+    focusable = true,
     invalidateOn = 'onCommit',
     slots = {
       root = root(false),
@@ -235,6 +244,7 @@ return {
   selector = {
     isPublic = true,
     builder = selector,
+    focusable = true,
     invalidateOn = 'onSelect',
     slots = {
       root = root(false),
@@ -247,6 +257,7 @@ return {
   slider = {
     isPublic = true,
     builder = slider,
+    focusable = true,
     invalidateOn = 'onChange',
     slots = {
       root = root(),
@@ -264,6 +275,7 @@ return {
   tabs = {
     isPublic = true,
     builder = tabs,
+    focusable = true,
     invalidateOn = 'onSelect',
     slots = {
       root = root(false),
@@ -283,12 +295,14 @@ return {
   textInput = {
     isPublic = true,
     builder = textInput,
+    focusable = true,
     slots = { root = root() },
   },
 
   toggle = {
     isPublic = true,
     builder = toggle,
+    focusable = true,
     runtimeState = true,
     invalidateOn = 'onChange',
     slots = { root = root(), label = { props = 'labelProps' } },

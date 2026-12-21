@@ -241,6 +241,12 @@ local listUi = menuUi.child {
 
 Build the independently-mutating subtree through the child, mount it in its own nested Element, and `listUi.setChildren()` invalidates only that Element. `menuUi.isolate(function(inner) return inner.list { ... } end)` does those three steps in one call on a child scope: it returns the nested Element and the new child scope that owns it. A scope tracks child scopes; call `listUi.destroy()` to tear down that update domain independently, or call `menuUi.destroy()` to recursively destroy it with the root surface. OpenMW detaches nested Elements rather than destroying them automatically. This is how large surfaces isolate frequently-rebuilt regions (filterable lists, grids, detail panels) without callers losing the lifetime handle for the dirty domain.
 
+## Focus and navigation
+
+H3UI tracks which generated controls can take focus: `button`, `iconButton`, `toggle`, `slider`, `selector`, `tabs`, `textInput`, `numberInput`, `searchInput`, `listItem`, `itemSlot` and `collapsible`. A control built with `disabled = true` or `focusable = false` is left out.
+
+Lua cannot read where the engine placed a widget, so focus order is the order the layouts were declared in, and each control is known by the rows and columns that hold it. A composite control is one stop: the buttons inside a `selector` are not visited separately. `ui.focusOrder(layout)` returns the controls under a layout in that order; without an argument it uses the layout of the scope's Element.
+
 ## Mounting interactive UI
 
 H3UI builds layouts; the application mounts the root. Give the root scope a function returning that mounted element; semantic controls then redraw themselves with no further plumbing. Recipes may create nested Elements for deliberately isolated update domains, but those recipes require a child scope rather than the immortal `I.H3UI` facade or a root scope. The child scope owns the nested Element and destroys it recursively with its parent; OpenMW itself detaches nested roots rather than destroying them with the parent.

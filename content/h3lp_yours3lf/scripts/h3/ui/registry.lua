@@ -80,6 +80,8 @@ local function new(definitions)
   local layoutAdapters = SetMetatable({}, WeakKeys)
   local layoutInvalidators = SetMetatable({}, WeakKeys)
   local selectionStates = SetMetatable({}, WeakKeys)
+  local focusables = SetMetatable({}, WeakKeys)
+  local rowOwners = SetMetatable({}, WeakKeys)
 
   ---@param name string
   ---@return H3UI.ComponentAdapter
@@ -890,6 +892,19 @@ local function new(definitions)
     applyInvalidation(options, adapter, invalidate)
 
     local layout = adapter.builder(options)
+    if adapter.focusable and args.disabled ~= true and args.focusable ~= false then
+      focusables[layout] = {
+        component = name,
+        invalidate = invalidate,
+        wrap = args.focusWrap == true,
+      }
+    elseif args.focusWrap == true then
+      focusables[layout] = { component = name, container = true, wrap = true }
+    end
+    if adapter.rows then
+      local body, rows = adapter.rows(layout)
+      if body then rowOwners[body] = { rows = rows } end
+    end
     local targets = collectStyleTargets(layout)
     semanticTargets[layout] = targets
     layoutAdapters[layout] = adapter
@@ -971,6 +986,31 @@ local function new(definitions)
     local adapter = layoutAdapters[layout]
     if adapter and adapter.contentTarget then return adapter.contentTarget(layout) end
     return layout
+  end
+
+  ---What the registry knows about a control that can take focus. Nothing for any other layout,
+  ---for a control built with `disabled = true` or `focusable = false`, and for a container.
+  ---@param layout openmw.ui.Layout
+  ---@return H3UI.FocusRecord?
+  function registry.focusable(layout)
+    local record = focusables[layout]
+    if record and not record.container then return record end
+  end
+
+  ---Whether a row, column, list or grid asked for focus to wrap at its ends.
+  ---@param layout openmw.ui.Layout
+  ---@return boolean
+  function registry.wrapsFocus(layout)
+    local record = focusables[layout]
+    return record ~= nil and record.wrap == true
+  end
+
+  ---The rows a list or grid builds on demand, when the layout is the body that holds them.
+  ---@param layout openmw.ui.Layout
+  ---@return H3UI.FocusRows?
+  function registry.rows(layout)
+    local owner = rowOwners[layout]
+    return owner and owner.rows or nil
   end
 
   ---The handle a component keeps for driving one of its layouts after construction, if it has one.

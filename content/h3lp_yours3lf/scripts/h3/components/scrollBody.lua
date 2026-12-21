@@ -222,6 +222,8 @@ local function wrap(options, spec)
     setContentSize = inner.setContentSize,
     rowAt = rowAt,
     builtRange = function() return firstBuilt, lastBuilt end,
+    rowCount = function() return rowCount end,
+    windowed = renderRow ~= nil,
     setItemCount = function(count)
       Assert(
         Type(count) == 'number' and count >= 0 and count == MathFloor(count),
@@ -262,6 +264,29 @@ end
 ---@return H3.CollectionScroller?
 local function controller(layout) return Controllers[layout] end
 
+---The body of a scrolling collection and its rows by index, for focus to walk. A body that builds
+---its rows on demand holds only some of them, so focus asks for the row it wants.
+---@param layout openmw.ui.Layout
+---@return openmw.ui.Layout? body
+---@return H3UI.FocusRows? rows
+local function rows(layout)
+  local found = Controllers[layout]
+  if not found then return end
+
+  return found.content,
+    {
+      count = found.rowCount,
+      first = function()
+        if not found.windowed then return 1 end
+        return (found.builtRange())
+      end,
+      ensure = function(index)
+        found.reveal(index)
+        return found.rowAt(index)
+      end,
+    }
+end
+
 ---@param layout openmw.ui.Layout
 ---@return openmw.ui.Layout
 local function contentTarget(layout)
@@ -274,4 +299,5 @@ return {
   splitProps = splitProps,
   controller = controller,
   contentTarget = contentTarget,
+  rows = rows,
 }

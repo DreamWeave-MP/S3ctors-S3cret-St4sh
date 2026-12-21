@@ -288,6 +288,8 @@
 
 ---@class H3.CollectionScroller: H3.ScrollController
 ---@field builtRange fun(): integer, integer First and last row built when rows are built on demand.
+---@field rowCount fun(): integer
+---@field windowed boolean Whether rows are built on demand.
 ---@field refresh fun() Rebuilds the rows in view after the data behind `renderItem` changed.
 ---@field reveal fun(index: integer): boolean Scrolls just far enough to show a row. Returns whether it moved.
 ---@field rowAt fun(index: integer): openmw.ui.LayoutOrElement? The row's layout, if it is built.
@@ -754,13 +756,40 @@
 ---@field builder fun(options: table): openmw.ui.Layout
 ---@field contentTarget? fun(layout: openmw.ui.Layout): openmw.ui.Layout Names the layout that holds the children when the root does not.
 ---@field controller? fun(layout: openmw.ui.Layout): table? Returns the handle that drives a built layout.
+---@field focusable? boolean Whether layouts of this component can take focus.
+---@field rows? fun(layout: openmw.ui.Layout): openmw.ui.Layout?, H3UI.FocusRows? Names the body of a collection and its rows.
 ---@field invalidateOn? string|string[]
 ---@field isPublic? boolean
 ---@field runtimeState? boolean
 ---@field selectable? boolean
 ---@field slots table<string, H3UI.ComponentSlot>
 
+---@class H3UI.FocusEntry
+---@field chain H3UI.FocusStep[] The containers that hold the control, from the root down.
+---@field layout openmw.ui.Layout
+---@field record H3UI.FocusRecord
+
+---@class H3UI.FocusRecord
+---@field component string
+---@field container? boolean A row, column, list or grid that only asked for focus to wrap.
+---@field invalidate? fun(): nil
+---@field wrap boolean
+
+---@class H3UI.FocusRows
+---@field count fun(): integer Rows the collection has, built or not.
+---@field ensure fun(index: integer): openmw.ui.LayoutOrElement? Scrolls to a row, building it, and returns it.
+---@field first fun(): integer Index of the first row the body currently holds.
+
+---@class H3UI.FocusStep
+---@field container openmw.ui.Layout
+---@field index integer Position among the container's children; the item index in a list that builds rows on demand.
+---@field key string|integer The child's name, or its index when it has none.
+---@field rows? H3UI.FocusRows
+
 ---@class H3UI.ComponentOptions
+---@field disabled? boolean Leaves the control out of focus order.
+---@field focusable? boolean False leaves the control out of focus order.
+---@field focusWrap? boolean On a row, column, list or grid: focus wraps from one end to the other.
 ---@field class? string
 ---@field classes? string|string[]|table<string, boolean>
 ---@field role? string
@@ -1033,6 +1062,9 @@
 ---@class H3UI.Registry
 ---@field contentTarget fun(layout: openmw.ui.Layout): openmw.ui.Layout
 ---@field controller fun(layout: openmw.ui.Layout): table?
+---@field focusable fun(layout: openmw.ui.Layout): H3UI.FocusRecord?
+---@field rows fun(layout: openmw.ui.Layout): H3UI.FocusRows?
+---@field wrapsFocus fun(layout: openmw.ui.Layout): boolean
 ---@field build fun(name: string, args: table, themeStyles: table, inlineStyles: table, stateStyles: table?, invalidate: fun()?, selectionStyles: table?, selected: boolean?): openmw.ui.Layout
 ---@field get fun(name: string): H3UI.ComponentAdapter
 ---@field has fun(name: string): boolean
@@ -1087,6 +1119,7 @@
 ---@field child fun(options?: H3UI.ScopeOptions): H3UI.Scope Create a child scope sharing theme, recipes, and tokens with separate invalidation.
 ---@field destroy fun() Destroy Elements created and owned by this scope and its children.
 ---@field explain fun(spec: H3UI.Spec|H3UI.Document): table
+---@field focusOrder fun(root?: openmw.ui.Layout): openmw.ui.Layout[] The controls that can take focus, in the order focus visits them.
 ---@field invalidate? fun(): nil
 ---@field isolate fun(build: fun(inner: H3UI.Scope): openmw.ui.Layout): openmw.ui.Element, H3UI.Scope Build a subtree in a nested Element owned by a new child scope. Requires a child scope.
 ---@field patch fun(layout: openmw.ui.Layout, styles: table<string, H3UI.Style>) Patch retained semantic slot targets and invalidate this scope.

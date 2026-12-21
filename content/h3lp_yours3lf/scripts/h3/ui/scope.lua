@@ -1,6 +1,7 @@
 ---@omw-context menu|player
 
 local constructors = require 'scripts.h3.ui.constructors'
+local focus = require 'scripts.h3.ui.focus'
 local merge = require 'scripts.h3.ui.merge'
 local mutation = require 'scripts.h3.ui.mutation'
 local specModule = require 'scripts.h3.ui.spec'
@@ -130,6 +131,24 @@ local function new(
   function scope.setChildren(layout, children)
     Assert(Type(layout) == 'table', 'H3 UI setChildren layout must be a table')
     mutation.setChildren(environment.registry.contentTarget(layout), children, scope.invalidate)
+  end
+
+  ---The controls that can take focus under a layout, in the order focus visits them.
+  ---@param root? openmw.ui.Layout Defaults to the layout of this scope's Element.
+  ---@return openmw.ui.Layout[]
+  function scope.focusOrder(root)
+    if not root then
+      local element = options.element and options.element()
+      root = element and element.layout
+    end
+    Assert(Type(root) == 'table', 'H3 UI focusOrder requires a layout or a mounted Element')
+
+    local entries = focus.collect(root, environment.registry)
+    local layouts = {}
+    for index = 1, #entries do
+      layouts[index] = entries[index].layout
+    end
+    return layouts
   end
 
   ---The handle for reading and moving a mounted scroll container.
