@@ -40,7 +40,7 @@ local function testStartsOneRunOverEveryLayoutWithAFixture()
     if entry.status ~= 'not started' then expected[#expected + 1] = entry.layout end
   end
 
-  assert(#expected == 7)
+  assert(#expected == 12)
   assert(TableConcat(runs[1].layouts, '|') == TableConcat(expected, '|'))
 
   now = now + 60

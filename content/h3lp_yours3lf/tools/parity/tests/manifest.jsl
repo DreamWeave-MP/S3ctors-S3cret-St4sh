@@ -111,6 +111,17 @@ suite.it('fails on closing steps for an entry that is no dialog', function()
   expect(problems).toEqual { 'entry 1 (inventory_window): closes must say how a dialog entry is closed by hand' }
 end)
 
+suite.it('fails on a target entry without its record, or in a mode Lua cannot open', function()
+  local wrong = entry 'inventory_window'
+  wrong.opens = { kind = 'target', mode = 'Trade' }
+
+  local problems = manifest.check({ wrong }, metricsWith { 'inventory_window' })
+  expect(problems).toEqual {
+    'entry 1 (inventory_window): Trade is not a mode Lua can open',
+    'entry 1 (inventory_window): a target entry needs the record its window is about',
+  }
+end)
+
 suite.it('fails on a manual entry without steps, and on an unknown status', function()
   local wrong = entry 'inventory_window'
   wrong.opens = { kind = 'manual' }

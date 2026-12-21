@@ -1118,15 +1118,17 @@
 
 ---@class H3UI.ParityOpens
 ---@field closes? string How a dialog is closed by hand; the fixture skips a dialog without it.
----@field inMode? string The mode the window opens from; the fixture skips a manual entry without it.
----@field kind 'mode'|'dialog'|'message'|'interactiveMessage'|'hud'|'manual'
+---@field inMode? string The mode the window opens from; the fixture skips a manual entry without it. For a target entry, the mode whose windows the engine shows beside it.
+---@field kind 'mode'|'dialog'|'message'|'interactiveMessage'|'hud'|'manual'|'target'
 ---@field mode? string
 ---@field steps? string The click that opens a manual entry's window.
+---@field target? string The record of the container or actor a target entry's window is about.
 ---@field text? string
 ---@field windows? string[]
 
 ---@class H3UI.ParityReconstructionContext
 ---@field growth openmw.util.Vector2 How much larger than declared the reconstruction's root is.
+---@field fills? table<string, fun(props: table, external?: table): openmw.ui.Layout> What stands for a widget the engine fills in from C++, by name.
 ---@field hidden? table<string, boolean> Widgets the engine hides at run time, by name.
 ---@field sliderRange? integer
 ---@field sliderValue? integer

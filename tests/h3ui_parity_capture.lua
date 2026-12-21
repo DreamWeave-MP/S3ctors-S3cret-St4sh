@@ -30,6 +30,7 @@ local function record(call) calls[#calls + 1] = call end
 
 local function windowsText(options)
   if not options then return '' end
+  if options.target then return StrFormat(' on %s', options.target.recordId) end
   return StrFormat(' %s', TableConcat(options.windows, ','))
 end
 
@@ -116,6 +117,12 @@ package.preload['scripts.s3.fixtures.trace'] = function()
   return { emit = function(fields) traces[#traces + 1] = fields end }
 end
 
+-- The containers and actors in the loaded cells, by record.
+local near = {}
+package.preload['scripts.h3.parity.target'] = function()
+  return function(recordId) return near[recordId] end
+end
+
 local reconstructions = {}
 package.preload['scripts.h3.parity.reconstructions'] = function() return reconstructions end
 
@@ -139,6 +146,10 @@ local function reset()
   shotTimes = {}
   statusTexts = {}
   stuckModes = {}
+  near = {
+    ['chargen class'] = { recordId = 'chargen class' },
+    com_basket_01_chpfood = { recordId = 'com_basket_01_chpfood' },
+  }
   for layout in next, reconstructions do
     reconstructions[layout] = nil
   end
@@ -363,6 +374,86 @@ local function testGoesOnWhenAModeDoesNotOpen()
   assert(calls[#calls - 3] == 'message H3UI parity: captured 1 of 2 layouts.')
 end
 
+local function testOpensAWindowOnItsObjectBesideTheWindowsItComesWith()
+  reset()
+  reconstruct 'container_window'
+  Parity.run { layouts = { 'container_window' } }
+  finishRun()
+
+  -- The engine shows the inventory beside a container, so the inventory is up for the baseline
+  -- and the reconstruction, and only the container's own window differs.
+  assert(shotTraces() == TableConcat({
+    'container_window vanilla 1',
+    'container_window vanilla 2',
+    'container_window baseline 1',
+    'container_window baseline 2',
+    'container_window h3 1',
+    'container_window h3 2',
+  }, '|'), shotTraces())
+
+  local expected = TableConcat({
+    'hud false',
+    'H3UIParityPause',
+    'mode Container on com_basket_01_chpfood',
+    'screenshot',
+    'screenshot',
+    'mode nil',
+    'mode Interface Inventory',
+    'screenshot',
+    'screenshot',
+    'create container_window reconstruction',
+    'screenshot',
+    'screenshot',
+    'destroy container_window reconstruction',
+    'mode Interface',
+    'mode nil',
+  }, '|')
+  assert(callsText():sub(1, #expected) == expected, callsText())
+end
+
+local function testOpensADialogueOverABareScreen()
+  reset()
+  Parity.run { layouts = { 'dialogue_window' } }
+  finishRun()
+
+  local expected = TableConcat({
+    'hud false',
+    'H3UIParityPause',
+    'mode Dialogue on chargen class',
+    'screenshot',
+    'screenshot',
+    'mode nil',
+    'screenshot',
+    'screenshot',
+    'message H3UI parity: captured 1 of 1 layouts.',
+  }, '|')
+  assert(callsText():sub(1, #expected) == expected, callsText())
+end
+
+local function testFailsAWindowWhoseObjectIsNotNear()
+  reset()
+  near = {}
+  Parity.run { layouts = { 'container_window', 'dialogue_window' } }
+  finishRun()
+
+  local failed = tracesOf('layout', 'fail')
+  assert(#failed == 2)
+  assert(failed[1].reason == 'no com_basket_01_chpfood is near the player', failed[1].reason)
+  assert(failed[2].reason == 'no chargen class is near the player', failed[2].reason)
+  assert(shotTraces() == '', shotTraces())
+end
+
+local function testFailsAWindowThatDoesNotOpenOnItsObject()
+  reset()
+  stuckModes.Container = true
+  Parity.run { layouts = { 'container_window' } }
+  finishRun()
+
+  local failed = tracesOf('layout', 'fail')
+  assert(#failed == 1 and failed[1].reason == 'Container did not open', failed[1].reason)
+  assert(shotTraces() == '', shotTraces())
+end
+
 local function testShowsAMessageWithTheHud()
   reset()
   reconstruct 'messagebox'
@@ -579,12 +670,12 @@ end
 
 local function testSkipsWhatItHasNoWayToCapture()
   reset()
-  Parity.run { layouts = { 'chargen_race', 'container_window', 'wait_dialog' } }
+  Parity.run { layouts = { 'chargen_race', 'companion_window', 'wait_dialog' } }
   finishRun()
 
   local skipped = tracesOf('layout', 'skip')
   assert(#skipped == 2)
-  assert(skipped[1].layout == 'container_window' and skipped[1].reason == 'no menu to open it from')
+  assert(skipped[1].layout == 'companion_window' and skipped[1].reason == 'no menu to open it from')
   assert(skipped[2].layout == 'chargen_race' and skipped[2].reason == 'no closing steps')
   assert(shotTraces():find('wait_dialog vanilla 2', 1, true))
 end
@@ -656,6 +747,10 @@ testCapturesAModeOverABareBaseline()
 testKeepsTheStatusLineOutOfEveryCapture()
 testLeavesTheEngineTimeToWriteEachCapture()
 testGoesOnWhenAModeDoesNotOpen()
+testOpensAWindowOnItsObjectBesideTheWindowsItComesWith()
+testOpensADialogueOverABareScreen()
+testFailsAWindowWhoseObjectIsNotNear()
+testFailsAWindowThatDoesNotOpenOnItsObject()
 testShowsAMessageWithTheHud()
 testWaitsOutTheMessageBeforeItsReconstruction()
 testWatchesTheWorldPauseForAnInteractiveMessage()

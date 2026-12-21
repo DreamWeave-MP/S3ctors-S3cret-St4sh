@@ -10,7 +10,15 @@ local Groups = { chargen = true, dialogue = true, main = true, overlays = true, 
 
 local Statuses = { diffed = true, exact = true, fixture = true, ['not started'] = true }
 
-local Kinds = { dialog = true, hud = true, interactiveMessage = true, manual = true, message = true, mode = true }
+local Kinds = {
+  dialog = true,
+  hud = true,
+  interactiveMessage = true,
+  manual = true,
+  message = true,
+  mode = true,
+  target = true,
+}
 
 -- The modes Lua can open: apps/openmw/mwlua/uibindings.cpp at the metrics' engine commit.
 local Modes = {
@@ -101,12 +109,12 @@ local function checkOpens(problems: { string }, where: string, opens: unknown)
 
   local kind = (opens :: Table).kind
   if not Kinds[kind :: string] then
-    table.insert(problems, `{where}: opens.kind {kind} is not one of dialog, hud, interactiveMessage, manual, message, mode`)
+    table.insert(problems, `{where}: opens.kind {kind} is not one of dialog, hud, interactiveMessage, manual, message, mode, target`)
     return
   end
 
   local mode, inMode, windows = (opens :: Table).mode, (opens :: Table).inMode, (opens :: Table).windows
-  if (kind == 'mode' or kind == 'dialog') and not Modes[mode :: string] then
+  if (kind == 'mode' or kind == 'dialog' or kind == 'target') and not Modes[mode :: string] then
     table.insert(problems, `{where}: {mode} is not a mode Lua can open`)
   end
 
@@ -117,6 +125,10 @@ local function checkOpens(problems: { string }, where: string, opens: unknown)
   local closes = (opens :: Table).closes
   if closes ~= nil and (kind ~= 'dialog' or not isText(closes)) then
     table.insert(problems, `{where}: closes must say how a dialog entry is closed by hand`)
+  end
+
+  if kind == 'target' and not isText((opens :: Table).target) then
+    table.insert(problems, `{where}: a target entry needs the record its window is about`)
   end
 
   if kind == 'manual' and not isText((opens :: Table).steps) then

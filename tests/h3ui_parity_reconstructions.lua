@@ -8,7 +8,39 @@ local root = source:match '^@(.+)/tests/h3ui_parity_reconstructions%.lua$' or '.
 package.path = StrFormat('%s/content/h3lp_yours3lf/?.lua;%s', root, package.path)
 
 local Gmst = {
+  fUnarmoredBase1 = 0.1,
+  fUnarmoredBase2 = 0.065,
+  sAllTab = 'All',
+  sApparelTab = 'Apparel',
+  sArmor = 'Armor',
   sBack = 'Back',
+  sBarter = 'Barter',
+  sBirthSign = 'Birthsign',
+  sBounty = 'Bounty',
+  sClass = 'Class',
+  sCostChance = 'Cost/Chance',
+  sCostCharge = 'Cost/Charge',
+  sDelete = 'Delete',
+  sFatigue = 'Fatigue',
+  sGoodbye = 'Goodbye',
+  sHealth = 'Health',
+  sLevel = 'Level',
+  sMagic = 'Magicka',
+  sMagicItem = 'Magic Items',
+  sMagicTab = 'Magic',
+  sMiscTab = 'Misc',
+  sPersuasion = 'Persuasion',
+  sPowers = 'Powers',
+  sRace = 'Race',
+  sReputation = 'Reputation',
+  sServiceTrainingTitle = 'Training',
+  sSkillClassMajor = 'Major Skills',
+  sSkillClassMinor = 'Minor Skills',
+  sSkillClassMisc = 'Misc Skills',
+  sSkillHandtohand = 'Hand-to-hand',
+  sSpells = 'Spells',
+  sTakeAll = 'Take All',
+  sWeaponTab = 'Weapon',
   sClassChoiceMenu1 = 'Answer questions',
   sClassChoiceMenu2 = 'Pick a class',
   sClassChoiceMenu3 = 'Create a class',
@@ -28,12 +60,62 @@ local Player = { health = 50, noSleep = false }
 
 local L10n = {
   Calendar = { am = 'a.m.', day = 'Day', month3 = 'First Seed', pm = 'p.m.' },
-  Interface = { Cancel = 'Cancel', No = 'No', OK = 'OK', Yes = 'Yes' },
+  Interface = {
+    Cancel = 'Cancel',
+    Close = 'Close',
+    No = 'No',
+    None = 'None',
+    OK = 'OK',
+    Yes = 'Yes',
+  },
   OMWEngine = { QuitGameConfirmation = 'Quit the game?' },
 }
 
+-- What the windows about the player and the world read: the game state of a test.
+local World = {
+  attributes = { { id = 'strength', name = 'Strength' }, { id = 'luck', name = 'Luck' } },
+  skills = {
+    { id = 'block', name = 'Block' },
+    { id = 'acrobatics', name = 'Acrobatics' },
+    { id = 'sneak', name = 'Sneak' },
+    { id = 'unarmored', name = 'Unarmored' },
+  },
+  spells = {},
+  carried = {},
+  worn = {},
+  effects = {},
+  basket = {},
+}
+
+local function vector2(x, y)
+  return setmetatable({ x = x, y = y }, {
+    __add = function(left, right) return vector2(left.x + right.x, left.y + right.y) end,
+    __sub = function(left, right) return vector2(left.x - right.x, left.y - right.y) end,
+    __index = {
+      length = function(vector) return math.sqrt(vector.x * vector.x + vector.y * vector.y) end,
+    },
+  })
+end
+
 package.preload['openmw.core'] = function()
   return {
+    magic = {
+      ENCHANTMENT_TYPE = { CastOnce = 0, CastOnUse = 2 },
+      SPELL_TYPE = { Power = 5, Spell = 0 },
+      effects = { records = { shield = { icon = 'icons/shield.dds' } } },
+      enchantments = { records = { spark = { charge = 40, cost = 5, type = 2 } } },
+    },
+    stats = {
+      Attribute = { records = World.attributes },
+      Skill = {
+        record = function(id)
+          for index = 1, #World.skills do
+            if World.skills[index].id == id then return World.skills[index] end
+          end
+        end,
+        records = World.skills,
+      },
+    },
     getGameTime = function() return (16 * 24 + 14) * 3600 end,
     getGMST = function(name) return Gmst[name] end,
     l10n = function(context)
@@ -50,31 +132,135 @@ package.preload['openmw.self'] = function()
       end,
     },
     object = 'player',
+    position = vector2(0, 0),
   }
 end
 package.preload['openmw.types'] = function()
-  return {
+  local function inventory(items)
+    return { getAll = function() return items end }
+  end
+
+  -- A kind of item: its records by id, and whether an object is one of it.
+  local function kind(records)
+    local items
+    items = {
+      objectIsInstance = function(object) return object.type == items end,
+      record = function(object)
+        local id = type(object) == 'table' and object.recordId or object
+        return assert(records[id], id)
+      end,
+    }
+    return items
+  end
+
+  local types = {
     Actor = {
+      EQUIPMENT_SLOT = { CarriedRight = 16 },
+      activeEffects = function() return World.effects end,
+      getCapacity = function() return 150.5 end,
+      getEncumbrance = function() return 9.25 end,
+      getEquipment = function() return { [16] = World.weapon } end,
+      getSelectedEnchantedItem = function() return nil end,
+      getSelectedSpell = function() return World.selectedSpell end,
+      hasEquipped = function(_, item) return World.worn[item] == true end,
+      inventory = function() return inventory(World.carried) end,
+      spells = function() return World.spells end,
       stats = {
+        attributes = {
+          luck = function() return { modified = 41.9 } end,
+          strength = function() return { modified = 30 } end,
+        },
         dynamic = {
+          fatigue = function() return { base = 200, current = 180, modifier = 0 } end,
           health = function() return { base = 50, current = Player.health, modifier = 0 } end,
           magicka = function() return { base = 30, current = 40, modifier = 10 } end,
         },
+        level = function() return { current = 3 } end,
       },
     },
-    Ingredient = {
-      record = function(id)
-        assert(id == 'ingred_ash_yam_01')
-        return { name = 'Ash Yam' }
+    Apparatus = kind {},
+    Armor = kind {},
+    Book = kind {},
+    Clothing = kind { shirt = { icon = 'icons/shirt.dds', name = 'Shirt' } },
+    Container = {
+      inventory = function(object)
+        assert(object.recordId == 'basket')
+        return inventory(World.basket)
+      end,
+      record = function(object)
+        assert(object.recordId == 'basket')
+        return { name = 'Basket' }
       end,
     },
+    Ingredient = kind {
+      ingred_ash_yam_01 = { icon = 'icons/yam.dds', name = 'Ash Yam' },
+      ingred_bread = { icon = 'icons/bread.dds', name = 'Bread' },
+    },
+    Item = { itemData = function() return { enchantmentCharge = 12.5 } end },
+    Light = kind {},
+    Lockpick = kind {},
+    Miscellaneous = kind { gold = { icon = 'icons/gold.dds', name = 'Gold' } },
     NPC = {
-      record = function(object)
-        assert(object == 'player')
-        return { name = 'Nerevar' }
+      classes = {
+        record = function(id)
+          assert(id == 'acrobat')
+          return {
+            majorSkills = { 'acrobatics' },
+            minorSkills = { 'sneak' },
+            name = 'Acrobat',
+          }
+        end,
+      },
+      getDisposition = function(actor, player)
+        assert(actor.recordId == 'clerk' and player.object == 'player')
+        return 40
       end,
+      races = {
+        record = function(id)
+          assert(id == 'dark elf')
+          return { name = 'Dark Elf' }
+        end,
+      },
+      record = function(object)
+        if object.recordId == 'clerk' then
+          return { name = 'Clerk', servicesOffered = { Misc = World.clerkTrades, Training = true } }
+        end
+        assert(object == 'player' or object.object == 'player')
+        return { class = 'acrobat', name = 'Nerevar', race = 'dark elf' }
+      end,
+      stats = {
+        skills = setmetatable({}, {
+          __index = function(_, id)
+            return function() return { modified = id == 'sneak' and 12.7 or 5 } end
+          end,
+        }),
+      },
+    },
+    Player = {
+      birthSigns = {
+        record = function(id)
+          assert(id == 'lady')
+          return { name = 'The Lady' }
+        end,
+      },
+      getBirthSign = function() return World.sign end,
+      getCrimeLevel = function() return 40 end,
+    },
+    Potion = kind {},
+    Probe = kind {},
+    Repair = kind {},
+    Weapon = kind {
+      sparksword = { enchant = 'spark', icon = 'icons/sword.dds', name = 'Spark Sword' },
     },
   }
+  World.types = types
+  return types
+end
+package.preload['scripts.h3.parity.target'] = function()
+  return function(recordId) return World.near[recordId] end
+end
+package.preload['openmw.input'] = function()
+  return { isMouseButtonPressed = function() return false end }
 end
 package.preload['openmw_aux.calendar'] = function()
   return {
@@ -109,8 +295,10 @@ package.preload['openmw.ui'] = function()
       Widget = 'Widget',
     },
     content = content,
-    layers = setmetatable({ modal }, {
-      __index = { indexOf = function(name) return name == 'Modal' and 1 or nil end },
+    layers = setmetatable({ modal, { size = vector2(1920, 1080) } }, {
+      __index = {
+        indexOf = function(name) return name == 'Modal' and 1 or name == 'Windows' and 2 or nil end,
+      },
     }),
     screenSize = function() return { x = 1280, y = 720 } end,
     texture = function(value) return value end,
@@ -123,7 +311,7 @@ package.preload['openmw.util'] = function()
       rgb = function(red, green, blue) return { red, green, blue } end,
       rgba = function(red, green, blue, alpha) return { red, green, blue, alpha } end,
     },
-    vector2 = function(x, y) return { x = x, y = y } end,
+    vector2 = vector2,
     vector4 = function(x, y, z, w) return { x = x, y = y, z = z, w = w } end,
   }
 end
@@ -364,7 +552,7 @@ local Entry = {
   interactive_messagebox = { layout = 'interactive_messagebox', opens = { text = 'Asked.' } },
 }
 
-local function testSevenReconstructions()
+local function testTwelveReconstructions()
   local reconstructions = load(SyntheticMetrics)
   local names = {}
   for name in next, reconstructions do
@@ -374,7 +562,7 @@ local function testSevenReconstructions()
 
   assert(
     table.concat(names, ',')
-      == 'confirmation_dialog,count_window,infobox,interactive_messagebox,messagebox,text_input,wait_dialog'
+      == 'confirmation_dialog,container_window,count_window,dialogue_window,infobox,interactive_messagebox,inventory_window,messagebox,spell_window,stats_window,text_input,wait_dialog'
   )
 end
 
@@ -572,12 +760,220 @@ local function testRealMetricsBuildEveryReconstruction()
   reconstructions.wait_dialog()
 end
 
-testSevenReconstructions()
+-- The first layout under a root, in drawing order, that a test picks out.
+local function find(layout, wanted)
+  local found
+  each(layout, function(node)
+    if not found and wanted(node) then found = node end
+  end)
+  return found
+end
+
+local function count(layout, wanted)
+  local total = 0
+  each(layout, function(node)
+    if wanted(node) then total = total + 1 end
+  end)
+  return total
+end
+
+local function isIcon(path)
+  return function(node)
+    local resource = node.props and node.props.resource
+    return type(resource) == 'table' and resource.path == path
+  end
+end
+
+local function resetWorld()
+  World.spells, World.carried, World.worn, World.effects, World.basket = {}, {}, {}, {}, {}
+  World.sign, World.weapon, World.selectedSpell, World.clerkTrades = nil, nil, nil, nil
+  World.near = { basket = { recordId = 'basket' }, clerk = { recordId = 'clerk' } }
+end
+
+local function item(kind, recordId, amount)
+  return { count = amount or 1, recordId = recordId, type = World.types[kind] }
+end
+
+local function testWindowsOpenWhereTheSettingsPutThem()
+  resetWorld()
+  local reconstructions = load(nil)
+
+  -- [Windows] in settings-default.cfg, times a 1920x1080 screen, in whole pixels.
+  local stats = reconstructions.stats_window()
+  assert(same(stats.props.position, 28, 16) and same(stats.props.size, 820, 486))
+  assert(stats.layer == 'Windows')
+
+  local inventory = reconstructions.inventory_window()
+  assert(same(inventory.props.position, 28, 583) and same(inventory.props.size, 864, 410))
+
+  local spells = reconstructions.spell_window()
+  assert(same(spells.props.position, 1209, 421) and same(spells.props.size, 691, 550))
+
+  local container = reconstructions.container_window { opens = { target = 'basket' } }
+  assert(same(container.props.position, 940, 583) and same(container.props.size, 748, 410))
+
+  local dialogue = reconstructions.dialogue_window { opens = { target = 'clerk' } }
+  assert(same(dialogue.props.position, 288, 540) and same(dialogue.props.size, 1344, 486))
+end
+
+local function testStatsWindowListsThePlayer()
+  resetWorld()
+  local reconstructions = load(nil)
+
+  -- Values are whole numbers, skills go by the class, and a player with no sign has no group
+  -- for one.
+  local expected = table.concat({
+    'Nerevar|Health|50/50|Magicka|40/40|Fatigue|180/200|Level|3|Race|Dark Elf|Class|Acrobat',
+    'Strength|30|Luck|41|Major Skills|Acrobatics|5|Minor Skills|Sneak|12',
+    'Misc Skills|Block|5|Unarmored|5|Reputation|0|Bounty|40',
+  }, '|')
+  assert(texts(reconstructions.stats_window()) == expected, texts(reconstructions.stats_window()))
+
+  World.sign = 'lady'
+  local signed = texts(reconstructions.stats_window())
+  assert(signed:find('|Unarmored|5|Birthsign|The Lady|Reputation|0', 1, true), signed)
+end
+
+local function testStatsWindowSharesItsWidthBetweenTwoPanes()
+  resetWorld()
+  local reconstructions = load(nil)
+  local stats = reconstructions.stats_window()
+
+  -- StatsWindow::onWindowResize: 44 and 56 hundredths of the 820 pixel window, as whole pixels.
+  local left = find(stats, function(node) return node.props and same(node.props.size, 360, 486) end)
+  local right = find(
+    stats,
+    function(node) return node.props and same(node.props.size, 459, 486) end
+  )
+  assert(left and same(left.props.position, 0, 0))
+  assert(right and same(right.props.position, 360, 0))
+end
+
+local function testInventoryWindowShowsWhatThePlayerCarries()
+  resetWorld()
+  local shirt, yams, gold =
+    item('Clothing', 'shirt'),
+    item('Ingredient', 'ingred_ash_yam_01', 5),
+    item('Miscellaneous', 'gold', 31)
+  World.carried = { gold, yams, shirt }
+  World.worn = { [shirt] = true }
+  local reconstructions = load(nil)
+  local inventory = reconstructions.inventory_window()
+
+  -- Encumbrance rounds up and capacity down; an unarmoured body rates its unarmored skill.
+  assert(
+    texts(inventory) == 'Hand-to-hand|10/150|Armor: 0|5|31|All|Weapon|Apparel|Magic|Misc|',
+    texts(inventory)
+  )
+
+  -- SortFilterItemModel: what is worn first, then by kind. Items fill a column of 42 pixel
+  -- cells before the next begins.
+  local icons = {}
+  each(inventory, function(node)
+    local resource = node.props and node.props.resource
+    if type(resource) == 'table' and resource.path:find '^icons/' then
+      icons[#icons + 1] = resource.path
+    end
+  end)
+  assert(
+    table.concat(icons, ' ') == 'icons/shirt.dds icons/yam.dds icons/gold.dds',
+    table.concat(icons, ' ')
+  )
+
+  World.weapon = item('Weapon', 'sparksword')
+  assert(texts(reconstructions.inventory_window()):find '^Spark Sword|')
+end
+
+local function testItemsFillColumnsOfWholeCells()
+  resetWorld()
+  for index = 1, 9 do
+    World.basket[index] = item('Ingredient', 'ingred_bread', index)
+  end
+  local reconstructions = load(nil)
+  local container = reconstructions.container_window { opens = { target = 'basket' } }
+
+  -- The 748x410 window leaves its item view 328 pixels of height: seven cells of 42.
+  local places = {}
+  each(container, function(node)
+    local position = node.props and node.props.position
+    if position and node.props.size and same(node.props.size, 42, 42) then
+      places[#places + 1] = StrFormat('%d,%d', position.x, position.y)
+    end
+  end)
+  assert(
+    table.concat(places, ' ') == '0,0 0,42 0,84 0,126 0,168 0,210 0,252 42,0 42,42',
+    table.concat(places, ' ')
+  )
+  -- A single item shows no count; equal names keep no order of their own.
+  local counts = {}
+  for shown in texts(container):gmatch '%d+' do
+    counts[#counts + 1] = tonumber(shown)
+  end
+  table.sort(counts)
+  assert(table.concat(counts, ' ') == '2 3 4 5 6 7 8 9', texts(container))
+end
+
+local function testSpellWindowGroupsWhatThePlayerCanCast()
+  resetWorld()
+  local reconstructions = load(nil)
+  assert(
+    texts(reconstructions.spell_window()) == 'None|Delete',
+    texts(reconstructions.spell_window())
+  )
+
+  local ward = { cost = 12, name = 'Ward', type = 0 }
+  World.spells = {
+    ward,
+    { cost = 0, name = 'Guardian', type = 5 },
+    { cost = 5, name = 'Ash Feet', type = 0 },
+    { cost = 0, name = 'A Disease', type = 2 },
+  }
+  World.carried = { item('Weapon', 'sparksword') }
+  World.selectedSpell = ward
+  World.effects = { { id = 'shield' }, { id = 'shield' } }
+
+  local spells = reconstructions.spell_window()
+  assert(texts(spells) == table.concat({
+    'Ward|Powers|Guardian|Spells|Cost/Chance|Ash Feet|5|Ward|12',
+    'Magic Items|Cost/Charge|Spark Sword|5/12|Delete',
+  }, '|'), texts(spells))
+  -- One icon for an effect, however many spells give it.
+  assert(count(spells, isIcon 'icons/shield.dds') == 1)
+end
+
+local function testDialogueWindowListsWhatTheActorOffers()
+  resetWorld()
+  local reconstructions = load(nil)
+  local dialogue = reconstructions.dialogue_window { opens = { target = 'clerk' } }
+  assert(texts(dialogue) == 'Clerk|40/100|Persuasion|Training|Goodbye', texts(dialogue))
+
+  World.clerkTrades = true
+  dialogue = reconstructions.dialogue_window { opens = { target = 'clerk' } }
+  assert(texts(dialogue) == 'Clerk|40/100|Persuasion|Barter|Training|Goodbye', texts(dialogue))
+end
+
+local function testAWindowNeedsItsObject()
+  resetWorld()
+  World.near = {}
+  local reconstructions = load(nil)
+  local built, problem = pcall(reconstructions.container_window, { opens = { target = 'basket' } })
+  assert(not built and tostring(problem):find('no basket is near the player', 1, true), problem)
+end
+
+testTwelveReconstructions()
 testCountWindowFollowsTheMetrics()
 testTextInputKeepsItsDeclaredGeometry()
 testMessageBoxFollowsTheMetrics()
 testDialogsUseTheirTexts()
 testRestWindowFollowsThePlayer()
 testRealMetricsBuildEveryReconstruction()
+testWindowsOpenWhereTheSettingsPutThem()
+testStatsWindowListsThePlayer()
+testStatsWindowSharesItsWidthBetweenTwoPanes()
+testInventoryWindowShowsWhatThePlayerCarries()
+testItemsFillColumnsOfWholeCells()
+testSpellWindowGroupsWhatThePlayerCanCast()
+testDialogueWindowListsWhatTheActorOffers()
+testAWindowNeedsItsObject()
 
 print 'H3UI parity reconstruction tests passed'

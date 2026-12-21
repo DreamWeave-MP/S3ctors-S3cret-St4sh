@@ -8,6 +8,7 @@ local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local manifest = require 'scripts.h3.parity.manifest'
+local nearestOf = require 'scripts.h3.parity.target'
 local reconstructions = require 'scripts.h3.parity.reconstructions'
 local trace = require 'scripts.s3.fixtures.trace'
 
@@ -279,6 +280,33 @@ local function captureMode(entry)
   captureReconstruction(entry)
 end
 
+-- A window about one object: a container's, or the dialogue with an actor. The engine opens it
+-- over nothing, or beside the windows of inMode, which then stay up for the baseline and the
+-- reconstruction so that only the window itself differs.
+---@param entry H3UI.ParityManifestEntry
+---@return string? failure
+local function captureTarget(entry)
+  local opens = entry.opens
+  local mode, target =
+    opens.mode, --[[@as string]]
+    opens.target --[[@as string]]
+  local object = nearestOf(target)
+  if not object then return StrFormat('no %s is near the player', target) end
+
+  I.UI.setMode(mode, { target = object })
+  if not waitFor(function() return currentMode == mode end, OpenSeconds) then
+    return didNotOpen(mode)
+  end
+  shoot(entry, 'vanilla')
+  if not closeModes() then return StrFormat('%s did not close', mode) end
+
+  local under = opens.inMode
+  if under and not openMode(under, opens.windows) then return didNotOpen(under) end
+  shoot(entry, 'baseline')
+  captureReconstruction(entry)
+  if under and not closeModes() then return StrFormat('%s did not close', under) end
+end
+
 -- The engine removes a character creation dialog only when the player clicks through it
 -- (apps/openmw/mwgui/charactercreation.cpp). Setting no mode leaves it on screen, modal and out of
 -- reach, where it keeps every other menu shut; setting its mode again makes a second one. So the
@@ -422,6 +450,7 @@ local CaptureByKind = {
   manual = captureByHand,
   message = captureMessage,
   mode = captureMode,
+  target = captureTarget,
 }
 
 -- Why the fixture cannot capture a layout as its manifest entry stands.

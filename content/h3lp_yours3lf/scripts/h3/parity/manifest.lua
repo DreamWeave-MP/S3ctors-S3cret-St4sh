@@ -14,6 +14,9 @@
 --     makes the engine load the _notransp layout (apps/openmw/mwgui/messagebox.cpp). The box
 --     stays until OK is clicked by hand.
 --   hud: the HUD, with no UI mode.
+--   target: I.UI.setMode(mode, { target = object }), on the nearest container or actor of the
+--     record target names. With inMode, the baseline and the reconstruction are captured in that
+--     mode, with windows when given: the windows the engine shows beside this one.
 --   manual: no Lua call opens it. The fixture opens inMode, with windows when given, and
 --     captures on the click that steps asks for. An entry with no inMode is skipped.
 -- state: what the game needs before the window opens.
@@ -26,9 +29,9 @@ return {
     layout = 'inventory_window',
     group = 'main',
     opens = { kind = 'mode', mode = 'Interface', windows = { 'Inventory' } },
-    state = 'A loaded game after character creation.',
+    state = 'A loaded game after character creation, the player wearing no armour.',
     masks = { 'Avatar' },
-    status = 'not started',
+    status = 'fixture',
   },
   {
     layout = 'inventory_tabs',
@@ -47,7 +50,7 @@ return {
     opens = { kind = 'mode', mode = 'Interface', windows = { 'Stats' } },
     state = 'A loaded game after character creation.',
     masks = {},
-    status = 'not started',
+    status = 'fixture',
   },
   {
     layout = 'spell_window',
@@ -55,7 +58,7 @@ return {
     opens = { kind = 'mode', mode = 'Interface', windows = { 'Magic' } },
     state = 'A loaded game after character creation.',
     masks = {},
-    status = 'not started',
+    status = 'fixture',
   },
   {
     layout = 'map_window',
@@ -68,10 +71,16 @@ return {
   {
     layout = 'container_window',
     group = 'main',
-    opens = { kind = 'manual', steps = 'Activate a container.' },
-    state = 'A container within reach.',
+    opens = {
+      kind = 'target',
+      mode = 'Container',
+      target = 'com_basket_01_chpfood',
+      inMode = 'Interface',
+      windows = { 'Inventory' },
+    },
+    state = 'The Census and Excise Office in Seyda Neen: a basket whose contents are not leveled.',
     masks = {},
-    status = 'not started',
+    status = 'fixture',
   },
   {
     layout = 'companion_window',
@@ -92,10 +101,10 @@ return {
   {
     layout = 'dialogue_window',
     group = 'dialogue',
-    opens = { kind = 'manual', steps = 'Talk to an NPC.' },
-    state = 'An NPC within reach.',
+    opens = { kind = 'target', mode = 'Dialogue', target = 'chargen class' },
+    state = 'The Census and Excise Office in Seyda Neen, where Socucius Ergalla stands.',
     masks = { 'History' },
-    status = 'not started',
+    status = 'fixture',
   },
   {
     layout = 'journal',
