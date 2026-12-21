@@ -27,6 +27,8 @@ end
 ---@return H3UI.FocusEntry[]
 local function collect(root, registry)
   local entries = {}
+  -- Bodies of scrolling collections met on this walk, each with its rows.
+  local bodies = {}
 
   ---@param layout openmw.ui.Layout
   ---@param chain H3UI.FocusStep[]
@@ -56,7 +58,10 @@ local function collect(root, registry)
 
     if not content then return end
 
-    local virtual = registry.rows(layout)
+    local body, bodyRows = registry.rows(layout)
+    if body then bodies[body] = bodyRows end
+
+    local virtual = bodies[layout]
     local first = virtual and virtual.first() or 1
 
     for position = 1, #content do

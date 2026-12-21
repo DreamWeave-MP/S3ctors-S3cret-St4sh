@@ -1114,7 +1114,7 @@
 ---@field controller fun(layout: openmw.ui.Layout): table?
 ---@field focusable fun(layout: openmw.ui.Layout): H3UI.FocusRecord?
 ---@field setFocused fun(layout: openmw.ui.Layout, focused: boolean): boolean
----@field rows fun(layout: openmw.ui.Layout): H3UI.FocusRows?
+---@field rows fun(layout: openmw.ui.Layout): openmw.ui.Layout?, H3UI.FocusRows?
 ---@field wrapsFocus fun(layout: openmw.ui.Layout): boolean
 ---@field build fun(name: string, args: table, themeStyles: table, inlineStyles: table, stateStyles: table?, invalidate: fun()?, selectionStyles: table?, selected: boolean?): openmw.ui.Layout
 ---@field get fun(name: string): H3UI.ComponentAdapter

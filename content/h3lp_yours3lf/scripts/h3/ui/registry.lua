@@ -81,7 +81,6 @@ local function new(definitions)
   local layoutInvalidators = SetMetatable({}, WeakKeys)
   local selectionStates = SetMetatable({}, WeakKeys)
   local focusables = SetMetatable({}, WeakKeys)
-  local rowOwners = SetMetatable({}, WeakKeys)
 
   ---@param name string
   ---@return H3UI.ComponentAdapter
@@ -908,10 +907,6 @@ local function new(definitions)
     elseif args.focusWrap == true then
       focusables[layout] = { component = name, container = true, wrap = true }
     end
-    if adapter.rows then
-      local body, rows = adapter.rows(layout)
-      if body then rowOwners[body] = { rows = rows } end
-    end
     local targets = collectStyleTargets(layout)
     semanticTargets[layout] = targets
     layoutAdapters[layout] = adapter
@@ -1027,12 +1022,15 @@ local function new(definitions)
     return record ~= nil and record.wrap == true
   end
 
-  ---The rows a list or grid builds on demand, when the layout is the body that holds them.
+  ---The body of a scrolling collection and its rows by index, when the layout is one. Asked for
+  ---during each walk and not stored: the rows reach their own body, so a table keyed by the body
+  ---would never let it go.
   ---@param layout openmw.ui.Layout
-  ---@return H3UI.FocusRows?
+  ---@return openmw.ui.Layout? body
+  ---@return H3UI.FocusRows? rows
   function registry.rows(layout)
-    local owner = rowOwners[layout]
-    return owner and owner.rows or nil
+    local adapter = layoutAdapters[layout]
+    if adapter and adapter.rows then return adapter.rows(layout) end
   end
 
   ---The handle a component keeps for driving one of its layouts after construction, if it has one.
