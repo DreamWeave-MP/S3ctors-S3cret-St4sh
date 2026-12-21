@@ -858,6 +858,9 @@ local function testNothingKeepsALayoutAlive()
     world.manager.close(surface)
   end
 
+  -- A compiled trace holds the tables it was specialised on, and which loops have compiled by now
+  -- differs from one run to the next. Dropping the traces leaves only what the code itself holds.
+  if jit then jit.flush() end
   collectgarbage 'collect'
   collectgarbage 'collect'
   for name in

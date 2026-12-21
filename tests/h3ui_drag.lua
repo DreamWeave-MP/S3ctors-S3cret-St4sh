@@ -701,6 +701,8 @@ local function testNothingKeepsASlotAlive()
     frame()
   end
 
+  -- A compiled trace holds the tables it was specialised on; see the focus suite.
+  if jit then jit.flush() end
   collectgarbage 'collect'
   collectgarbage 'collect'
   assertEqual(next(watch), nil, 'slots that were dragged between are collected')
