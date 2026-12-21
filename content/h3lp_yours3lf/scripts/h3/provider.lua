@@ -11,7 +11,7 @@ local drag = require 'scripts.h3.components.drag'
 local services = require 'scripts.h3.ui.services'
 local updateQueue = require 'scripts.h3.ui.updateQueue'
 
-local Focus = services.focus
+local Focus = services.focus --[[@as H3UI.FocusManager]]
 
 local engineHandlers = {
   -- Focus is found again first, so the look it restores joins this frame's redraw.
@@ -30,6 +30,7 @@ local IsMenu = CurrentContext == ScriptContext.Types.Menu
 ---mode of its own: with it open the main menu is still on top.
 ---@return boolean
 local function receiving()
+  ---@diagnostic disable-next-line: undefined-field
   local modes = ui._getUiModeStack()
   local top = modes[#modes]
   if IsMenu then return top == 'MainMenu' end

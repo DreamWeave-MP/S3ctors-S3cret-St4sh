@@ -519,6 +519,11 @@ local function childNamed(widget, name)
   error(StrFormat('%s has no child named %s', ToString(widget.name), name))
 end
 
+-- Where a layout declares a widget: left, top, width, height.
+---@param widget H3UI.VanillaWidget
+---@return integer[]
+local function placed(widget) return Assert(widget.position, 'the widget declares no place') end
+
 -- WindowBase, apps/openmw/mwgui/windowbase.cpp: a window's place and size are its settings times
 -- the screen, as whole pixels.
 ---@param key string
@@ -653,7 +658,7 @@ end
 ---@param context H3UI.ParityReconstructionContext
 ---@return openmw.ui.Layout
 local function pane(widget, position, size, context)
-  local declared = widget.position
+  local declared = placed(widget)
   return {
     type = UiType.Widget,
     props = { position = position, size = size },
@@ -669,7 +674,7 @@ end
 ---@param parentSize openmw.util.Vector2
 ---@return openmw.util.Vector2
 local function stretched(widget, declaredParent, parentSize)
-  local declared = widget.position
+  local declared = placed(widget)
   local width = declaredParent.x or declaredParent[3]
   local height = declaredParent.y or declaredParent[4]
   return UtilVector2(declared[3] + parentSize.x - width, declared[4] + parentSize.y - height)
@@ -684,7 +689,8 @@ end
 local function clientSizes(root, size)
   local margins = frameMargins(root.skin)
   local frame = UtilVector2(margins[3], margins[4])
-  return UtilVector2(root.position[3], root.position[4]) - frame, size - frame
+  local declared = placed(root)
+  return UtilVector2(declared[3], declared[4]) - frame, size - frame
 end
 
 -- The whole of a window's body, for children placed in pixels.
@@ -711,7 +717,7 @@ local ItemOrder = {
   types.Probe,
 }
 
----@param item openmw.core.GameObject
+---@param item openmw.LObject
 ---@return integer
 local function itemOrder(item)
   for index = 1, #ItemOrder do
@@ -725,7 +731,7 @@ end
 ---@param props table
 ---@param size openmw.util.Vector2 The size the view has on screen.
 ---@param inventory openmw.core.Inventory
----@param worn? fun(item: openmw.core.GameObject): boolean
+---@param worn? fun(item: openmw.LObject): boolean
 ---@return openmw.ui.Layout
 local function itemView(props, size, inventory, worn)
   local cell = Engine.itemCell
@@ -782,7 +788,7 @@ end
 
 -- The object a window is about: the nearest one of the record its manifest entry names.
 ---@param entry H3UI.ParityManifestEntry
----@return openmw.core.GameObject
+---@return openmw.LObject
 local function targetOf(entry)
   local wanted = entry.opens.target --[[@as string]]
   return Assert(nearestOf(wanted), StrFormat('no %s is near the player', wanted))
@@ -794,7 +800,7 @@ local function statsWindow()
   local root = rootOf 'stats_window'
   local _, size = windowRect 'stats'
   local leftPane, rightPane = childNamed(root, 'LeftPane'), childNamed(root, 'RightPane')
-  local record = types.NPC.record(self)
+  local record = Assert(types.NPC.record(self), 'The player has no NPC record')
   local dynamic = types.Actor.stats.dynamic
   local lineHeight = Engine.lineHeight
 
@@ -824,7 +830,7 @@ local function statsWindow()
   -- birthsign, reputation and bounty, one line each with a rule between groups.
   local skillBox = childNamed(rightPane, 'Skills')
   local skillView = childNamed(skillBox, 'SkillView')
-  local declaredPane, declaredView = rightPane.position, skillView.position
+  local declaredPane, declaredView = placed(rightPane), placed(skillView)
   local viewSize = UtilVector2(
     declaredView[3] + rightWidth - declaredPane[3],
     declaredView[4] + size.y - declaredPane[4]
@@ -857,7 +863,7 @@ local function statsWindow()
       item(core.stats.Skill.record(id).name, ToString(MathFloor(value)))
     end
 
-    local class = types.NPC.classes.record(record.class)
+    local class = Assert(types.NPC.classes.record(record.class))
     local listed = {}
     local groups = {
       { '#{sSkillClassMajor}', class.majorSkills },
@@ -897,20 +903,20 @@ local function statsWindow()
 
   local context = contextWith {
     LevelText = ToString(types.Actor.stats.level(self).current),
-    RaceText = types.NPC.races.record(record.race).name,
-    ClassText = types.NPC.classes.record(record.class).name,
+    RaceText = Assert(types.NPC.races.record(record.race)).name,
+    ClassText = Assert(types.NPC.classes.record(record.class)).name,
   }
   context.fills = {
     AttributeView = attributes,
     SkillView = skills,
     HBar = function(props)
-      return statBar(props, dynamic.health(self), Engine.barColours.health, ProgressNudge)
+      return statBar(props, Assert(dynamic.health(self)), Engine.barColours.health, ProgressNudge)
     end,
     MBar = function(props)
-      return statBar(props, dynamic.magicka(self), Engine.barColours.magic, ProgressNudge)
+      return statBar(props, Assert(dynamic.magicka(self)), Engine.barColours.magic, ProgressNudge)
     end,
     FBar = function(props)
-      return statBar(props, dynamic.fatigue(self), Engine.barColours.fatigue, ProgressNudge)
+      return statBar(props, Assert(dynamic.fatigue(self)), Engine.barColours.fatigue, ProgressNudge)
     end,
   }
 
@@ -935,13 +941,13 @@ local function inventoryWindow()
   -- InventoryWindow::adjustPanes: the avatar keeps one shape, half as wide as it is tall, and
   -- the items take the rest of the window.
   local paneHeight = size.y - 44
-  local leftWidth = MathFloor((paneHeight - armorRating.position[4]) * 0.5)
+  local leftWidth = MathFloor((paneHeight - placed(armorRating)[4]) * 0.5)
   local leftSize = UtilVector2(leftWidth, paneHeight)
   local rightSize = UtilVector2(size.x - 12 - leftWidth - 15, paneHeight)
 
   -- WindowManager::setSelectedWeapon and unsetSelectedWeapon name the window after the weapon
   -- in hand.
-  local equipment = types.Actor.getEquipment(self)
+  local equipment = types.Actor.getEquipment(self) --[[@as table<integer, openmw.LObject>]]
   local weapon = equipment[types.Actor.EQUIPMENT_SLOT.CarriedRight]
   local title = weapon
       and types.Weapon.objectIsInstance(weapon)
@@ -1194,7 +1200,7 @@ local function dialogueWindow(entry)
   local _, size = windowRect 'dialogue'
   local declared, client = clientSizes(root, size)
   local actor = targetOf(entry)
-  local record = types.NPC.record(actor)
+  local record = Assert(types.NPC.record(actor), 'The actor has no NPC record')
   local list = childNamed(root, 'TopicsList')
   local lineHeight = Engine.lineHeight
 

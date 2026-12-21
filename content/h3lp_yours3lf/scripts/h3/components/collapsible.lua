@@ -16,7 +16,7 @@ local EmptyContent = {}
 local function activateHeader(intent, layout)
   if intent ~= 'activate' then return end
 
-  local header = layout.content.header
+  local header = layout.content.header --[[@as openmw.ui.Layout]]
   return header.events.mouseClick(nil, header)
 end
 

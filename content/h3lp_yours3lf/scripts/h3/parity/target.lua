@@ -8,7 +8,7 @@ local self = require 'openmw.self'
 
 ---The nearest container or actor of a record, or nil when none is in the loaded cells.
 ---@param recordId string
----@return openmw.core.GameObject?
+---@return openmw.LObject?
 return function(recordId)
   local found, distance
   for _, objects in next, { nearby.containers, nearby.actors } do

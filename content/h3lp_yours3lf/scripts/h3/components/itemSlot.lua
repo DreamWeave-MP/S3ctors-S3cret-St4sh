@@ -92,7 +92,7 @@ local function itemSlot(options)
   end
 
   ---@type table<string, function|openmw.async.Callback>?
-  local events = activationEvents(options.events, onActivate)
+  local events = activationEvents(options.events, onActivate --[[@as function]])
   if dragging then events = drag.attach(events, options) end
 
   local layout = {

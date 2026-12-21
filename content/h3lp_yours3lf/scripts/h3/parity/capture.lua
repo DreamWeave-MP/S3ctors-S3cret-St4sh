@@ -287,9 +287,8 @@ end
 ---@return string? failure
 local function captureTarget(entry)
   local opens = entry.opens
-  local mode, target =
-    opens.mode, --[[@as string]]
-    opens.target --[[@as string]]
+  local mode = opens.mode --[[@as string]]
+  local target = opens.target --[[@as string]]
   local object = nearestOf(target)
   if not object then return StrFormat('no %s is near the player', target) end
 

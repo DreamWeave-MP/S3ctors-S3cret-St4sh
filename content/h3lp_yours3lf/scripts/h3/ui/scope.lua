@@ -249,7 +249,7 @@ local function new(
     destroyed = true
 
     for index = 1, #ownSurfaces do
-      focusManager.close(ownSurfaces[index])
+      focusManager --[[@as H3UI.FocusManager]].close(ownSurfaces[index])
     end
     ownSurfaces = {}
 

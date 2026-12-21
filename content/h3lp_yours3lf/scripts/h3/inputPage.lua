@@ -362,7 +362,7 @@ local function rebuildPage()
   if not pageOptions then return end
 
   ui.removeSettingsPage(pageOptions)
-  pageElement:destroy()
+  pageElement --[[@as openmw.ui.Element]]:destroy()
   createPage()
 
   if not pageSurface then return end
