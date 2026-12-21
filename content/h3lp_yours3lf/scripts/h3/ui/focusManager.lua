@@ -4,12 +4,14 @@
 ---@module 'scripts.h3.ui.focusManager'
 
 local focus = require 'scripts.h3.ui.focus'
+local intents = require 'scripts.h3.components.intents'
 
 local Assert, Next, SetMetatable, Type = assert, next, setmetatable, type
 
 local WeakValues = { __mode = 'v' }
 
 local Directions = { up = true, down = true, left = true, right = true }
+local Others = { activate = true, cancel = true }
 
 -- A row asked for may hold nothing that takes focus; this bounds how many rows a single move will
 -- build while looking for one that does.
@@ -207,14 +209,49 @@ local function new(registry)
   ---@return boolean handled
   function manager.intent(surface, intent)
     if Directions[intent] then return manager.navigate(surface, intent) end
+    Assert(Others[intent], 'H3 UI intent must be up, down, left, right, activate or cancel')
+
+    local entries = entriesOf(surface)
+    local index = entries and current(surface, entries)
+    local entry = index and entries[index] or nil
+
+    if entry then
+      local layout = entry.layout
+      local handler = intents.get(layout)
+      if handler and handler(intent, layout) == true then
+        if entry.record.invalidate then entry.record.invalidate() end
+        return true
+      end
+
+      if intent == 'activate' then
+        -- What a click on the control would do. There is no pointer, so no event either.
+        local click = layout.events and layout.events.mouseClick
+        if not click then return false end
+
+        click(nil, layout)
+        if entry.record.invalidate then entry.record.invalidate() end
+        return true
+      end
+    end
+
+    if intent == 'cancel' and surface.onCancel then
+      surface.onCancel()
+      return true
+    end
+
     return false
   end
 
   ---@param root fun(): openmw.ui.Layout?
+  ---@param onCancel? fun(): nil
   ---@return H3UI.FocusSurface
-  function manager.surface(root)
+  function manager.surface(root, onCancel)
     Assert(Type(root) == 'function', 'H3 UI focus surface requires a root function')
-    local surface = { root = root, held = SetMetatable({}, WeakValues) }
+    Assert(
+      onCancel == nil or Type(onCancel) == 'function',
+      'H3 UI surface onCancel must be a function'
+    )
+    local surface = { root = root, onCancel = onCancel, held = SetMetatable({}, WeakValues) }
     surfaces[surface] = true
     return surface
   end

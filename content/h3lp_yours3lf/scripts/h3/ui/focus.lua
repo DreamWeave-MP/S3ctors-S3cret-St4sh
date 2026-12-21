@@ -35,13 +35,25 @@ local function collect(root, registry)
     local props = layout.props
     if props and props.visible == false then return end
 
+    local content = layout.content
     local record = registry.focusable(layout)
     if record then
-      entries[#entries + 1] = { layout = layout, record = record, chain = chain }
-      return
+      local at = record.at
+      if not (at and content) then
+        entries[#entries + 1] = { layout = layout, record = record, chain = chain }
+        return
+      end
+
+      -- The control holds other controls, so it takes the place of one of its own children and
+      -- the rest are searched as usual.
+      local ownChain = {}
+      for depth = 1, #chain do
+        ownChain[depth] = chain[depth]
+      end
+      ownChain[#ownChain + 1] = { container = layout, index = content:indexOf(at) or 1, key = at }
+      entries[#entries + 1] = { layout = layout, record = record, chain = ownChain }
     end
 
-    local content = layout.content
     if not content then return end
 
     local virtual = registry.rows(layout)

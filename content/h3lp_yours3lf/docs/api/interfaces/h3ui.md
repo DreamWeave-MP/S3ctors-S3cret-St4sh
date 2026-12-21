@@ -269,6 +269,22 @@ In a scrolling `list` or `grid`, moving to a row scrolls it into view. A list th
 
 Focus is remembered by the control's place and not by its layout: the `name` of each layout on the way down to it, or its position where a layout has no name. When content is replaced, focus stays on the control with the same place. When that control is gone it goes to the nearest one left. Name the controls and containers whose order can change.
 
+### Activate and Cancel
+
+`surface.intent 'activate'` does what a click on the focused control does: it runs the control's `onActivate`, flips a `toggle`, opens or closes a `collapsible`. There is no pointer, so the handler's event argument is `nil`. With nothing focused, Activate does nothing and returns `false`.
+
+`surface.intent 'cancel'` is offered to the focused control first. When the control does not use it, it runs the surface's `onCancel`:
+
+```lua
+local surface = ui.surface {
+    onCancel = function() closeWindow() end,
+}
+```
+
+A `collapsible` is one stop, at its header, and the controls in its open body are stops of their own below it.
+
+A text input can hold focus, but Lua cannot hand it the engine's key focus, so typing still needs a click in the field.
+
 ## Mounting interactive UI
 
 H3UI builds layouts; the application mounts the root. Give the root scope a function returning that mounted element; semantic controls then redraw themselves with no further plumbing. Recipes may create nested Elements for deliberately isolated update domains, but those recipes require a child scope rather than the immortal `I.H3UI` facade or a root scope. The child scope owns the nested Element and destroys it recursively with its parent; OpenMW itself detaches nested roots rather than destroying them with the parent.

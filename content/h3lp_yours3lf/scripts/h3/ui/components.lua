@@ -85,6 +85,7 @@ return {
     isPublic = true,
     builder = collapsible,
     focusable = true,
+    focusAt = 'header',
     runtimeState = true,
     invalidateOn = 'onToggle',
     slots = {

@@ -163,15 +163,20 @@ local function new(
   end
 
   ---A handle on this scope's mounted Element as a surface focus can move on.
+  ---@param surfaceOptions? H3UI.SurfaceOptions
   ---@return H3UI.Surface
-  function scope.surface()
+  function scope.surface(surfaceOptions)
     Assert(focusManager, 'H3 UI focus is not available in this environment')
+    Assert(
+      surfaceOptions == nil or Type(surfaceOptions) == 'table',
+      'H3 UI surface options must be a table'
+    )
     Assert(options.element, 'H3 UI surface requires a scope with an element')
 
     local surface = focusManager.surface(function()
       local element = options.element()
       return element and element.layout or nil
-    end)
+    end, surfaceOptions and surfaceOptions.onCancel)
 
     local handle = {}
 

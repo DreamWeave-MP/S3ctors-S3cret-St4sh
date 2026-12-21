@@ -901,6 +901,7 @@ local function new(definitions)
     if adapter.focusable and args.disabled ~= true and args.focusable ~= false then
       focusables[layout] = {
         component = name,
+        at = adapter.focusAt,
         invalidate = invalidate,
         wrap = args.focusWrap == true,
       }

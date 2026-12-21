@@ -757,6 +757,7 @@
 ---@field contentTarget? fun(layout: openmw.ui.Layout): openmw.ui.Layout Names the layout that holds the children when the root does not.
 ---@field controller? fun(layout: openmw.ui.Layout): table? Returns the handle that drives a built layout.
 ---@field focusable? boolean Whether layouts of this component can take focus.
+---@field focusAt? string Name of the child whose place the control takes in focus order, when it holds other controls.
 ---@field rows? fun(layout: openmw.ui.Layout): openmw.ui.Layout?, H3UI.FocusRows? Names the body of a collection and its rows.
 ---@field invalidateOn? string|string[]
 ---@field isPublic? boolean
@@ -778,7 +779,7 @@
 ---@field intent fun(surface: H3UI.FocusSurface, intent: H3UI.FocusIntent): boolean
 ---@field navigate fun(surface: H3UI.FocusSurface, direction: 'up'|'down'|'left'|'right'): boolean
 ---@field refresh fun(surface: H3UI.FocusSurface)
----@field surface fun(root: fun(): openmw.ui.Layout?): H3UI.FocusSurface
+---@field surface fun(root: (fun(): openmw.ui.Layout?), onCancel?: fun()): H3UI.FocusSurface
 ---@field touch fun()
 
 ---@class H3UI.FocusRowRequest
@@ -790,8 +791,12 @@
 
 ---@class H3UI.FocusSurface
 ---@field held { layout?: openmw.ui.Layout } Weak, so a replaced layout is not kept alive.
+---@field onCancel? fun(): nil
 ---@field path? (string|integer)[]
 ---@field root fun(): openmw.ui.Layout?
+
+---@class H3UI.SurfaceOptions
+---@field onCancel? fun(): nil Runs when Cancel reaches the surface and the focused control did not use it.
 
 ---@class H3UI.Surface
 ---@field focus fun(layout?: openmw.ui.Layout): boolean Puts focus on a control, or clears it with nil.
@@ -799,6 +804,7 @@
 ---@field intent fun(intent: H3UI.FocusIntent): boolean Delivers one intent. Returns whether it did anything.
 
 ---@class H3UI.FocusRecord
+---@field at? string Name of the child whose place the control takes when it holds other controls.
 ---@field component string
 ---@field container? boolean A row, column, list or grid that only asked for focus to wrap.
 ---@field invalidate? fun(): nil
@@ -1159,7 +1165,7 @@
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout
 ---@field resolveTheme fun(): H3UI.Theme
 ---@field scroller fun(layout: openmw.ui.Layout): H3.CollectionScroller The handle for reading and moving a mounted scroll container; a scrolling list or grid adds the row functions.
----@field surface fun(): H3UI.Surface A handle on this scope's mounted Element as a surface focus can move on.
+---@field surface fun(options?: H3UI.SurfaceOptions): H3UI.Surface A handle on this scope's mounted Element as a surface focus can move on.
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[]) Replace a mounted layout's content with fresh children and invalidate the owning scope.
 ---@field setSelected fun(layout: openmw.ui.Layout, selected: boolean) Change retained selection state and invalidate this scope.
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.
