@@ -89,6 +89,11 @@ package.preload['openmw.ui'] = function()
       return element
     end,
     registerSettingsPage = function(options) settingsPages[#settingsPages + 1] = options end,
+    removeSettingsPage = function(options)
+      for index = #settingsPages, 1, -1 do
+        if settingsPages[index] == options then table.remove(settingsPages, index) end
+      end
+    end,
   }
 end
 package.preload['openmw.util'] = function()
@@ -435,6 +440,22 @@ local function testIntentsFollowTheStoredBindings()
   assert(H3Input.intentFor('keyboard', UnusedKey) == nil)
 end
 
+-- Runs last: it replaces the page the other tests look at.
+local function testAChangeOfGameStateRebuildsThePage()
+  local options = settingsPages[1]
+  local old = options.element
+  local destroyed = false
+  old.destroy = function() destroyed = true end
+
+  InputPage.onStateChanged()
+  assert(destroyed, 'the old Element is destroyed')
+  assert(#settingsPages == 1, 'one page is registered')
+  assert(settingsPages[1] ~= options, 'under fresh options')
+  assert(settingsPages[1].element ~= old, 'with a fresh Element')
+  assert(settingsPages[1].name == 'H3UIInputPageName')
+  assert(slotControls(1, 1).record, 'that holds the bindings')
+end
+
 local function testSecondRecordingCannotStart()
   activate(slotControls(6, 1).record)
   activate(slotControls(6, 3).record)
@@ -470,5 +491,6 @@ testEscapeCancelsRecording()
 testClearAndRestoreDefault()
 testIntentsFollowTheStoredBindings()
 testSecondRecordingCannotStart()
+testAChangeOfGameStateRebuildsThePage()
 
 print 'H3UI input tests passed'

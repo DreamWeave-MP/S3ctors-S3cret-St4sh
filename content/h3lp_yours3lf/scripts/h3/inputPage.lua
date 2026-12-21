@@ -308,10 +308,7 @@ pageLayout = function()
 end
 
 ---@return nil
-local function register()
-  if pageOptions then return end
-
-  H3Input.registerActions()
+local function createPage()
   pageElement = UiCreate(pageLayout())
   pageOptions = {
     name = L10n 'H3UIInputPageName',
@@ -319,6 +316,27 @@ local function register()
     element = pageElement,
   }
   ui.registerSettingsPage(pageOptions)
+end
+
+---Starting or loading a game empties the engine's queue of pending interface work. A page made
+---just before that, as happens when the game is launched straight into a save, is then never
+---built: the options window shows it empty and nothing reports why. Nothing tells such a page
+---from a healthy one either, so every change of game state replaces the page.
+---@return nil
+local function rebuildPage()
+  if not pageOptions then return end
+
+  ui.removeSettingsPage(pageOptions)
+  pageElement:destroy()
+  createPage()
+end
+
+---@return nil
+local function register()
+  if pageOptions then return end
+
+  H3Input.registerActions()
+  createPage()
 end
 
 ---@param event openmw.input.KeyboardEvent
@@ -347,5 +365,6 @@ return {
   onControllerButtonPress = onControllerButtonPress,
   onKeyPress = onKeyPress,
   onMouseButtonPress = onMouseButtonPress,
+  onStateChanged = rebuildPage,
   register = register,
 }

@@ -63,6 +63,7 @@ if IsMenu then
   ---@omw-context-next menu
   local InputPage = require 'scripts.h3.inputPage'
   InputPage.register()
+  engineHandlers.onStateChanged = InputPage.onStateChanged
 
   ---The binding page takes a press it is waiting for; that press is not also an intent.
   ---@generic T

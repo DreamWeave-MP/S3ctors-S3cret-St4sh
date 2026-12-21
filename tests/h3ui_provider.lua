@@ -28,6 +28,7 @@ end
 local InputPage = {
   isRecording = function() return recording end,
   onControllerButtonPress = function(button) recorded[#recorded + 1] = button end,
+  onStateChanged = function() end,
   onKeyPress = function(event) recorded[#recorded + 1] = event.code end,
   onMouseButtonPress = function(button) recorded[#recorded + 1] = button end,
   register = function()
@@ -58,6 +59,10 @@ assert(settingsLoaded)
 assert(Provider.interfaceName == 'H3UI')
 assert(Provider.interface == H3UI)
 assert(type(Provider.engineHandlers.onFrame) == 'function')
+assert(
+  Provider.engineHandlers.onStateChanged == InputPage.onStateChanged,
+  'the page hears of game starts'
+)
 assert(registerCalls == 1)
 assert(registerActionsCalls == 1)
 
