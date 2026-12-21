@@ -156,6 +156,8 @@ The diff measures both.
 
 ## diff
 
+The first run's results are in [reports/phase-1](reports/phase-1/README.md).
+
 Compares a capture run. It writes `report.md` and one `<layout>.png` difference image per compared
 layout:
 
