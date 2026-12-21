@@ -17,6 +17,10 @@ local FieldMetadata = {
   labelClasses = true,
   labelStyle = true,
   labelProps = true,
+  labelExternal = true,
+  description = true,
+  actions = true,
+  layout = true,
   rowRole = true,
   rowClass = true,
   rowClasses = true,
@@ -38,6 +42,13 @@ local SupportedKinds = {
 ---@param field H3UI.SettingsField
 ---@return openmw.ui.Layout
 local function buildControl(ctx, field)
+  -- A field the caller has drawn already: a control of its own, or the value of one that cannot
+  -- be changed now.
+  if field.kind == 'custom' then
+    Assert(Type(field.layout) == 'table', 'H3 UI settings custom field requires a layout')
+    return field.layout
+  end
+
   if not SupportedKinds[field.kind] then
     Error(StrFormat('Unknown H3 UI settings field kind: %s', ToString(field.kind)))
   end
@@ -71,16 +82,30 @@ local function settings(ctx, spec)
     Assert(Type(field) == 'table', 'H3 UI settings fields must be tables')
     local rowChildren = {}
     if field.label then
-      rowChildren[#rowChildren + 1] = ctx.text {
+      local label = ctx.text {
         role = 'label',
         class = field.labelClass,
         classes = field.labelClasses,
         style = field.labelStyle,
         text = field.label,
         props = field.labelProps,
+        external = not field.description and field.labelExternal or nil,
       }
+      -- A sentence about the field sits under its label, and the two take the label's place.
+      if field.description then
+        label = ctx.column {
+          role = 'labelBlock',
+          external = field.labelExternal,
+          children = { label, ctx.text { role = 'description', text = field.description } },
+        }
+      end
+      rowChildren[#rowChildren + 1] = label
     end
     rowChildren[#rowChildren + 1] = buildControl(ctx, field)
+    local actions = field.actions or {}
+    for actionIndex = 1, #actions do
+      rowChildren[#rowChildren + 1] = actions[actionIndex]
+    end
     children[#children + 1] = ctx.row {
       role = field.rowRole or 'field',
       class = field.rowClass,

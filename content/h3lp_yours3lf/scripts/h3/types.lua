@@ -72,7 +72,7 @@
 
 ---@alias H3UI.SearchableListItem string|number|H3UI.ListItemOptions|openmw.ui.Layout
 
----@alias H3UI.SettingsField H3UI.SettingsToggleField|H3UI.SettingsSliderField|H3UI.SettingsNumberInputField|H3UI.SettingsSelectorField|H3UI.SettingsTextInputField
+---@alias H3UI.SettingsField H3UI.SettingsToggleField|H3UI.SettingsSliderField|H3UI.SettingsNumberInputField|H3UI.SettingsSelectorField|H3UI.SettingsTextInputField|H3UI.SettingsCustomField
 
 ---@alias H3UI.Spec table Plain declarative component or recipe spec.
 
@@ -936,6 +936,7 @@
 ---@field scroll fun(options: H3UI.ScrollOptions): openmw.ui.Layout
 ---@field selector fun(options?: H3UI.SelectorOptions): openmw.ui.Layout
 ---@field settings fun(spec?: H3UI.SettingsOptions): openmw.ui.Layout
+---@field settingsPage fun(spec: H3UI.SettingsPageOptions): openmw.ui.Layout
 ---@field slider fun(options?: H3UI.SliderOptions): openmw.ui.Layout
 ---@field spacer fun(options?: H3UI.SpacerOptions|number, height?: number): openmw.ui.Layout
 ---@field tabbedWindow fun(spec?: H3UI.TabbedWindowOptions): openmw.ui.Layout
@@ -1375,7 +1376,28 @@
 ---@field byKey table<string, H3UI.SettingsFieldDescription>
 ---@field dependents table<string, string[]> The fields to draw again when the keyed field changes.
 
+---@class H3UI.SettingsPageOptions
+---@field groups (H3UI.SettingsGroupOptions|H3UI.SettingsGroupDescription)[] The groups the page shows, in order.
+---@field size? openmw.util.Vector2 The page's size in pixels. Defaults to 900 by 640.
+---@field name? string
+---@field external? table
+
+---@class H3UI.SettingsPageRow A heading or a field of a settings page, and where it is drawn.
+---@field group H3UI.SettingsGroupDescription
+---@field field? H3UI.SettingsFieldDescription Absent for a group's heading.
+---@field top number
+---@field height number
+---@field layout? openmw.ui.Layout
+---@field shown? boolean|number|string The value the row's control was last drawn with.
+
+---@class H3UI.SettingsCustomField: H3UI.SettingsFieldBase A field the caller has drawn already.
+---@field kind 'custom'
+---@field layout openmw.ui.Layout
+
 ---@class H3UI.SettingsFieldBase
+---@field actions? openmw.ui.Layout[] Layouts placed after the control, such as a reset button.
+---@field description? string A sentence shown under the label.
+---@field labelExternal? table External properties of the label, or of the label and description together.
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>
 ---@field gap? number
@@ -1491,6 +1513,7 @@
 ---@field scroll fun(options: H3UI.ScrollOptions): H3UI.Spec
 ---@field selector fun(options?: H3UI.SelectorOptions): H3UI.Spec
 ---@field settings fun(spec?: H3UI.SettingsOptions): H3UI.Spec
+---@field settingsPage fun(spec: H3UI.SettingsPageOptions): H3UI.Spec
 ---@field slider fun(options?: H3UI.SliderOptions): H3UI.Spec
 ---@field spacer fun(options?: H3UI.SpacerOptions|number, height?: number): H3UI.Spec
 ---@field tabbedWindow fun(spec?: H3UI.TabbedWindowOptions): H3UI.Spec
