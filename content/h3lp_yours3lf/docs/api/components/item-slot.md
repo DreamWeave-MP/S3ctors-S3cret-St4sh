@@ -84,6 +84,14 @@ Three endings run `onDragEnd` with no target and nothing else:
 
 A drag also ends this way when its window closes under the pointer. One drag runs at a time, and source and target can belong to different scopes and different windows of the same script context.
 
+### Without a pointer
+
+Activate on a focused draggable slot picks its contents up, and `onDragStart` runs as it does for the pointer. Activate on another slot places them there, by the same rules as letting go over it. Activate on the slot they came from, or Cancel anywhere, puts them back. Cancel while carrying does not reach the surface's `onCancel`. Closing a surface also puts a carried item back.
+
+While an item is carried its icon waits at the foot of the screen. Lua cannot read where a slot is drawn, so the icon cannot ride on the focused slot.
+
+Activate on a draggable slot picks up, so it does not run that slot's `onActivate`. A slot that is not draggable still activates when nothing is carried.
+
 The source slot looks the same while its contents are dragged. To dim or empty it, restyle it in `onDragStart` and put it back in `onDragEnd`.
 
 The dragged icon is 32 pixels square unless the slot sets `iconProps.size`. A slot without a `resource` drags with no icon.

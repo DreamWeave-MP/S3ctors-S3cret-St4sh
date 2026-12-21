@@ -5,6 +5,7 @@
 
 local focus = require 'scripts.h3.ui.focus'
 local intents = require 'scripts.h3.components.intents'
+local services = require 'scripts.h3.ui.services'
 
 local Assert, SetMetatable, TableRemove, Type = assert, setmetatable, table.remove, type
 
@@ -315,6 +316,9 @@ local function new(registry)
     local index = position(surface)
     if not index then return end
 
+    local carry = services.carry
+    if carry then carry.cancel() end
+
     local wasTop = manager.top() == surface
     TableRemove(stack, index)
     dim(surface)
@@ -365,6 +369,12 @@ local function new(registry)
     if entries then
       local index = current(surface, entries)
       entry = index and entries[index] or nil
+    end
+
+    -- An item being carried is put back before Cancel means anything else, wherever focus is.
+    if intent == 'cancel' then
+      local carry = services.carry
+      if carry and carry.cancel() then return true end
     end
 
     -- The focused control is offered every intent first: a slider uses Left and Right itself.

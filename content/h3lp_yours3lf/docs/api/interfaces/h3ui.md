@@ -332,6 +332,7 @@ The focused control is offered every intent before focus moves:
 | `tabs` | Left, Right | Previous or next tab. |
 | `collapsible` | Activate | Opens or closes the body. |
 | `toggle` | Activate | Flips the value. |
+| `itemSlot` | Activate | Picks up a draggable slot's contents, or places the carried ones. See [itemSlot](@/h3lp_yours3lf/docs/api/components/item-slot.md). |
 | any other | Activate | Runs `onActivate`. |
 
 A control that cannot use an intent lets it through: Left on a slider already at its minimum moves focus left, and Up and Down always move focus.

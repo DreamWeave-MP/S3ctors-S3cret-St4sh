@@ -262,6 +262,7 @@
 ---@field record H3UI.DragRecord
 
 ---@class H3UI.DragState
+---@field carried boolean Picked up by intent, not by the pointer.
 ---@field dropping boolean The button was let go and the slot under the pointer has not answered yet.
 ---@field icon? openmw.ui.Element
 ---@field layout openmw.ui.Layout The slot the drag began in.
