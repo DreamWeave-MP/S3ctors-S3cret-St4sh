@@ -416,6 +416,8 @@ local function testIntentsFollowTheStoredBindings()
   activate(slotControls(4, 1).record)
   InputPage.onKeyPress(keyPress(UnusedKey))
   assert(H3Input.intentFor('keyboard', UnusedKey) == 'right')
+  -- The same number on a controller is a different button.
+  assert(H3Input.intentFor('controller', UnusedKey) == nil)
   assert(H3Input.intentFor('keyboard', KEY.D) == nil)
 
   -- The mouse slot has no default and answers once something is recorded in it.
