@@ -1331,6 +1331,50 @@
 ---@field y? number
 ---@field z? number
 
+---@class H3UI.SettingsLimitSource A limit taken from another number field of the same group.
+---@field key string The field whose value is the limit.
+---@field offset? number Added to that value. Defaults to 0.
+
+---@class H3UI.SettingsFieldOptions One stored setting, as a mod describes it.
+---@field key string The key the value is stored under in the group's section.
+---@field kind 'toggle'|'slider'|'numberInput'|'selector'|'textInput'
+---@field name string Localisation key of the field's name.
+---@field description? string Localisation key of a sentence about the field.
+---@field default boolean|number|string
+---@field min? number Lowest value of a number field. A slider needs it.
+---@field max? number Highest value of a number field. A slider needs it.
+---@field step? number
+---@field integer? boolean Whether a number field holds whole numbers only.
+---@field options? string[] What a selector offers: localisation keys, stored as written.
+---@field enabledBy? string A toggle of the group that must be on for this field to be changed.
+---@field minFrom? H3UI.SettingsLimitSource A lower limit that follows another field.
+---@field maxFrom? H3UI.SettingsLimitSource An upper limit that follows another field.
+
+---@class H3UI.SettingsGroupOptions One storage section of settings, as a mod describes it.
+---@field key string The storage section. The engine expects it to begin with `Settings`.
+---@field scope? 'player' Where the section is stored. Only `player` is supported.
+---@field l10n string The localisation context of every name and description.
+---@field name string Localisation key of the group's name.
+---@field description? string
+---@field permanentStorage? boolean Whether values outlive a save. Defaults to true.
+---@field fields H3UI.SettingsFieldOptions[]
+
+---@class H3UI.SettingsFieldDescription: H3UI.SettingsFieldOptions A checked field.
+---@field min number
+---@field max number
+---@field integer boolean
+
+---@class H3UI.SettingsGroupDescription A checked group, as `describeSettings` returns it.
+---@field key string
+---@field scope 'player'
+---@field l10n string
+---@field name string
+---@field description? string
+---@field permanentStorage boolean
+---@field fields H3UI.SettingsFieldDescription[]
+---@field byKey table<string, H3UI.SettingsFieldDescription>
+---@field dependents table<string, string[]> The fields to draw again when the keyed field changes.
+
 ---@class H3UI.SettingsFieldBase
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>
