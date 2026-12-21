@@ -6,7 +6,7 @@
 local focus = require 'scripts.h3.ui.focus'
 local intents = require 'scripts.h3.components.intents'
 
-local Assert, Next, SetMetatable, Type = assert, next, setmetatable, type
+local Assert, SetMetatable, TableRemove, Type = assert, setmetatable, table.remove, type
 
 local WeakValues = { __mode = 'v' }
 
@@ -193,9 +193,84 @@ local function new(registry)
     apply(surface, entry)
   end
 
-  -- Surfaces that exist, held weakly: one the application dropped goes with its scope.
-  local surfaces = SetMetatable({}, { __mode = 'k' })
+  -- Open surfaces, oldest first. The last one receives intents.
+  local stack = {}
   local touched = false
+
+  ---Take the focused look off a surface without forgetting where focus was.
+  ---@param surface H3UI.FocusSurface
+  ---@return nil
+  local function dim(surface)
+    local held = surface.held.layout
+    if not held then return end
+
+    registry.setFocused(held, false)
+    if intents.notify(held, false) then
+      local record = registry.focusable(held)
+      if record and record.invalidate then record.invalidate() end
+    end
+    surface.held.layout = nil
+  end
+
+  ---The surface that receives intents: the one opened last that still has an Element.
+  ---@return H3UI.FocusSurface?
+  function manager.top()
+    for index = #stack, 1, -1 do
+      if stack[index].root() then return stack[index] end
+    end
+  end
+
+  ---@param surface H3UI.FocusSurface
+  ---@return integer?
+  local function position(surface)
+    for index = 1, #stack do
+      if stack[index] == surface then return index end
+    end
+  end
+
+  ---Put a surface on top. The one it covers keeps its place but stops showing focus.
+  ---@param surface H3UI.FocusSurface
+  ---@return nil
+  function manager.open(surface)
+    local previous = manager.top()
+    if previous == surface then return end
+
+    local index = position(surface)
+    if index then TableRemove(stack, index) end
+    stack[#stack + 1] = surface
+
+    if previous then dim(previous) end
+    manager.refresh(surface)
+  end
+
+  ---Take a surface out, wherever it sits. If it was on top, the one beneath shows focus again
+  ---where it had it.
+  ---@param surface H3UI.FocusSurface
+  ---@return nil
+  function manager.close(surface)
+    local index = position(surface)
+    if not index then return end
+
+    local wasTop = manager.top() == surface
+    TableRemove(stack, index)
+    dim(surface)
+
+    local top = manager.top()
+    if wasTop and top then manager.refresh(top) end
+  end
+
+  ---@param surface H3UI.FocusSurface
+  ---@return boolean
+  function manager.isOpen(surface) return position(surface) ~= nil end
+
+  ---Deliver an intent to the surface on top.
+  ---@param intent H3UI.FocusIntent
+  ---@return boolean handled
+  function manager.deliver(intent)
+    local top = manager.top()
+    if not top then return false end
+    return manager.intent(top, intent)
+  end
 
   ---Note that some scope redrew, so held focus may sit on a layout that was replaced.
   ---@return nil
@@ -207,9 +282,8 @@ local function new(registry)
     if not touched then return end
     touched = false
 
-    for surface in Next, surfaces do
-      manager.refresh(surface)
-    end
+    local top = manager.top()
+    if top then manager.refresh(top) end
   end
 
   ---Deliver one intent to a surface.
@@ -279,9 +353,7 @@ local function new(registry)
       onCancel == nil or Type(onCancel) == 'function',
       'H3 UI surface onCancel must be a function'
     )
-    local surface = { root = root, onCancel = onCancel, held = SetMetatable({}, WeakValues) }
-    surfaces[surface] = true
-    return surface
+    return { root = root, onCancel = onCancel, held = SetMetatable({}, WeakValues) }
   end
 
   return manager

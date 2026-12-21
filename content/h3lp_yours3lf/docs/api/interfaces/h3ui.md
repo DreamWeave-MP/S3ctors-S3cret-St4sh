@@ -283,6 +283,23 @@ local surface = ui.surface {
 
 A `collapsible` is one stop, at its header, and the controls in its open body are stops of their own below it.
 
+### Which surface receives intents
+
+Open surfaces form a stack, and the one opened last receives intents. `ui.surface()` opens the surface it returns.
+
+```lua
+local editor = editorUi.surface()
+local confirm = confirmUi.surface { onCancel = closeConfirm } -- now on top
+
+confirm.close() -- the editor receives intents again, with focus where it was
+editor.open() -- bring a surface back to the top
+editor.isTop()
+```
+
+`close` removes that surface wherever it sits in the stack, so surfaces can close in any order. Destroying a scope closes its surfaces. A surface that is covered keeps its place but does not show focus until it is on top again. A surface whose Element is gone is passed over.
+
+`surface.intent` always acts on its own surface, on top or not. Input from the player goes to the top surface only.
+
 ### What each control does with an intent
 
 The focused control is offered every intent before focus moves:

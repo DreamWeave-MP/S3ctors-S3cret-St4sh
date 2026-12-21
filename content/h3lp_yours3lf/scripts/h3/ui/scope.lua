@@ -79,6 +79,7 @@ local function new(
 
   local childScopes = {}
   local destroyed = false
+  local ownSurfaces = {}
   local scope = {
     _isChildScope = isChildScope == true,
     invalidate = invalidate,
@@ -178,7 +179,27 @@ local function new(
       return element and element.layout or nil
     end, surfaceOptions and surfaceOptions.onCancel)
 
+    ownSurfaces[#ownSurfaces + 1] = surface
+    focusManager.open(surface)
+
     local handle = {}
+
+    ---Bring the surface to the top, so it receives intents.
+    ---@return nil
+    function handle.open()
+      Assert(not destroyed, 'H3 UI surface belongs to a destroyed scope')
+      focusManager.open(surface)
+    end
+
+    ---Stop receiving intents. The surface opened before this one receives them again.
+    ---@return nil
+    function handle.close() focusManager.close(surface) end
+
+    ---@return boolean
+    function handle.isOpen() return focusManager.isOpen(surface) end
+
+    ---@return boolean
+    function handle.isTop() return focusManager.top() == surface end
 
     ---@param intent H3UI.FocusIntent
     ---@return boolean handled
@@ -221,6 +242,11 @@ local function new(
     if destroyed then return end
 
     destroyed = true
+
+    for index = 1, #ownSurfaces do
+      focusManager.close(ownSurfaces[index])
+    end
+    ownSurfaces = {}
 
     if removeFromParent then
       removeFromParent()

@@ -773,7 +773,12 @@
 ---@alias H3UI.FocusIntent 'up'|'down'|'left'|'right'|'activate'|'cancel'
 
 ---@class H3UI.FocusManager
+---@field close fun(surface: H3UI.FocusSurface)
+---@field deliver fun(intent: H3UI.FocusIntent): boolean
 ---@field flush fun()
+---@field isOpen fun(surface: H3UI.FocusSurface): boolean
+---@field open fun(surface: H3UI.FocusSurface)
+---@field top fun(): H3UI.FocusSurface?
 ---@field focus fun(surface: H3UI.FocusSurface, layout?: openmw.ui.Layout): boolean
 ---@field focused fun(surface: H3UI.FocusSurface): openmw.ui.Layout?
 ---@field intent fun(surface: H3UI.FocusSurface, intent: H3UI.FocusIntent): boolean
@@ -799,6 +804,10 @@
 ---@field onCancel? fun(): nil Runs when Cancel reaches the surface and the focused control did not use it.
 
 ---@class H3UI.Surface
+---@field close fun() Stops receiving intents; the surface opened before this one receives them again.
+---@field isOpen fun(): boolean
+---@field isTop fun(): boolean Whether this surface is the one that receives intents.
+---@field open fun() Brings the surface to the top, so it receives intents.
 ---@field focus fun(layout?: openmw.ui.Layout): boolean Puts focus on a control, or clears it with nil.
 ---@field focused fun(): openmw.ui.Layout? The control that holds focus.
 ---@field intent fun(intent: H3UI.FocusIntent): boolean Delivers one intent. Returns whether it did anything.
