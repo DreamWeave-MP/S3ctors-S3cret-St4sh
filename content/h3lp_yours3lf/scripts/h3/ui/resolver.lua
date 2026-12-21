@@ -35,7 +35,7 @@ local ChildKeys = {
   items = true,
 }
 
-local InteractiveStates = { 'hover', 'pressed' }
+local InteractiveStates = { 'hover', 'pressed', 'focused' }
 local ComponentStringTraits = { 'role', 'tone', 'variant' }
 local WeakKeys = { __mode = 'k' }
 local StylePlanCache = SetMetatable({}, WeakKeys)
@@ -83,7 +83,7 @@ end
 ---@param registry H3UI.Registry
 ---@param theme H3UI.Theme
 ---@param componentRecord H3UI.ComponentRecord
----@param state 'hover'|'pressed'
+---@param state 'hover'|'pressed'|'focused'
 ---@return H3UI.StyleMap
 local function stateStyles(registry, theme, componentRecord, state)
   return themeModule.matchingStyles(theme, componentRecord, state, registry)

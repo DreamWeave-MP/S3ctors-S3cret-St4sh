@@ -85,6 +85,7 @@ return {
     isPublic = true,
     builder = collapsible,
     focusable = true,
+    runtimeState = true,
     invalidateOn = 'onToggle',
     slots = {
       root = root(false),
@@ -149,6 +150,7 @@ return {
     isPublic = true,
     builder = itemSlot,
     focusable = true,
+    runtimeState = true,
     selectable = true,
     slots = {
       root = root(),
@@ -195,6 +197,7 @@ return {
     isPublic = true,
     builder = numberInput,
     focusable = true,
+    runtimeState = true,
     invalidateOn = 'onCommit',
     slots = { root = root() },
   },
@@ -230,6 +233,7 @@ return {
     isPublic = true,
     builder = searchInput,
     focusable = true,
+    runtimeState = true,
     invalidateOn = 'onCommit',
     slots = {
       root = root(false),
@@ -245,6 +249,7 @@ return {
     isPublic = true,
     builder = selector,
     focusable = true,
+    runtimeState = true,
     invalidateOn = 'onSelect',
     slots = {
       root = root(false),
@@ -258,6 +263,7 @@ return {
     isPublic = true,
     builder = slider,
     focusable = true,
+    runtimeState = true,
     invalidateOn = 'onChange',
     slots = {
       root = root(),
@@ -276,6 +282,7 @@ return {
     isPublic = true,
     builder = tabs,
     focusable = true,
+    runtimeState = true,
     invalidateOn = 'onSelect',
     slots = {
       root = root(false),
@@ -296,6 +303,7 @@ return {
     isPublic = true,
     builder = textInput,
     focusable = true,
+    runtimeState = true,
     slots = { root = root() },
   },
 

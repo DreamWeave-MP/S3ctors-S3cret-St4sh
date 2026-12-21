@@ -762,10 +762,16 @@ local function new(definitions)
   ---@param state H3UI.RuntimeState
   ---@return boolean
   local function refreshRuntimeState(state)
+    -- state.focused is the pointer resting on the control; state.navFocused is focus navigation.
+    -- A theme with no rule for the focused state shows it as hover, so focus is never invisible
+    -- on a control that reacts to the pointer.
+    local compiled = state.compiled
     local nextState
-    if state.pressed and state.compiled.pressed then
+    if state.pressed and compiled.pressed then
       nextState = 'pressed'
-    elseif state.focused and state.compiled.hover then
+    elseif state.navFocused and (compiled.focused or compiled.hover) then
+      nextState = compiled.focused and 'focused' or 'hover'
+    elseif state.focused and compiled.hover then
       nextState = 'hover'
     else
       nextState = state.baseState
@@ -976,6 +982,21 @@ local function new(definitions)
     end
 
     return layout
+  end
+
+  ---Show or clear the focused runtime state on a control, and redraw the scope that built it.
+  ---@param layout openmw.ui.Layout
+  ---@param focused boolean
+  ---@return boolean changed Whether the control's look changed.
+  function registry.setFocused(layout, focused)
+    local state = runtimeStates[layout]
+    if not state then return false end
+
+    state.navFocused = focused or nil
+    if not refreshRuntimeState(state) then return false end
+
+    if state.invalidate then state.invalidate() end
+    return true
   end
 
   ---The layout that holds a component's children. Most components hold their own; one that wraps

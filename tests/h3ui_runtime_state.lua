@@ -187,6 +187,10 @@ local registry = newRegistry {
       background = { props = 'backgroundProps' },
     },
   },
+  slider = {
+    builder = function() return {} end,
+    slots = { root = { props = 'props' }, fill = { props = 'fillProps' } },
+  },
   numberInput = { builder = function() return {} end, slots = { root = { props = 'props' } } },
   textInput = { builder = function() return {} end, slots = { root = { props = 'props' } } },
   iconButton = {

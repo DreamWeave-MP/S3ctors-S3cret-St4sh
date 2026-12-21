@@ -1063,6 +1063,7 @@
 ---@field contentTarget fun(layout: openmw.ui.Layout): openmw.ui.Layout
 ---@field controller fun(layout: openmw.ui.Layout): table?
 ---@field focusable fun(layout: openmw.ui.Layout): H3UI.FocusRecord?
+---@field setFocused fun(layout: openmw.ui.Layout, focused: boolean): boolean
 ---@field rows fun(layout: openmw.ui.Layout): H3UI.FocusRows?
 ---@field wrapsFocus fun(layout: openmw.ui.Layout): boolean
 ---@field build fun(name: string, args: table, themeStyles: table, inlineStyles: table, stateStyles: table?, invalidate: fun()?, selectionStyles: table?, selected: boolean?): openmw.ui.Layout
@@ -1097,7 +1098,8 @@
 ---@field baseState? string
 ---@field compiled H3UI.CompiledRuntimeStyles
 ---@field currentState? string
----@field focused? boolean
+---@field focused? boolean The pointer rests on the control.
+---@field navFocused? boolean Focus navigation is on the control.
 ---@field focusGain? H3UI.RuntimeEventHandler
 ---@field focusLoss? H3UI.RuntimeEventHandler
 ---@field invalidate? fun(): nil

@@ -478,7 +478,7 @@ All supplied fields must match. `class` tests membership in the component's clas
 
 H3 intentionally does not parse CSS selector strings and does not implement descendant, sibling, `nth-child`, or arbitrary tree selectors. Recipes expose `role` values so themes can target a component's job instead of incidental child positions.
 
-`state` is theme-owned. Runtime state currently means generated `hover` and `pressed` interaction state; application code does not set arbitrary instance state.
+`state` is theme-owned. Runtime state currently means generated `hover`, `pressed` and `focused` interaction state; application code does not set arbitrary instance state.
 
 ## Cascade
 
