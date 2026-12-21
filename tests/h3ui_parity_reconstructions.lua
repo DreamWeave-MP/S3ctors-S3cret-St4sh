@@ -383,7 +383,7 @@ local function testMessageBoxFollowsTheMetrics()
 
   local padded = nodeWhere(
     layout,
-    function(node) return node.props and same(node.props.size, -26, -26) end
+    function(node) return node.external and node.external.slot and same(node.props.position, 13, 13) end
   )
   assert(padded, 'the surface is not padded by the layout Padding of 13')
 end
@@ -397,7 +397,9 @@ local function testDialogsUseTheirTexts()
   assert(
     nodeWhere(
       confirmation,
-      function(node) return node.props and same(node.props.size, -2 * padding, -2 * padding) end
+      function(node)
+        return node.external and node.external.slot and same(node.props.position, padding, padding)
+      end
     )
   )
 
@@ -409,7 +411,12 @@ local function testDialogsUseTheirTexts()
 
   local wait = reconstructions.wait_dialog()
   assert(texts(wait) == '17 First Seed (Day 16) 2 p.m.', texts(wait))
-  assert(nodeWhere(wait, function(node) return node.props and same(node.props.size, -18, -18) end))
+  assert(
+    nodeWhere(
+      wait,
+      function(node) return node.external and node.external.slot and same(node.props.position, 9, 9) end
+    )
+  )
 end
 
 local function testRealMetricsBuildEveryReconstruction()

@@ -257,18 +257,25 @@ flushTimers()
 local box = require 'scripts.h3.components.box'
 local button = require 'scripts.h3.components.button'
 local directBox = box { content = {} }
-assert(directBox.template.content[1].props.size.x == 4)
-assert(directBox.template.content[1].props.size.y == 4)
-assert(directBox.template.content[2].name == 'h3ui_content')
+-- An auto-sized box pads its content rather than its template, so its frame fits the padding too.
+assert(directBox.template.content[1].name == 'h3ui_content')
 assert(
-  directBox.template.content[2].external ~= nil and directBox.template.content[2].external.slot
+  directBox.template.content[1].external ~= nil and directBox.template.content[1].external.slot
 )
-assert(directBox.template.content[2].props.position.x == 4)
-assert(directBox.template.content[2].props.position.y == 4)
-assert(directBox.template.content[2].props.size.x == -8)
-assert(directBox.template.content[2].props.size.y == -8)
+assert(directBox.template.content[1].props.position.x == 0)
+assert(directBox.template.content[1].props.size.x == 0)
 assert(
-  directBox.template.content[4].props.resource.path == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
+  directBox.template.content[2].props.resource.path == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
+)
+local boxPadding = directBox.content[1].template
+assert(boxPadding.content[1].props.size.x == 4 and boxPadding.content[1].props.size.y == 4)
+assert(boxPadding.content[2].external.slot)
+assert(boxPadding.content[2].props.position.x == 4 and boxPadding.content[2].props.position.y == 4)
+local fixedBox = box { content = {}, props = { size = require('openmw.util').vector2(40, 40) } }
+assert(fixedBox.template.content[1].props.position.x == 4)
+assert(
+  fixedBox.template.content[1].props.size.x == -8
+    and fixedBox.template.content[1].props.size.y == -8
 )
 local directButton = button { label = 'Configured button' }
 local function findDescendant(layout, predicate)

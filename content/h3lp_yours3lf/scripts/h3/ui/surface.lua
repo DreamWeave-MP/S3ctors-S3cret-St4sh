@@ -5,6 +5,7 @@ local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local chrome = require 'scripts.h3.ui.chrome'
+local inset = require 'scripts.h3.components.inset'
 
 local Assert, Next, SetMetatable, TableConcat, ToString, Type =
   assert, next, setmetatable, table.concat, tostring, type
@@ -45,9 +46,6 @@ local function surfaceTemplate(skin, thickness, tint, alpha, backgroundProps, pa
 
   local marginVector = UtilVector2(padding, padding)
 
-  local padded = boxType ~= UiType.Widget and padding > 0
-  if padded then content[#content + 1] = { props = { size = marginVector } } end
-
   content[#content + 1] = {
     name = 'h3ui_content',
     external = { slot = true },
@@ -57,12 +55,6 @@ local function surfaceTemplate(skin, thickness, tint, alpha, backgroundProps, pa
       relativeSize = FullSize,
     },
   }
-
-  if padded then
-    content[#content + 1] = {
-      props = { position = marginVector, relativePosition = FullSize, size = marginVector },
-    }
-  end
 
   local borderSlices = chrome.frameChildren(skin, thickness, tint, alpha, nil, false)
   for index = 1, #borderSlices do
@@ -95,6 +87,15 @@ local function surface(options)
   local fixed = props.size or props.relativeSize
   local boxType = fixed and UiType.Widget or UiType.Container
 
+  -- The engine sizes a Container's template children against its content, so a frame drawn in
+  -- the template of an auto-sized surface is exactly as large as what it holds. Padding is
+  -- therefore part of the content: an inset around it, which the frame then fits.
+  local content = options.content or {}
+  if not fixed and padding > 0 then
+    content = { { template = inset.templateFor(padding), content = UiContent(content) } }
+    padding = 0
+  end
+
   local template = surfaceTemplate(
     skin,
     thickness,
@@ -114,7 +115,7 @@ local function surface(options)
       external = options.external,
       events = options.events,
       userData = options.userData,
-      content = UiContent(options.content or {}),
+      content = UiContent(content),
     }
   end
 
@@ -131,7 +132,6 @@ local function surface(options)
   if overlayProps.relativeSize == nil then overlayProps.relativeSize = FullSize end
   if overlayProps.ignorePointerEvents == nil then overlayProps.ignorePointerEvents = true end
 
-  local content = options.content or {}
   Assert(Type(content) == 'table', 'H3 UI surface selected layer requires table content')
 
   local selectedSkin = selected.skin or skin
