@@ -204,7 +204,9 @@ local function testAPageShowsWhatIsStored()
     'Test:group',
     'the group is named in its own context'
   )
-  assertEqual(heading.children[1].children[2].text, 'Test:group_about', 'and described')
+  assertEqual(heading.children[2].text, 'Test:group_about', 'and described on a line of its own')
+  assertEqual(heading.children[2].props.size.x, 882, 'as wide as the page')
+  assertEqual(heading.children[2].props.wordWrap, true, 'and wrapped')
   assertEqual(heading.props.position.y, 0, 'the heading comes first')
   assertEqual(heading.props.size.x, 882, 'beside the scroll bar')
 
@@ -212,10 +214,11 @@ local function testAPageShowsWhatIsStored()
   assertEqual(toggle.component, 'toggle', 'a toggle')
   assertEqual(toggle.value, true, 'with its stored value')
   assertEqual(toggle.onLabel, 'Interface:Yes', 'worded as the engine words it')
-  assertEqual(row.children[1].children[1].text, 'Test:on_name', 'the field is named')
-  assertEqual(row.children[1].children[2].text, 'Test:on_about', 'and described under the name')
+  assertEqual(row.children[1].text, 'Test:on_name', 'the field is named')
+  assertEqual(field.children[2].text, 'Test:on_about', 'and described under its row')
+  assertEqual(field.children[2].props.size.y, 22, 'in a line of its own')
   assertEqual(row.children[1].external.grow, 1, 'the name takes the room the control leaves')
-  assertEqual(field.props.position.y, 52, 'a field follows the heading')
+  assertEqual(field.props.position.y, 58, 'a field follows the heading')
 
   local low, lowRow, lowField = controlOf(page, 'low')
   assertEqual(low.component, 'numberInput', 'a number')
@@ -223,7 +226,7 @@ local function testAPageShowsWhatIsStored()
   assertEqual(low.max, 29, 'limited by the field it follows')
   assertEqual(low.integer, true, 'whole')
   assertEqual(lowRow.children[1].text, 'Test:low_name', 'a field with no description is one line')
-  assertEqual(lowField.props.position.y, 104, 'after a described field')
+  assertEqual(lowField.props.position.y, 114, 'after a described field')
   assertEqual(lowField.props.size.y, 34, 'and shorter than one')
 
   assertEqual(controlOf(page, 'high').min, 11, 'a lower limit follows too')
@@ -235,8 +238,27 @@ local function testAPageShowsWhatIsStored()
   assertEqual(mode.items[2], 'Test:loud', 'options are named in the group\'s context')
   assertEqual(controlOf(page, 'label').text, 'hello', 'text as stored')
 
-  assertEqual(page.contentSize, 52 + 52 + 34 * 5, 'the content is as long as its rows')
+  assertEqual(page.contentSize, 58 + 56 + 34 * 5, 'the content is as long as its rows')
   assertEqual(#writes, 0, 'showing a page writes nothing')
+end
+
+local function testALongDescriptionIsGivenTheLinesItNeeds()
+  fresh()
+  local written = group()
+  -- Two lines as written, the second too long for one line of a page this wide.
+  written.fields[1].description = 'short\n' .. string.rep('long ', 55)
+  local page = settingsPage(newContext(), { groups = { written } })
+
+  local _, _, field = controlOf(page, 'on')
+  -- 275 letters at 8.4 pixels each across 882 pixels are three lines, after the short one.
+  assertEqual(field.children[2].props.size.y, 4 * 18 + 4, 'a description is as tall as its lines')
+  assertEqual(field.props.size.y, 34 + 4 * 18 + 4, 'and its field makes room for it')
+  local _, _, nextField = controlOf(page, 'low')
+  assertEqual(
+    nextField.props.position.y,
+    field.props.position.y + field.props.size.y,
+    'so the next field starts below it'
+  )
 end
 
 local function testAChangeIsWrittenAtOnce()
@@ -511,7 +533,7 @@ local function testAGroupIsPutBackToItsDefaults()
   local ctx = newContext()
   local page = settingsPage(ctx, { groups = { group() } })
 
-  local button = page.children[1].children[2]
+  local button = page.children[1].children[1].children[2]
   assertEqual(button.label, 'H3:settings_reset_group', 'the heading has a button for the group')
   button.onActivate()
   settle()
@@ -534,6 +556,7 @@ local function testAFieldThatCannotBeChangedCannotBePutBack()
 end
 
 testAPageShowsWhatIsStored()
+testALongDescriptionIsGivenTheLinesItNeeds()
 testAChangeIsWrittenAtOnce()
 testAnEqualValueIsNotWritten()
 testAValueIsWrittenWithinItsLimits()

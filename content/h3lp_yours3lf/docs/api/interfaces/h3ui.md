@@ -437,7 +437,7 @@ Any script reads the values as it always has: `storage.playerSection('SettingsMy
 | `key` | string | The key the value is stored under. |
 | `kind` | string | `'toggle'`, `'slider'`, `'numberInput'`, `'selector'` or `'textInput'`. |
 | `name` | string | Localisation key of the field's name. |
-| `description` | string? | Localisation key of a sentence shown under the name. |
+| `description` | string? | Localisation key of text shown under the field, as wide as the page and wrapped. |
 | `default` | boolean, number or string | Required, and of the kind's type. |
 | `min`, `max` | number? | Limits of a number. A slider needs both. |
 | `step` | number? | How far one step moves a number. |
@@ -534,7 +534,7 @@ ui.settings {
 }
 ```
 
-A field may also give `description`, a sentence shown under its label; `labelExternal`, the external properties of the label; and `actions`, layouts placed after the control. A field of kind `custom` shows the `layout` it is given in place of a control.
+A field may also give `description`, text shown on a line of its own under the field, with `descriptionProps` as its properties; `labelExternal`, the external properties of the label; and `actions`, layouts placed after the control. A field of kind `custom` shows the `layout` it is given in place of a control.
 
 ### `settingsPage`
 

@@ -19,6 +19,7 @@ local FieldMetadata = {
   labelProps = true,
   labelExternal = true,
   description = true,
+  descriptionProps = true,
   actions = true,
   layout = true,
   rowRole = true,
@@ -89,16 +90,8 @@ local function settings(ctx, spec)
         style = field.labelStyle,
         text = field.label,
         props = field.labelProps,
-        external = not field.description and field.labelExternal or nil,
+        external = field.labelExternal,
       }
-      -- A sentence about the field sits under its label, and the two take the label's place.
-      if field.description then
-        label = ctx.column {
-          role = 'labelBlock',
-          external = field.labelExternal,
-          children = { label, ctx.text { role = 'description', text = field.description } },
-        }
-      end
       rowChildren[#rowChildren + 1] = label
     end
     rowChildren[#rowChildren + 1] = buildControl(ctx, field)
@@ -117,6 +110,15 @@ local function settings(ctx, spec)
       gap = field.gap or spec.fieldGap or ctx.token 'spacing.sm',
       children = rowChildren,
     }
+    -- A sentence about the field has a line of its own under the row, so a long one takes no
+    -- room from the control.
+    if field.description then
+      children[#children + 1] = ctx.text {
+        role = 'description',
+        text = field.description,
+        props = field.descriptionProps,
+      }
+    end
   end
   local extraChildren = spec.children or {}
   for index = 1, #extraChildren do

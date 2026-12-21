@@ -1429,7 +1429,8 @@
 
 ---@class H3UI.SettingsFieldBase
 ---@field actions? openmw.ui.Layout[] Layouts placed after the control, such as a reset button.
----@field description? string A sentence shown under the label.
+---@field description? string A sentence shown on a line of its own under the field.
+---@field descriptionProps? table Properties of that sentence.
 ---@field labelExternal? table External properties of the label, or of the label and description together.
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>

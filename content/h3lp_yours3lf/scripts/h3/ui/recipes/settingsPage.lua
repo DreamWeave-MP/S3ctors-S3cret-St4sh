@@ -12,8 +12,8 @@ local util = require 'openmw.util'
 
 local settingsDescription = require 'scripts.h3.settingsPage.description'
 
-local Assert, Next, SetMetatable, StrFormat, ToString, Type =
-  assert, next, setmetatable, string.format, tostring, type
+local Assert, MathCeil, MathMax, Next, SetMetatable, StrFormat, StrGmatch, ToString, Type =
+  assert, math.ceil, math.max, next, setmetatable, string.format, string.gmatch, tostring, type
 
 local L10n, PlayerSection, UtilVector2 = core.l10n, storage.playerSection, util.vector2
 
@@ -26,9 +26,35 @@ local Describe, Enabled, IsDescribed, Limits, Valid =
 
 local DefaultSize = UtilVector2(900, 640)
 
--- The scroll bar's room, the height of a group's heading, and of a field with and without a
--- sentence under its name. Lua cannot measure a layout, so each row is given its place.
-local BarRoom, HeadingHeight, FieldHeight, DescribedFieldHeight = 18, 36, 34, 52
+-- The scroll bar's room, and the height of a group's heading and of a field. Lua cannot measure
+-- a layout, so each row is given its place.
+local BarRoom, HeadingHeight, FieldHeight = 18, 36, 34
+
+-- A description wraps under its row. Its height is the lines it is reckoned to take: one for each
+-- line written, and one more for each time a line is longer than the page is wide, at the width
+-- an average letter of the interface font has. The reckoning errs on the side of room.
+local LineHeight, DescriptionGap, LetterWidth = 18, 4, 8.4
+
+---@param text string
+---@param width number
+---@return integer
+local function linesOf(text, width)
+  local lines = 0
+  for line in StrGmatch(StrFormat('%s\n', text), '(.-)\n') do
+    lines = lines + MathMax(1, MathCeil(#line * LetterWidth / width))
+  end
+
+  return lines
+end
+
+---@param text? string
+---@param width number
+---@return number
+local function descriptionHeight(text, width)
+  if not text then return 0 end
+
+  return linesOf(text, width) * LineHeight + DescriptionGap
+end
 
 local NumberFormat = '%.6g'
 
@@ -225,31 +251,42 @@ local function settingsPage(ctx, spec)
     local names = L10n(group.l10n)
     local props = { position = UtilVector2(0, row.top), size = UtilVector2(rowWidth, row.height) }
 
+    -- A description is as wide as the page and as tall as it was reckoned to be.
+    local descriptionProps = {
+      autoSize = false,
+      multiline = true,
+      wordWrap = true,
+      size = UtilVector2(rowWidth, row.height - (field and FieldHeight or HeadingHeight)),
+    }
+
     if not field then
-      return ctx.row {
+      return ctx.column {
         role = 'group',
         name = StrFormat('group_%s', group.key),
         props = props,
+        gap = 0,
         children = {
-          ctx.column {
-            external = { grow = 1 },
+          ctx.row {
+            props = { size = UtilVector2(rowWidth, 0) },
             children = {
-              ctx.text { role = 'title', text = names(group.name) },
-              group.description
-                  and ctx.text { role = 'description', text = names(group.description) }
-                or nil,
+              ctx.text { role = 'title', text = names(group.name), external = { grow = 1 } },
+              ctx.button {
+                role = 'reset',
+                name = 'reset_group',
+                label = own 'settings_reset_group',
+                events = spec.controlEvents,
+                onActivate = function()
+                  reset(group)
+                  return true
+                end,
+              },
             },
           },
-          ctx.button {
-            role = 'reset',
-            name = 'reset_group',
-            label = own 'settings_reset_group',
-            events = spec.controlEvents,
-            onActivate = function()
-              reset(group)
-              return true
-            end,
-          },
+          group.description and ctx.text {
+            role = 'description',
+            text = names(group.description),
+            props = descriptionProps,
+          } or nil,
         },
       }
     end
@@ -260,6 +297,7 @@ local function settingsPage(ctx, spec)
     local described = control(group, field, value)
     described.label = names(field.name)
     described.description = field.description and names(field.description) or nil
+    described.descriptionProps = descriptionProps
     described.labelExternal = { grow = 1 }
     described.rowName = field.key
     described.rowProps = { size = UtilVector2(rowWidth, 0) }
@@ -284,6 +322,7 @@ local function settingsPage(ctx, spec)
     return ctx.settings {
       name = StrFormat('field_%s_%s', group.key, field.key),
       props = props,
+      gap = 0,
       fields = { described },
     }
   end
@@ -291,14 +330,17 @@ local function settingsPage(ctx, spec)
   local top = 0
   for groupIndex = 1, #groups do
     local group = groups[groupIndex]
-    local heading = group.description and DescribedFieldHeight or HeadingHeight
+    local names = L10n(group.l10n)
+    local heading = HeadingHeight
+      + descriptionHeight(group.description and names(group.description), rowWidth)
     rows[#rows + 1] = { group = group, top = top, height = heading }
     top = top + heading
 
     rowOf[group.key] = {}
     for fieldIndex = 1, #group.fields do
       local field = group.fields[fieldIndex]
-      local height = field.description and DescribedFieldHeight or FieldHeight
+      local height = FieldHeight
+        + descriptionHeight(field.description and names(field.description), rowWidth)
       local row = { group = group, field = field, top = top, height = height }
       rows[#rows + 1], rowOf[group.key][field.key] = row, row
       top = top + height
