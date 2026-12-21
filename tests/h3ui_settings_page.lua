@@ -159,8 +159,12 @@ end
 ---@param values? table
 ---@return table section
 local function fresh(values)
-  sections, writes, pending = {}, {}, {}
+  -- The section itself stays: the page module subscribes to it once, as it would in the engine.
+  writes, pending = {}, {}
   local section = storageSection 'SettingsTest'
+  for key in next, section.values do
+    section.values[key] = nil
+  end
   for key, value in next, values or {} do
     section.values[key] = value
   end
@@ -330,6 +334,141 @@ local function testGroupsAreChecked()
   assertEqual(#page.children, 7, 'a group checked already is taken as it is')
 end
 
+local function testAChangeMadeElsewhereRedrawsOneRow()
+  local section =
+    fresh { on = true, low = 10, high = 30, volume = 0.25, mode = 'loud', label = 'hi' }
+  local ctx = newContext()
+  local page = settingsPage(ctx, { groups = { group() } })
+  local before = {}
+  for index = 1, #page.children do
+    before[index] = page.children[index]
+  end
+
+  section:set('volume', 0.75)
+  settle()
+
+  assertEqual(ctx.replaced, 1, 'the page is redrawn once')
+  assertEqual(controlOf(page, 'volume').value, 0.75, 'with the new value')
+  local changed = 0
+  for index = 1, #page.children do
+    if page.children[index] ~= before[index] then changed = changed + 1 end
+  end
+  assertEqual(changed, 1, 'and only the row of the field that changed is new')
+  assertEqual(#writes, 1, 'the page writes nothing back')
+end
+
+local function testAPagesOwnWriteRedrawsNothing()
+  fresh { on = true, low = 10, high = 30, volume = 0.25, mode = 'loud', label = 'hi' }
+  local ctx = newContext()
+  local page = settingsPage(ctx, { groups = { group() } })
+
+  controlOf(page, 'volume').onChange(0.75)
+  controlOf(page, 'label').onCommit 'there'
+  settle()
+
+  assertEqual(ctx.replaced, 0, 'the control that wrote the value shows it already')
+  assertEqual(#writes, 2, 'and the notice of a write is not answered with another')
+end
+
+local function testANoticeThatBringsNothingNewRedrawsNothing()
+  local section = fresh { on = true, low = 10, high = 30, volume = 0.25 }
+  local ctx = newContext()
+  settingsPage(ctx, { groups = { group() } })
+
+  section:set('volume', 0.75)
+  settle()
+  section.subscribers[1]('SettingsTest', 'volume')
+  section.subscribers[1]('SettingsTest', 'not_a_field')
+
+  assertEqual(ctx.replaced, 1, 'the same value heard twice is drawn once')
+end
+
+local function testAFieldFollowsTheFieldsItLeansOn()
+  local section = fresh { on = true, low = 10, high = 30 }
+  local ctx = newContext()
+  local page = settingsPage(ctx, { groups = { group() } })
+
+  controlOf(page, 'on').onChange(false)
+  settle()
+  assertEqual(ctx.replaced, 1, 'switching a toggle redraws the page once')
+  assertEqual(
+    controlOf(page, 'low').component,
+    'text',
+    'what it switches off can no longer be changed'
+  )
+  assertEqual(controlOf(page, 'high').component, 'text', 'every field of it')
+  assertEqual(controlOf(page, 'on').component, 'toggle', 'the toggle is not redrawn')
+
+  controlOf(page, 'on').onChange(true)
+  settle()
+  assertEqual(controlOf(page, 'low').component, 'numberInput', 'and can be again once it is on')
+
+  controlOf(page, 'high').onCommit(20)
+  settle()
+  assertEqual(controlOf(page, 'low').max, 19, 'a limit follows the field it is taken from')
+
+  section:set('high', 5)
+  settle()
+  assertEqual(
+    controlOf(page, 'low').value,
+    4,
+    'a value its new limit leaves outside is shown inside it'
+  )
+  assertEqual(section.values.low, 10, 'but is not written over')
+end
+
+local function testAWholeSectionChangeRedrawsEveryFieldThatDiffers()
+  local section =
+    fresh { on = true, low = 10, high = 30, volume = 0.25, mode = 'loud', label = 'hi' }
+  local ctx = newContext()
+  local page = settingsPage(ctx, { groups = { group() } })
+
+  section:reset { on = true, low = 10, high = 30, volume = 1, mode = 'calm', label = 'hi' }
+  settle()
+
+  assertEqual(ctx.replaced, 1, 'one redraw for the whole section')
+  assertEqual(controlOf(page, 'volume').value, 1, 'with every new value')
+  assertEqual(controlOf(page, 'mode').selected, 1, 'of every kind')
+end
+
+local function testTwoPagesFollowOneSection()
+  local section = fresh { on = true, volume = 0.25 }
+  local first, second = newContext(), newContext()
+  local one = settingsPage(first, { groups = { group() } })
+  local two = settingsPage(second, { groups = { group() } })
+
+  assertEqual(#section.subscribers, 1, 'a section is subscribed to once')
+
+  controlOf(one, 'volume').onChange(0.5)
+  settle()
+  assertEqual(first.replaced, 0, 'the page that wrote is not redrawn')
+  assertEqual(second.replaced, 1, 'the other page is')
+  assertEqual(controlOf(two, 'volume').value, 0.5, 'with the value the first wrote')
+end
+
+local function testAPageNoLongerShownIsLetGo()
+  -- Luau only reports memory; the collection this test needs is asked for where it can be.
+  if not pcall(collectgarbage, 'collect') then return end
+
+  local section = fresh { on = true, volume = 0.25 }
+  local held = setmetatable({}, { __mode = 'v' })
+  do
+    local ctx = newContext()
+    held.page = settingsPage(ctx, { groups = { group() } })
+    held.ctx = ctx
+  end
+
+  -- A compiled trace holds the tables it was specialised on; see the focus suite.
+  if jit then jit.flush() end
+  collectgarbage 'collect'
+  collectgarbage 'collect'
+  assertEqual(held.page, nil, 'the subscription does not keep a page alive')
+
+  section:set('volume', 0.75)
+  settle()
+  assertEqual(held.ctx, nil, 'and a change after that reaches nothing')
+end
+
 testAPageShowsWhatIsStored()
 testAChangeIsWrittenAtOnce()
 testAnEqualValueIsNotWritten()
@@ -337,5 +476,12 @@ testAValueIsWrittenWithinItsLimits()
 testAnInvalidStoredValueIsShownValidAndLeftAlone()
 testAFieldItsToggleSwitchesOffShowsItsValue()
 testGroupsAreChecked()
+testAChangeMadeElsewhereRedrawsOneRow()
+testAPagesOwnWriteRedrawsNothing()
+testANoticeThatBringsNothingNewRedrawsNothing()
+testAFieldFollowsTheFieldsItLeansOn()
+testAWholeSectionChangeRedrawsEveryFieldThatDiffers()
+testTwoPagesFollowOneSection()
+testAPageNoLongerShownIsLetGo()
 
 print 'H3UI settings page tests passed'

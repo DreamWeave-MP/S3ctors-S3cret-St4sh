@@ -5,13 +5,15 @@
 ---change back to it.
 ---@module 'scripts.h3.ui.recipes.settingsPage'
 
+local async = require 'openmw.async'
 local core = require 'openmw.core'
 local storage = require 'openmw.storage'
 local util = require 'openmw.util'
 
 local settingsDescription = require 'scripts.h3.settingsPage.description'
 
-local Assert, StrFormat, ToString, Type = assert, string.format, tostring, type
+local Assert, Next, SetMetatable, StrFormat, ToString, Type =
+  assert, next, setmetatable, string.format, tostring, type
 
 local L10n, PlayerSection, UtilVector2 = core.l10n, storage.playerSection, util.vector2
 
@@ -29,6 +31,36 @@ local DefaultSize = UtilVector2(900, 640)
 local BarRoom, HeadingHeight, FieldHeight, DescribedFieldHeight = 18, 36, 34, 52
 
 local NumberFormat = '%.6g'
+
+local WeakKeys = { __mode = 'k' }
+
+-- The pages that show each section, for as long as something still holds their layouts. A
+-- section is subscribed to once: the engine has no way to stop listening.
+---@type table<string, table<H3UI.SettingsPageState, boolean>>
+local Watching = {}
+
+---@param sectionKey string
+---@param state H3UI.SettingsPageState
+---@return nil
+local function watch(sectionKey, state)
+  local pages = Watching[sectionKey]
+  if not pages then
+    pages = SetMetatable({}, WeakKeys)
+    Watching[sectionKey] = pages
+    PlayerSection(sectionKey):subscribe(async:callback(
+      ---@param _ string
+      ---@param key? string The key that changed; nil when the whole section did.
+      ---@return nil
+      function(_, key)
+        for page in Next, pages do
+          page.changed(sectionKey, key)
+        end
+      end
+    ))
+  end
+
+  pages[state] = true
+end
 
 ---@param spec H3UI.SettingsPageOptions
 ---@return H3UI.SettingsGroupDescription[]
@@ -59,6 +91,10 @@ local function settingsPage(ctx, spec)
   local rowWidth = size.x - BarRoom
   local interface = L10n 'Interface'
 
+  -- What the controls' own functions hold, so the page is followed for as long as it is shown.
+  ---@type H3UI.SettingsPageState
+  local state = {}
+
   ---@type H3UI.SettingsPageRow[]
   local rows = {}
   ---@type table<string, table<string, H3UI.SettingsPageRow>>
@@ -83,7 +119,7 @@ local function settingsPage(ctx, spec)
     value = Valid(field, value, reader(group))
     if section:get(field.key) == value then return end
 
-    rowOf[group.key][field.key].shown = value
+    state.shown(group.key, field.key, value)
     section:set(field.key, value)
   end
 
@@ -220,8 +256,72 @@ local function settingsPage(ctx, spec)
   local layouts = {}
   for index = 1, #rows do
     local row = rows[index]
+    row.index = index
     row.layout = build(row)
     layouts[index] = row.layout
+  end
+
+  ---The control that reported a value shows it already; only what leans on it is drawn again.
+  ---@param groupKey string
+  ---@param key string
+  ---@param value any
+  ---@return nil
+  function state.shown(groupKey, key, value) rowOf[groupKey][key].shown = value end
+
+  ---A value of a section this page shows was written, here or anywhere else. The row is drawn
+  ---again when it shows another value, and so is every field that leans on it; a notice that
+  ---brings nothing new changes nothing.
+  ---@param groupKey string
+  ---@param key? string
+  ---@return nil
+  function state.changed(groupKey, key)
+    local fields = rowOf[groupKey]
+    local group
+    for index = 1, #groups do
+      if groups[index].key == groupKey then group = groups[index] end
+    end
+
+    local section = PlayerSection(groupKey)
+    local read = reader(group)
+    local redraw, any = {}, false
+
+    ---@param fieldKey string
+    ---@return nil
+    local function follow(fieldKey)
+      local row = fields[fieldKey]
+      if not row then return end
+
+      local stored = section:get(fieldKey)
+      if row.settled and stored == row.heard then return end
+      row.settled, row.heard = true, stored
+
+      if Valid(row.field, stored, read) ~= row.shown then redraw[fieldKey] = true end
+      local dependents = group.dependents[fieldKey]
+      for index = 1, dependents and #dependents or 0 do
+        redraw[dependents[index]] = true
+      end
+    end
+
+    if key then
+      follow(key)
+    else
+      for index = 1, #group.fields do
+        follow(group.fields[index].key)
+      end
+    end
+
+    for fieldKey in Next, redraw do
+      local row = fields[fieldKey]
+      row.layout = build(row)
+      layouts[row.index] = row.layout
+      any = true
+    end
+
+    if any then ctx.setChildren(page, layouts) end
+  end
+
+  for index = 1, #groups do
+    watch(groups[index].key, state)
   end
 
   page = ctx.scroll {

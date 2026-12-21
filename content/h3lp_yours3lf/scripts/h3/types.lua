@@ -1411,8 +1411,15 @@
 ---@field field? H3UI.SettingsFieldDescription Absent for a group's heading.
 ---@field top number
 ---@field height number
+---@field index? integer The row's place among the page's rows.
 ---@field layout? openmw.ui.Layout
 ---@field shown? boolean|number|string The value the row's control was last drawn with.
+---@field settled? boolean Whether a notice about the field has been heard yet.
+---@field heard? any The stored value at the last notice about the field.
+
+---@class H3UI.SettingsPageState What a settings page does when one of its sections changes.
+---@field changed fun(groupKey: string, key?: string)
+---@field shown fun(groupKey: string, key: string, value: any)
 
 ---@class H3UI.SettingsCustomField: H3UI.SettingsFieldBase A field the caller has drawn already.
 ---@field kind 'custom'
