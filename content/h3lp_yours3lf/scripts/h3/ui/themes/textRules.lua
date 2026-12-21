@@ -204,7 +204,6 @@ local function new()
     { 'listItem', 'secondary' },
     { 'toggle', 'label' },
     { 'selector', 'label' },
-    { 'tabs', 'selectedLabel' },
     { 'collapsible', 'headerLabel' },
     { 'itemSlot', 'count' },
     { 'searchInput', 'input' },

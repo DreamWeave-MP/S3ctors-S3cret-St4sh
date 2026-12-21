@@ -283,6 +283,23 @@ local surface = ui.surface {
 
 A `collapsible` is one stop, at its header, and the controls in its open body are stops of their own below it.
 
+### What each control does with an intent
+
+The focused control is offered every intent before focus moves:
+
+| Control | Intent | Effect |
+|---|---|---|
+| `slider` | Left, Right | Lowers or raises the value by `step`, or by a twentieth of the range without one. |
+| `selector` | Left, Right | Previous or next item. |
+| `tabs` | Left, Right | Previous or next tab. |
+| `collapsible` | Activate | Opens or closes the body. |
+| `toggle` | Activate | Flips the value. |
+| any other | Activate | Runs `onActivate`. |
+
+A control that cannot use an intent lets it through: Left on a slider already at its minimum moves focus left, and Up and Down always move focus.
+
+`tabs` shows focus on the selected tab, in `color.textPressed`, and does not take a `focused` theme rule.
+
 A text input can hold focus, but Lua cannot hand it the engine's key focus, so typing still needs a click in the field.
 
 ## Mounting interactive UI

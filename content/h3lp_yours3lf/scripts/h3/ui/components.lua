@@ -283,7 +283,6 @@ return {
     isPublic = true,
     builder = tabs,
     focusable = true,
-    runtimeState = true,
     invalidateOn = 'onSelect',
     slots = {
       root = root(false),

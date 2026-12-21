@@ -3,6 +3,7 @@
 local util = require 'openmw.util'
 
 local eventHandlers = require 'scripts.h3.components.eventHandlers'
+local intents = require 'scripts.h3.components.intents'
 local meter = require 'scripts.h3.components.meter'
 
 local Assert, MathFloor, Next = assert, math.floor, next
@@ -12,6 +13,9 @@ local UtilClamp, UtilVector2 = util.clamp, util.vector2
 local EmptyOptions = {}
 
 local DefaultSize = UtilVector2(200, 18)
+
+-- Left or Right presses to cross a slider that has no step.
+local DefaultNudges = 20
 
 ---@param options? H3.SliderOptions
 ---@return openmw.ui.Layout
@@ -166,6 +170,22 @@ local function slider(options)
   local track = layout.content[1]
   fillLayout = track.content[1]
   emptyLayout = track.content[2]
+
+  -- Left and Right change the value. At either end they are not used, so focus can move on.
+  local nudge = step or range / DefaultNudges
+  intents.set(
+    layout,
+    ---@param intent H3UI.FocusIntent
+    ---@return boolean?
+    function(intent)
+      local direction = intent == 'right' and 1 or intent == 'left' and -1 or nil
+      if not direction then return end
+
+      local before = value
+      updateValue(value + direction * nudge)
+      return value ~= before
+    end
+  )
 
   return layout
 end

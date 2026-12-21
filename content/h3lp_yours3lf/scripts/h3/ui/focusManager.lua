@@ -38,8 +38,17 @@ local function new(registry)
     local layout = entry and entry.layout or nil
 
     if previous ~= layout then
-      if previous then registry.setFocused(previous, false) end
+      if previous then
+        registry.setFocused(previous, false)
+        if intents.notify(previous, false) then
+          local record = registry.focusable(previous)
+          if record and record.invalidate then record.invalidate() end
+        end
+      end
       surface.held.layout = layout
+      if entry and intents.notify(entry.layout, true) and entry.record.invalidate then
+        entry.record.invalidate()
+      end
     end
 
     if entry then
@@ -208,12 +217,31 @@ local function new(registry)
   ---@param intent H3UI.FocusIntent
   ---@return boolean handled
   function manager.intent(surface, intent)
-    if Directions[intent] then return manager.navigate(surface, intent) end
-    Assert(Others[intent], 'H3 UI intent must be up, down, left, right, activate or cancel')
+    Assert(
+      Directions[intent] or Others[intent],
+      'H3 UI intent must be up, down, left, right, activate or cancel'
+    )
 
     local entries = entriesOf(surface)
-    local index = entries and current(surface, entries)
-    local entry = index and entries[index] or nil
+    local entry
+    if entries then
+      local index = current(surface, entries)
+      entry = index and entries[index] or nil
+    end
+
+    -- The focused control is offered every intent first: a slider uses Left and Right itself.
+    if entry and Directions[intent] then
+      local handler = intents.get(entry.layout)
+      if handler and handler(intent, entry.layout) == true then
+        if entry.record.invalidate then entry.record.invalidate() end
+        return true
+      end
+    end
+
+    if Directions[intent] then
+      ---@cast intent 'up'|'down'|'left'|'right'
+      return manager.navigate(surface, intent)
+    end
 
     if entry then
       local layout = entry.layout
