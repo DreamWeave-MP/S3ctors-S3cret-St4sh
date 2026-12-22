@@ -7,6 +7,7 @@ local appearance = require 'scripts.h3.ui.appearance'
 local chrome = require 'scripts.h3.ui.chrome'
 local iconButton = require 'scripts.h3.components.iconButton'
 local inset = require 'scripts.h3.components.inset'
+local intents = require 'scripts.h3.components.intents'
 local row = require 'scripts.h3.components.row'
 local text = require 'scripts.h3.components.text'
 
@@ -57,15 +58,16 @@ local function selector(options)
   local valueLayout
 
   ---@param index integer
-  ---@return nil
+  ---@return boolean changed
   local function choose(index)
-    if index < 1 or index > #items or index == selected then return end
+    if index < 1 or index > #items or index == selected then return false end
 
     local item = items[index]
     selected = index
     valueLayout.props.text = itemLabel(item)
 
     if onSelect then onSelect(index, item) end
+    return true
   end
 
   ---@param name string
@@ -120,7 +122,7 @@ local function selector(options)
     makeButton('next', nextTexture, 1),
   }
 
-  return row {
+  local layout = row {
     name = options.name,
     props = rowProps,
     external = options.external,
@@ -128,6 +130,19 @@ local function selector(options)
     userData = options.userData,
     children = children,
   }
+
+  -- Left and Right step through the items. At either end they are not used, so focus can move on.
+  intents.set(
+    layout,
+    ---@param intent H3UI.FocusIntent
+    ---@return boolean?
+    function(intent)
+      if intent == 'right' then return choose(selected + 1) end
+      if intent == 'left' then return choose(selected - 1) end
+    end
+  )
+
+  return layout
 end
 
 return selector

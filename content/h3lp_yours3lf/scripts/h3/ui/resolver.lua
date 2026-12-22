@@ -7,6 +7,7 @@ local selector = require 'scripts.h3.ui.selector'
 local specModule = require 'scripts.h3.ui.spec'
 local themeModule = require 'scripts.h3.ui.theme'
 local token = require 'scripts.h3.ui.token'
+local ui = require 'openmw.ui'
 
 local Assert, Error, Next, SetMetatable, StrFormat, TableConcat, TableSort, ToString, Type =
   assert, error, next, setmetatable, string.format, table.concat, table.sort, tostring, type
@@ -34,7 +35,7 @@ local ChildKeys = {
   items = true,
 }
 
-local InteractiveStates = { 'hover', 'pressed' }
+local InteractiveStates = { 'hover', 'pressed', 'focused' }
 local ComponentStringTraits = { 'role', 'tone', 'variant' }
 local WeakKeys = { __mode = 'k' }
 local StylePlanCache = SetMetatable({}, WeakKeys)
@@ -82,7 +83,7 @@ end
 ---@param registry H3UI.Registry
 ---@param theme H3UI.Theme
 ---@param componentRecord H3UI.ComponentRecord
----@param state 'hover'|'pressed'
+---@param state 'hover'|'pressed'|'focused'
 ---@return H3UI.StyleMap
 local function stateStyles(registry, theme, componentRecord, state)
   return themeModule.matchingStyles(theme, componentRecord, state, registry)
@@ -325,7 +326,28 @@ local function new(registry, publicComponents)
     ---@param children openmw.ui.LayoutOrElement[]
     ---@return nil
     function context.setChildren(layout, children)
-      mutation.setChildren(layout, children, invalidate)
+      mutation.setChildren(registry.contentTarget(layout), children, invalidate)
+    end
+
+    ---@param layout openmw.ui.Layout
+    ---@return H3.CollectionScroller
+    function context.scroller(layout) return scope.scroller(layout) end
+
+    ---@param build fun(inner: H3UI.RecipeContext): openmw.ui.Layout
+    ---@return openmw.ui.Element element
+    ---@return H3UI.RecipeContext inner
+    function context.isolate(build)
+      Assert(Type(build) == 'function', 'H3 UI isolate requires a build function')
+      Assert(context._isChildScope, 'H3 UI isolate requires a child scope; call scope.child()')
+
+      local element
+      local inner = context.child {
+        element = function() return element end,
+        _ownsElement = true,
+      }
+      element = ui.create(build(inner))
+
+      return element, inner
     end
 
     ---@param childOptions? H3UI.ScopeOptions

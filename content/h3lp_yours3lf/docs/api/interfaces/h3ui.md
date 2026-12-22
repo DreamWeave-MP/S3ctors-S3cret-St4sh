@@ -65,6 +65,7 @@ The public component constructors are:
 | [`meter`](@/h3lp_yours3lf/docs/api/components/meter.md) | Bounded fill meter. |
 | [`numberInput`](@/h3lp_yours3lf/docs/api/components/number-input.md) | Numeric text input. |
 | [`row`](@/h3lp_yours3lf/docs/api/components/row.md) | Horizontal flex layout. |
+| [`scroll`](@/h3lp_yours3lf/docs/api/components/scroll.md) | Fixed viewport over longer content, with a scroll bar. |
 | [`searchInput`](@/h3lp_yours3lf/docs/api/components/search-input.md) | Search text input with clear control. |
 | [`selector`](@/h3lp_yours3lf/docs/api/components/selector.md) | Previous/next value selector. |
 | [`slider`](@/h3lp_yours3lf/docs/api/components/slider.md) | Bounded pointer-controlled value. |
@@ -238,7 +239,107 @@ local listUi = menuUi.child {
 }
 ```
 
-Build the independently-mutating subtree through the child, mount it in its own nested Element, and `listUi.setChildren()` invalidates only that Element. A scope tracks child scopes; call `listUi.destroy()` to tear down that update domain independently, or call `menuUi.destroy()` to recursively destroy it with the root surface. OpenMW detaches nested Elements rather than destroying them automatically. This is how large surfaces isolate frequently-rebuilt regions (filterable lists, grids, detail panels) without callers losing the lifetime handle for the dirty domain.
+Build the independently-mutating subtree through the child, mount it in its own nested Element, and `listUi.setChildren()` invalidates only that Element. `menuUi.isolate(function(inner) return inner.list { ... } end)` does those three steps in one call on a child scope: it returns the nested Element and the new child scope that owns it. A scope tracks child scopes; call `listUi.destroy()` to tear down that update domain independently, or call `menuUi.destroy()` to recursively destroy it with the root surface. OpenMW detaches nested Elements rather than destroying them automatically. This is how large surfaces isolate frequently-rebuilt regions (filterable lists, grids, detail panels) without callers losing the lifetime handle for the dirty domain.
+
+## Focus and navigation
+
+H3UI tracks which generated controls can take focus: `button`, `iconButton`, `toggle`, `slider`, `selector`, `tabs`, `textInput`, `numberInput`, `searchInput`, `listItem`, `itemSlot` and `collapsible`. A control built with `disabled = true` or `focusable = false` is left out.
+
+Lua cannot read where the engine placed a widget, so focus order is the order the layouts were declared in, and each control is known by the rows and columns that hold it. A composite control is one stop: the buttons inside a `selector` are not visited separately. `ui.focusOrder(layout)` returns the controls under a layout in that order; without an argument it uses the layout of the scope's Element.
+
+### Moving focus
+
+`ui.surface()` returns a handle on the scope's mounted Element as a surface focus can move on:
+
+```lua
+local surface = ui.surface()
+
+surface.intent 'down' -- 'up', 'down', 'left' or 'right'; returns whether focus moved
+surface.focus(layout) -- put focus on one control, or clear it with nil
+surface.focused() -- the control that holds focus
+```
+
+Up and Down move along a `column`, Left and Right along a `row`. A move the container cannot make is passed to the container around it, so Right at the end of a row goes to whatever sits beside the row, and Down in a row goes to what is below it. Moving down into a row keeps the place focus had in the row it left, so a column of rows behaves as a grid; `grid` and `itemGrid` are built that way. Children placed by hand in a `box` or a plain Widget have no direction, so any move steps through them in the order they were declared.
+
+Focus stops at the edge. Pass `focusWrap = true` to a `row`, `column`, `list` or `grid` to make it wrap from one end to the other.
+
+The first move on a surface that has no focus puts it on the first control, or the last when the move is Up or Left.
+
+### Keeping the focused control in view
+
+Moving focus to a control scrolls every scrolling container around it just far enough to show it:
+
+- In a scrolling `list` or `grid`, the row is scrolled into view. A list that builds its rows on demand builds the row focus moves to, so focus can walk all of it.
+- In a `scroll` container, a direct child that has a pixel `position` and `size` is scrolled into view. The engine does not report where it placed anything else, so a child without both is not scrolled to. Up and Down move through the children of a vertical container, Left and Right through those of a horizontal one.
+
+Only a move scrolls: an intent, or `surface.focus(layout)`. When the player scrolls the focused row away with the wheel, the view stays where they put it. In a list that builds rows on demand the row may stop existing; focus is not shown until it is built again, `surface.focused()` returns `nil`, and the next intent scrolls back to the row and acts from there.
+
+Focus is remembered by the control's place and not by its layout: the `name` of each layout on the way down to it, or its position where a layout has no name. When content is replaced, focus stays on the control with the same place. When that control is gone it goes to the nearest one left. Name the controls and containers whose order can change.
+
+### Activate and Cancel
+
+`surface.intent 'activate'` does what a click on the focused control does: it runs the control's `onActivate`, flips a `toggle`, opens or closes a `collapsible`. There is no pointer, so the handler's event argument is `nil`. With nothing focused, Activate does nothing and returns `false`.
+
+`surface.intent 'cancel'` is offered to the focused control first. When the control does not use it, it runs the surface's `onCancel`:
+
+```lua
+local surface = ui.surface {
+    onCancel = function() closeWindow() end,
+}
+```
+
+A `collapsible` is one stop, at its header, and the controls in its open body are stops of their own below it.
+
+### Which surface receives intents
+
+Open surfaces form a stack, and the one opened last receives intents. `ui.surface()` opens the surface it returns.
+
+```lua
+local editor = editorUi.surface()
+local confirm = confirmUi.surface { onCancel = closeConfirm } -- now on top
+
+confirm.close() -- the editor receives intents again, with focus where it was
+editor.open() -- bring a surface back to the top
+editor.isTop()
+```
+
+`close` removes that surface wherever it sits in the stack, so surfaces can close in any order. Destroying a scope closes its surfaces. A surface that is covered keeps its place but does not show focus until it is on top again. A surface whose Element is gone is passed over.
+
+`surface.intent` always acts on its own surface, on top or not. Input from the player goes to the top surface only.
+
+A scope's own redraws find the focused control again by themselves. After replacing a surface's layout by hand, call `surface.refresh()`.
+
+### Input from the player
+
+H3 turns button presses into intents and delivers them to the top surface. The buttons are the six bindings on the H3UI page of the settings: W, A, S, D, Enter and Backspace on the keyboard and the D-pad, A and B on a controller, until the player changes them. A binding the player cleared does nothing.
+
+Menu scripts and player scripts each have their own H3UI and their own surfaces. The menu's receives presses while the main menu is up, with or without the options window over it. The player's receives them in any other interface mode. Neither receives them during play, so a HUD is not navigated by the movement keys.
+
+The engine does not say when a settings page is on screen, so a surface over one cannot simply stay open: it would act on presses meant for another page. H3's own binding page opens its surface while the pointer rests on the page and closes it when the pointer leaves. Rest the pointer on that page and the bound keys or a controller move through its buttons, Activate starts recording, clears or restores a binding.
+
+The engine does not report a key press that a text field used. While the player types in a field, letters, Enter and Backspace go to the field and focus does not move; a controller still moves it.
+
+The engine reports a held key once, so holding a direction moves focus one step.
+
+### What each control does with an intent
+
+The focused control is offered every intent before focus moves:
+
+| Control | Intent | Effect |
+|---|---|---|
+| `slider` | Left, Right | Lowers or raises the value by `step`, or by a twentieth of the range without one. |
+| `selector` | Left, Right | Previous or next item. |
+| `tabs` | Left, Right | Previous or next tab. |
+| `collapsible` | Activate | Opens or closes the body. |
+| `toggle` | Activate | Flips the value. |
+| `itemSlot` | Activate | Picks up a draggable slot's contents, or places the carried ones. See [itemSlot](@/h3lp_yours3lf/docs/api/components/item-slot.md). |
+| any other | Activate | Runs `onActivate`. |
+
+A control that cannot use an intent lets it through: Left on a slider already at its minimum moves focus left, and Up and Down always move focus.
+
+`tabs` shows focus on the selected tab, in `color.textPressed`, and does not take a `focused` theme rule.
+
+A text input can hold focus, but Lua cannot hand it the engine's key focus, so typing still needs a click in the field.
 
 ## Mounting interactive UI
 
@@ -471,7 +572,7 @@ All supplied fields must match. `class` tests membership in the component's clas
 
 H3 intentionally does not parse CSS selector strings and does not implement descendant, sibling, `nth-child`, or arbitrary tree selectors. Recipes expose `role` values so themes can target a component's job instead of incidental child positions.
 
-`state` is theme-owned. Runtime state currently means generated `hover` and `pressed` interaction state; application code does not set arbitrary instance state.
+`state` is theme-owned. Runtime state currently means generated `hover`, `pressed` and `focused` interaction state; application code does not set arbitrary instance state.
 
 ## Cascade
 

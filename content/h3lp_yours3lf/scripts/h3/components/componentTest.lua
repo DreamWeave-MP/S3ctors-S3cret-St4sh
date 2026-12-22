@@ -18,6 +18,7 @@ local controlStates = require 'scripts.h3.componentTests.controlStates'
 local eventComposition = require 'scripts.h3.componentTests.eventComposition'
 local inventoryPanel = require 'scripts.h3.componentTests.inventoryPanel'
 local magicMenu = require 'scripts.h3.componentTests.magicMenu'
+local referenceWindows = require 'scripts.h3.componentTests.referenceWindows'
 local relativeSizing = require 'scripts.h3.componentTests.relativeSizing'
 local windowGeometry = require 'scripts.h3.componentTests.windowGeometry'
 
@@ -49,6 +50,11 @@ local demoDefinitions = {
   magicMenu = { constructor = magicMenu, standalone = true },
   inventoryPanel = { constructor = inventoryPanel, standalone = true },
   applicationForm = { constructor = applicationForm, standalone = true },
+  statsWindow = { constructor = referenceWindows.statsWindow, standalone = true },
+  inventoryWindow = { constructor = referenceWindows.inventoryWindow, standalone = true },
+  spellWindow = { constructor = referenceWindows.spellWindow, standalone = true },
+  containerWindow = { constructor = referenceWindows.containerWindow, standalone = true },
+  dialogueWindow = { constructor = referenceWindows.dialogueWindow, standalone = true },
   appearanceCoverage = { constructor = appearanceCoverage },
   boundaries = { constructor = boundaries },
   controlStates = { constructor = controlStates },
@@ -61,6 +67,11 @@ local demoNames = {
   'magicMenu',
   'inventoryPanel',
   'applicationForm',
+  'statsWindow',
+  'inventoryWindow',
+  'spellWindow',
+  'containerWindow',
+  'dialogueWindow',
   'appearanceCoverage',
   'controlStates',
   'eventComposition',
@@ -355,6 +366,11 @@ local interface = {
   magicMenu = magicMenu,
   inventoryPanel = inventoryPanel,
   applicationForm = applicationForm,
+  statsWindow = referenceWindows.statsWindow,
+  inventoryWindow = referenceWindows.inventoryWindow,
+  spellWindow = referenceWindows.spellWindow,
+  containerWindow = referenceWindows.containerWindow,
+  dialogueWindow = referenceWindows.dialogueWindow,
   appearanceCoverage = appearanceCoverage,
   boundaries = boundaries,
   controlStates = controlStates,

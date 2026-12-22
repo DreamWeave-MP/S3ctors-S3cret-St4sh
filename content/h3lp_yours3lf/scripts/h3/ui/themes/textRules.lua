@@ -196,6 +196,33 @@ local function new()
   addStateTextRule(rules, 'listItem', 'secondary', 'hover', 'color.textHover')
   addStateTextRule(rules, 'listItem', 'secondary', 'pressed', 'color.textPressed')
 
+  -- Focus navigation. Every control that can take focus has a rule, so focus always shows.
+  local focusTextTargets = {
+    { 'button', 'label' },
+    { 'iconButton', 'label' },
+    { 'listItem', 'label' },
+    { 'listItem', 'secondary' },
+    { 'toggle', 'label' },
+    { 'selector', 'label' },
+    { 'collapsible', 'headerLabel' },
+    { 'itemSlot', 'count' },
+    { 'searchInput', 'input' },
+    { 'textInput', 'root' },
+    { 'numberInput', 'root' },
+  }
+  for index = 1, #focusTextTargets do
+    local target = focusTextTargets[index]
+    addStateTextRule(rules, target[1], target[2], 'focused', 'color.textPressed')
+  end
+  rules[#rules + 1] = {
+    selector = { component = 'slider', slot = 'fill', state = 'focused' },
+    style = { props = { color = token.ref 'color.textPressed' } },
+  }
+  rules[#rules + 1] = {
+    selector = { component = 'itemSlot', slot = 'selectedChrome', state = 'focused' },
+    style = { props = { visible = true } },
+  }
+
   addSelectedTextRule(rules, 'iconButton', 'label', 'color.active')
   addSelectedTextRule(rules, 'listItem', 'label', 'color.active')
   addSelectedTextRule(rules, 'listItem', 'secondary', 'color.active')

@@ -2,6 +2,7 @@
 ---@module 'scripts.h3.input'
 
 local input = require 'openmw.input'
+local storage = require 'openmw.storage'
 
 local StrFormat = string.format
 
@@ -18,6 +19,29 @@ local Intent = {
 }
 
 Input.Intent = Intent
+
+---What the binding page has recorded for a slot.
+---@type H3UI.InputBindingStates
+local BindingState = {
+  Configured = 'configured',
+  Cleared = 'cleared',
+  Uninitialized = 'uninitialized',
+}
+
+Input.BindingState = BindingState
+
+local BindingSection = storage.playerSection 'OMWInputBindings'
+local BindingStateSection = storage.playerSection 'H3UIInputBindingState'
+
+---@type table<string, H3UI.FocusIntent>
+local FocusIntents = {
+  [Intent.Activate] = 'activate',
+  [Intent.Cancel] = 'cancel',
+  [Intent.Down] = 'down',
+  [Intent.Left] = 'left',
+  [Intent.Right] = 'right',
+  [Intent.Up] = 'up',
+}
 
 ---@type H3UI.InputActionDefinition[]
 local ActionDefinitions = {}
@@ -138,6 +162,34 @@ function Input.getActionDefinitions()
   end
 
   return definitions
+end
+
+---The intent a button is bound to, if any. A slot the binding page has never stored falls back to
+---its default, so intents work before the page has been opened; a slot the player cleared does not.
+---@param device H3UI.InputBindingDevice
+---@param button integer
+---@return H3UI.FocusIntent?
+function Input.intentFor(device, button)
+  for index = 1, #ActionDefinitions do
+    local definition = ActionDefinitions[index]
+    local bindings = definition.bindings
+
+    for slotIndex = 1, #bindings do
+      local slot = bindings[slotIndex]
+      ---@type H3UI.InputBindingRecord?
+      local record = BindingSection:get(slot.id)
+      local bound
+      if record then
+        bound = record.device == device and record.button == button
+      else
+        bound = slot.device == device
+          and slot.default == button
+          and BindingStateSection:get(slot.id) ~= BindingState.Cleared
+      end
+
+      if bound then return FocusIntents[definition.info.key] end
+    end
+  end
 end
 
 ---@return nil

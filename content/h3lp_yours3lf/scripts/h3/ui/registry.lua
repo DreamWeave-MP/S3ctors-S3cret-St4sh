@@ -80,6 +80,7 @@ local function new(definitions)
   local layoutAdapters = SetMetatable({}, WeakKeys)
   local layoutInvalidators = SetMetatable({}, WeakKeys)
   local selectionStates = SetMetatable({}, WeakKeys)
+  local focusables = SetMetatable({}, WeakKeys)
 
   ---@param name string
   ---@return H3UI.ComponentAdapter
@@ -760,10 +761,16 @@ local function new(definitions)
   ---@param state H3UI.RuntimeState
   ---@return boolean
   local function refreshRuntimeState(state)
+    -- state.focused is the pointer resting on the control; state.navFocused is focus navigation.
+    -- A theme with no rule for the focused state shows it as hover, so focus is never invisible
+    -- on a control that reacts to the pointer.
+    local compiled = state.compiled
     local nextState
-    if state.pressed and state.compiled.pressed then
+    if state.pressed and compiled.pressed then
       nextState = 'pressed'
-    elseif state.focused and state.compiled.hover then
+    elseif state.navFocused and (compiled.focused or compiled.hover) then
+      nextState = compiled.focused and 'focused' or 'hover'
+    elseif state.focused and compiled.hover then
       nextState = 'hover'
     else
       nextState = state.baseState
@@ -890,6 +897,16 @@ local function new(definitions)
     applyInvalidation(options, adapter, invalidate)
 
     local layout = adapter.builder(options)
+    if adapter.focusable and args.disabled ~= true and args.focusable ~= false then
+      focusables[layout] = {
+        component = name,
+        at = adapter.focusAt,
+        invalidate = invalidate,
+        wrap = args.focusWrap == true,
+      }
+    elseif args.focusWrap == true then
+      focusables[layout] = { component = name, container = true, wrap = true }
+    end
     local targets = collectStyleTargets(layout)
     semanticTargets[layout] = targets
     layoutAdapters[layout] = adapter
@@ -961,6 +978,67 @@ local function new(definitions)
     end
 
     return layout
+  end
+
+  ---Show or clear the focused runtime state on a control, and redraw the scope that built it.
+  ---@param layout openmw.ui.Layout
+  ---@param focused boolean
+  ---@return boolean changed Whether the control's look changed.
+  function registry.setFocused(layout, focused)
+    local state = runtimeStates[layout]
+    if not state then return false end
+
+    state.navFocused = focused or nil
+    if not refreshRuntimeState(state) then return false end
+
+    if state.invalidate then state.invalidate() end
+    return true
+  end
+
+  ---The layout that holds a component's children. Most components hold their own; one that wraps
+  ---them, as scroll does, names the wrapper.
+  ---@param layout openmw.ui.Layout
+  ---@return openmw.ui.Layout
+  function registry.contentTarget(layout)
+    local adapter = layoutAdapters[layout]
+    if adapter and adapter.contentTarget then return adapter.contentTarget(layout) end
+    return layout
+  end
+
+  ---What the registry knows about a control that can take focus. Nothing for any other layout,
+  ---for a control built with `disabled = true` or `focusable = false`, and for a container.
+  ---@param layout openmw.ui.Layout
+  ---@return H3UI.FocusRecord?
+  function registry.focusable(layout)
+    local record = focusables[layout]
+    if record and not record.container then return record end
+  end
+
+  ---Whether a row, column, list or grid asked for focus to wrap at its ends.
+  ---@param layout openmw.ui.Layout
+  ---@return boolean
+  function registry.wrapsFocus(layout)
+    local record = focusables[layout]
+    return record ~= nil and record.wrap == true
+  end
+
+  ---The body of a scrolling collection and its rows by index, when the layout is one. Asked for
+  ---during each walk and not stored: the rows reach their own body, so a table keyed by the body
+  ---would never let it go.
+  ---@param layout openmw.ui.Layout
+  ---@return openmw.ui.Layout? body
+  ---@return H3UI.FocusRows? rows
+  function registry.rows(layout)
+    local adapter = layoutAdapters[layout]
+    if adapter and adapter.rows then return adapter.rows(layout) end
+  end
+
+  ---The handle a component keeps for driving one of its layouts after construction, if it has one.
+  ---@param layout openmw.ui.Layout
+  ---@return table?
+  function registry.controller(layout)
+    local adapter = layoutAdapters[layout]
+    if adapter and adapter.controller then return adapter.controller(layout) end
   end
 
   ---@param layout openmw.ui.Layout

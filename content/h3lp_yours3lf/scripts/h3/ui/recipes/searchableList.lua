@@ -90,20 +90,35 @@ local function searchableList(ctx, spec)
     _ownsElement = true,
   }
 
+  -- With windowed, a query yields the indexes that match and the list builds a row when it comes
+  -- into view; otherwise it yields the rows themselves.
+  local windowed = spec.scroll and spec.windowed
+  local matches = {}
+
   ---@param filter string
   ---@return openmw.ui.Layout[]
   local function matchingEntries(filter)
     local entries, normalizedQuery = {}, StrLower(filter)
+    matches = {}
 
     for index = 1, #items do
       if normalizedQuery == '' or StrFind(searchText[index], normalizedQuery, 1, true) then
-        local item = items[index]
-
-        entries[#entries + 1] = listItem(resultsUi, item, index, activate)
+        if windowed then
+          matches[#matches + 1] = index
+        else
+          entries[#entries + 1] = listItem(resultsUi, items[index], index, activate)
+        end
       end
     end
 
     return entries
+  end
+
+  ---@param position integer
+  ---@return openmw.ui.Layout
+  local function renderMatch(position)
+    local index = matches[position]
+    return listItem(resultsUi, items[index], index, activate)
   end
 
   local resultsLayout
@@ -112,7 +127,20 @@ local function searchableList(ctx, spec)
   ---@return nil
   local function applyQuery(value, layout)
     if spec.onQueryChange then spec.onQueryChange(value, layout) end
-    resultsUi.setChildren(resultsLayout, matchingEntries(value))
+
+    local entries = matchingEntries(value)
+    if not spec.scroll then
+      resultsUi.setChildren(resultsLayout, entries)
+      return
+    end
+
+    local scroller = resultsUi.scroller(resultsLayout)
+    scroller.scrollTo(0)
+    if windowed then
+      scroller.setItemCount(#matches)
+    else
+      scroller.setItems(entries)
+    end
   end
 
   ---@type openmw.ui.LayoutOrElement[]
@@ -129,11 +157,18 @@ local function searchableList(ctx, spec)
     },
   }
 
+  local initialEntries = matchingEntries(query)
   resultsLayout = resultsUi.list {
     role = 'results',
     style = spec.listStyle,
-    items = matchingEntries(query),
+    items = initialEntries,
     props = spec.listProps,
+    scroll = spec.scroll,
+    itemHeight = spec.itemHeight,
+    step = spec.step,
+    overscan = spec.overscan,
+    itemCount = windowed and #matches or nil,
+    renderItem = windowed and renderMatch or nil,
   }
 
   resultsElement = UiCreate(resultsLayout)

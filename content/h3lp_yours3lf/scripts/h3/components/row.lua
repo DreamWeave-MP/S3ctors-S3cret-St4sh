@@ -1,11 +1,10 @@
 ---@omw-context menu|player
 
 local ui = require 'openmw.ui'
-local util = require 'openmw.util'
 
 local Assert, Next, Type = assert, next, type
 
-local UiContent, UiType, UtilVector2 = ui.content, ui.TYPE, util.vector2
+local UiContent, UiType = ui.content, ui.TYPE
 
 local EmptyOptions = {}
 
@@ -18,28 +17,6 @@ local function collectChildren(options)
   local result = {}
   for index = 1, #options do
     result[index] = options[index]
-  end
-  return result
-end
-
----@param children? openmw.ui.LayoutOrElement[]
----@param gap? number
----@return openmw.ui.LayoutOrElement[]?
-local function withGap(children, gap)
-  if gap then
-    Assert(Type(gap) == 'number' and gap >= 0, 'H3 row gap must be a non-negative number')
-  end
-  if not children or #children < 2 or not gap or gap == 0 then return children end
-  local result = {}
-  local gapSize = UtilVector2(gap, 0)
-  for index = 1, #children do
-    if index > 1 then
-      result[#result + 1] = {
-        type = UiType.Widget,
-        props = { size = gapSize, ignorePointerEvents = true },
-      }
-    end
-    result[#result + 1] = children[index]
   end
   return result
 end
@@ -62,6 +39,11 @@ local function row(options)
     end
   end
   props.horizontal = true
+  local gap = options.gap
+  if gap then
+    Assert(Type(gap) == 'number' and gap >= 0, 'H3 row gap must be a non-negative number')
+    if gap > 0 then props.gap = gap end
+  end
   local layout = {
     type = UiType.Flex,
     name = options.name,
@@ -71,7 +53,7 @@ local function row(options)
     userData = options.userData,
     template = options.template,
   }
-  local children = withGap(collectChildren(options), options.gap)
+  local children = collectChildren(options)
   if children then layout.content = UiContent(children) end
   return layout
 end

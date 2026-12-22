@@ -10,6 +10,11 @@
 ---| 'magicMenu'
 ---| 'inventoryPanel'
 ---| 'applicationForm'
+---| 'statsWindow'
+---| 'inventoryWindow'
+---| 'spellWindow'
+---| 'containerWindow'
+---| 'dialogueWindow'
 ---| 'appearanceCoverage'
 ---| 'boundaries'
 ---| 'controlStates'
@@ -53,7 +58,7 @@
 
 ---@alias H3UI.Palette table<string, string>
 
----@alias H3UI.ParityReconstruction fun(entry: H3UI.ParityManifestEntry): openmw.ui.Layout
+---@alias H3UI.ParityReconstruction fun(entry: H3UI.ParityManifestEntry, scope?: table, hooks?: H3UI.ParityLive): openmw.ui.Layout
 
 ---@alias H3UI.ParityVariant 'baseline'|'vanilla'|'h3'
 
@@ -194,7 +199,8 @@
 ---@class H3.EngineUserdata
 ---@field __type? H3UI.RuntimeTypeDescriptor LuaJIT builds only; Luau names the type through typeof.
 
----@class H3.GridOptions
+---@class H3.GridOptions: H3.CollectionScrollOptions
+---@field rowHeight? number Height every row shares; required with `scroll`.
 ---@field columnGap? number
 ---@field columns? integer
 ---@field events? table
@@ -240,7 +246,39 @@
 ---@field template? openmw.ui.Template
 ---@field userData? H3.UserData
 
+---One end of a drag: the slot's `name` and `userData`, as the application gave them.
+---@class H3UI.DragSlot
+---@field name? string
+---@field userData? H3.UserData
+
+---@class H3UI.DragRecord
+---@field acceptsDrop? boolean|fun(source: H3UI.DragSlot, target: H3UI.DragSlot): boolean
+---@field draggable boolean
+---@field iconSize? openmw.util.Vector2
+---@field onDragEnd? fun(source: H3UI.DragSlot, target?: H3UI.DragSlot): nil
+---@field onDragStart? fun(source: H3UI.DragSlot): boolean?
+---@field onDrop? fun(source: H3UI.DragSlot, target: H3UI.DragSlot): nil
+---@field resource? openmw.ui.TextureResource|openmw.ui.TextureResourceOptions
+---@field slot H3UI.DragSlot
+
+---@class H3UI.DragPress
+---@field layout openmw.ui.Layout
+---@field position openmw.util.Vector2
+---@field record H3UI.DragRecord
+
+---@class H3UI.DragState
+---@field carried boolean Picked up by intent, not by the pointer.
+---@field dropping boolean The button was let go and the slot under the pointer has not answered yet.
+---@field icon? openmw.ui.Element
+---@field layout openmw.ui.Layout The slot the drag began in.
+---@field record H3UI.DragRecord
+
 ---@class H3.ItemSlotOptions
+---@field acceptsDrop? boolean|fun(source: H3UI.DragSlot, target: H3UI.DragSlot): boolean Whether this slot takes a drop. Without it a slot with `onDrop` takes every drop. A function must return true to take one.
+---@field draggable? boolean The slot's contents can be dragged to another slot.
+---@field onDragEnd? fun(source: H3UI.DragSlot, target?: H3UI.DragSlot): nil Called on the slot a drag began in when it ends. `target` is the slot that took the drop, or nil when none did.
+---@field onDragStart? fun(source: H3UI.DragSlot): boolean? Called when a drag begins. Return false to refuse it.
+---@field onDrop? fun(source: H3UI.DragSlot, target: H3UI.DragSlot): nil Called on the slot that took a drop. The application moves the item.
 ---@field count? string|number
 ---@field countProps? table
 ---@field events? table
@@ -271,11 +309,47 @@
 ---@field template? openmw.ui.Template
 ---@field userData? H3.UserData
 
----@class H3.ListOptions
+---@class H3.CollectionScrollOptions
+---@field buttonEndProps? table
+---@field buttonStartProps? table
+---@field itemCount? integer Number of items when `renderItem` builds them.
+---@field offset? number Initial scroll offset in pixels.
+---@field onScroll? fun(offset: number)
+---@field overscan? integer Rows built beyond each end of the view when `renderItem` is set. Defaults to 4.
+---@field renderItem? fun(index: integer): openmw.ui.Layout Builds one item on demand, so only the rows in view exist.
+---@field scroll? boolean Put the rows in a scroll container. Requires `props.size` and the row height.
+---@field step? number Pixels moved by one wheel notch. Defaults to two rows.
+---@field thumbProps? table
+---@field trackProps? table
+---@field viewportProps? table
+
+---@class H3.CollectionScroller: H3.ScrollController
+---@field builtRange fun(): integer, integer First and last row built when rows are built on demand.
+---@field rowCount fun(): integer
+---@field windowed boolean Whether rows are built on demand.
+---@field refresh fun() Rebuilds the rows in view after the data behind `renderItem` changed.
+---@field reveal fun(index: integer): boolean Scrolls just far enough to show a row. Returns whether it moved.
+---@field rowAt fun(index: integer): openmw.ui.LayoutOrElement? The row's layout, if it is built.
+---@field setItemCount fun(count: integer) Changes the number of items and rebuilds the rows in view.
+---@field setItems fun(items: openmw.ui.LayoutOrElement[]) Replaces the rows of a list that was given its items.
+
+---@class H3.ScrollBodySpec
+---@field body openmw.ui.Layout The Flex that lays the rows out.
+---@field gap? number
+---@field hoverRows? boolean Whether a row is the thing the pointer hovers.
+---@field renderRow? fun(index: integer): openmw.ui.Layout
+---@field rootProps table
+---@field rowCount? integer Asserted by the helper.
+---@field rowHeight? number Asserted by the helper.
+---@field rows? openmw.ui.Content|openmw.ui.LayoutOrElement[]
+---@field rowsFor? fun(itemCount: integer): integer
+
+---@class H3.ListOptions: H3.CollectionScrollOptions
 ---@field children? openmw.ui.Content|openmw.ui.LayoutOrElement[]
 ---@field content? openmw.ui.Content|openmw.ui.LayoutOrElement[]
 ---@field events? table
 ---@field external? table
+---@field itemHeight? number Height every row shares; required with `scroll`.
 ---@field items? openmw.ui.LayoutOrElement[]
 ---@field name? string
 ---@field props? table
@@ -372,6 +446,35 @@
 ---@field props? table
 ---@field selected? number
 ---@field userData? H3.UserData
+
+---@class H3.ScrollController
+---@field content openmw.ui.Layout The widget that holds the scrolled children.
+---@field horizontal boolean
+---@field maxOffset fun(): number
+---@field reveal fun(start: number, length: number): boolean Scrolls just far enough to show a span of the content. Returns whether the offset changed.
+---@field offset fun(): number
+---@field scrollTo fun(offset: number): boolean Clamps, moves and calls `onScroll`. Returns whether the offset changed.
+---@field setContentSize fun(length: number) Changes the content length, clamps the offset and calls `onScroll`.
+
+---@class H3.ScrollOptions
+---@field buttonEndProps? table
+---@field buttonStartProps? table
+---@field children? openmw.ui.Content|openmw.ui.LayoutOrElement[]
+---@field content? openmw.ui.Content|openmw.ui.LayoutOrElement[]
+---@field contentSize number Length of the content along the scroll direction, in pixels.
+---@field direction? 'vertical'|'horizontal' Defaults to vertical.
+---@field events? table
+---@field external? table
+---@field name? string
+---@field offset? number Initial scroll offset in pixels; clamped to the content.
+---@field onScroll? fun(offset: number)
+---@field props table Requires `size` in pixels.
+---@field step? number Pixels moved by one wheel notch or arrow press. Defaults to 36.
+---@field template? openmw.ui.Template
+---@field thumbProps? table
+---@field trackProps? table
+---@field userData? H3.UserData
+---@field viewportProps? table
 
 ---@class H3.SliderOptions
 ---@field emptyProps? table
@@ -690,13 +793,89 @@
 ---@field _styledOptions? table<string, boolean>
 ---@field _targetMarkers? table<string, boolean>
 ---@field builder fun(options: table): openmw.ui.Layout
+---@field contentTarget? fun(layout: openmw.ui.Layout): openmw.ui.Layout Names the layout that holds the children when the root does not.
+---@field controller? fun(layout: openmw.ui.Layout): table? Returns the handle that drives a built layout.
+---@field focusable? boolean Whether layouts of this component can take focus.
+---@field focusAt? string Name of the child whose place the control takes in focus order, when it holds other controls.
+---@field rows? fun(layout: openmw.ui.Layout): openmw.ui.Layout?, H3UI.FocusRows? Names the body of a collection and its rows.
 ---@field invalidateOn? string|string[]
 ---@field isPublic? boolean
 ---@field runtimeState? boolean
 ---@field selectable? boolean
 ---@field slots table<string, H3UI.ComponentSlot>
 
+---@class H3UI.FocusEntry
+---@field chain H3UI.FocusStep[] The containers that hold the control, from the root down.
+---@field layout openmw.ui.Layout
+---@field record H3UI.FocusRecord
+
+---@alias H3UI.FocusIntent 'up'|'down'|'left'|'right'|'activate'|'cancel'
+
+---@class H3UI.FocusManager
+---@field close fun(surface: H3UI.FocusSurface)
+---@field deliver fun(intent: H3UI.FocusIntent): boolean
+---@field flush fun()
+---@field isOpen fun(surface: H3UI.FocusSurface): boolean
+---@field open fun(surface: H3UI.FocusSurface)
+---@field top fun(): H3UI.FocusSurface?
+---@field focus fun(surface: H3UI.FocusSurface, layout?: openmw.ui.Layout): boolean
+---@field focused fun(surface: H3UI.FocusSurface): openmw.ui.Layout?
+---@field intent fun(surface: H3UI.FocusSurface, intent: H3UI.FocusIntent): boolean
+---@field navigate fun(surface: H3UI.FocusSurface, direction: 'up'|'down'|'left'|'right'): boolean
+---@field refresh fun(surface: H3UI.FocusSurface)
+---@field surface fun(root: (fun(): openmw.ui.Layout?), onCancel?: fun()): H3UI.FocusSurface
+---@field touch fun()
+
+---@class H3UI.FocusRowRequest
+---@field container openmw.ui.Layout
+---@field depth integer
+---@field forward boolean
+---@field index integer
+---@field rows H3UI.FocusRows
+
+---@class H3UI.FocusSurface
+---@field held { layout?: openmw.ui.Layout } Weak, so a replaced layout is not kept alive.
+---@field onCancel? fun(): nil
+---@field path? (string|integer)[]
+---@field root fun(): openmw.ui.Layout?
+---@field row? { rows: H3UI.FocusRows, index: integer, depth: integer } The innermost scrolling row that leads to the focused control.
+
+---@class H3UI.SurfaceOptions
+---@field onCancel? fun(): nil Runs when Cancel reaches the surface and the focused control did not use it.
+
+---@class H3UI.Surface
+---@field close fun() Stops receiving intents; the surface opened before this one receives them again.
+---@field isOpen fun(): boolean
+---@field isTop fun(): boolean Whether this surface is the one that receives intents.
+---@field open fun() Brings the surface to the top, so it receives intents.
+---@field refresh fun() Finds the focused control again after the layout was replaced by hand.
+---@field focus fun(layout?: openmw.ui.Layout): boolean Puts focus on a control, or clears it with nil.
+---@field focused fun(): openmw.ui.Layout? The control that holds focus.
+---@field intent fun(intent: H3UI.FocusIntent): boolean Delivers one intent. Returns whether it did anything.
+
+---@class H3UI.FocusRecord
+---@field at? string Name of the child whose place the control takes when it holds other controls.
+---@field component string
+---@field container? boolean A row, column, list or grid that only asked for focus to wrap.
+---@field invalidate? fun(): nil
+---@field wrap boolean
+
+---@class H3UI.FocusRows
+---@field axis? 'horizontal'|'vertical' The direction the rows run in, when the body is not a row or column that says so itself.
+---@field count fun(): integer Rows the collection has, built or not.
+---@field ensure fun(index: integer): openmw.ui.LayoutOrElement? Scrolls to a row, building it, and returns it.
+---@field first fun(): integer Index of the first row the body currently holds.
+
+---@class H3UI.FocusStep
+---@field container openmw.ui.Layout
+---@field index integer Position among the container's children; the item index in a list that builds rows on demand.
+---@field key string|integer The child's name, or its index when it has none.
+---@field rows? H3UI.FocusRows
+
 ---@class H3UI.ComponentOptions
+---@field disabled? boolean Leaves the control out of focus order.
+---@field focusable? boolean False leaves the control out of focus order.
+---@field focusWrap? boolean On a row, column, list or grid: focus wraps from one end to the other.
 ---@field class? string
 ---@field classes? string|string[]|table<string, boolean>
 ---@field role? string
@@ -754,6 +933,7 @@
 ---@field searchableList fun(spec?: H3UI.SearchableListOptions): openmw.ui.Layout
 ---@field searchInput fun(options?: H3UI.SearchInputOptions): openmw.ui.Layout
 ---@field section fun(spec?: H3UI.SectionOptions): openmw.ui.Layout
+---@field scroll fun(options: H3UI.ScrollOptions): openmw.ui.Layout
 ---@field selector fun(options?: H3UI.SelectorOptions): openmw.ui.Layout
 ---@field settings fun(spec?: H3UI.SettingsOptions): openmw.ui.Layout
 ---@field slider fun(options?: H3UI.SliderOptions): openmw.ui.Layout
@@ -810,6 +990,7 @@
 ---@field root H3UI.Spec Portable component or recipe spec.
 
 ---@class H3UI.Environment
+---@field focus? H3UI.FocusManager
 ---@field publicComponents string[]
 ---@field recipes table<string, H3UI.Recipe>
 ---@field registry H3UI.Registry
@@ -832,6 +1013,11 @@
 ---@field bindings H3UI.InputBindingSlot[]
 ---@field info openmw.input.ActionInfo
 ---@field settingKey string
+
+---@class H3UI.InputBindingStates
+---@field Cleared 'cleared'
+---@field Configured 'configured'
+---@field Uninitialized 'uninitialized'
 
 ---@class H3UI.InputBindingRecord
 ---@field button integer
@@ -864,6 +1050,13 @@
 ---@field Up 'H3UI.NavigateUp'
 
 ---@class H3UI.ItemGridOptions
+---@field offset? number
+---@field onScroll? fun(offset: number)
+---@field overscan? integer
+---@field rowHeight? number Height of a slot row; required with `scroll`.
+---@field scroll? boolean Put the grid in a scroll container. Requires `props.size`.
+---@field step? number
+---@field windowed? boolean With `scroll`, build only the slot rows in view.
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>
 ---@field columnGap? number
@@ -920,9 +1113,14 @@
 ---@field settleSeconds? number Real seconds between a change to the screen and its capture.
 ---@field shotSeconds? number Real seconds the engine is left to write each capture.
 
+---@class H3UI.ParityLive What a reconstruction built live does that a captured one does not.
+---@field invalidate? fun() Redraws the window once it has been moved.
+---@field onDrop fun(source: H3UI.DragSlot, target: H3UI.DragSlot) Called on the slot an item is dropped in.
+
 ---@class H3UI.ParityManifestEntry
 ---@field group 'main'|'dialogue'|'services'|'chargen'|'system'|'overlays'
 ---@field layout string
+---@field object? openmw.LObject The container or actor a window is about, when the caller has chosen one.
 ---@field masks string[]
 ---@field opens H3UI.ParityOpens
 ---@field state string
@@ -930,15 +1128,17 @@
 
 ---@class H3UI.ParityOpens
 ---@field closes? string How a dialog is closed by hand; the fixture skips a dialog without it.
----@field inMode? string The mode the window opens from; the fixture skips a manual entry without it.
----@field kind 'mode'|'dialog'|'message'|'interactiveMessage'|'hud'|'manual'
+---@field inMode? string The mode the window opens from; the fixture skips a manual entry without it. For a target entry, the mode whose windows the engine shows beside it.
+---@field kind 'mode'|'dialog'|'message'|'interactiveMessage'|'hud'|'manual'|'target'
 ---@field mode? string
 ---@field steps? string The click that opens a manual entry's window.
+---@field target? string The record of the container or actor a target entry's window is about.
 ---@field text? string
 ---@field windows? string[]
 
 ---@class H3UI.ParityReconstructionContext
 ---@field growth openmw.util.Vector2 How much larger than declared the reconstruction's root is.
+---@field fills? table<string, fun(props: table, external?: table): openmw.ui.Layout> What stands for a widget the engine fills in from C++, by name.
 ---@field hidden? table<string, boolean> Widgets the engine hides at run time, by name.
 ---@field sliderRange? integer
 ---@field sliderValue? integer
@@ -952,11 +1152,19 @@
 ---@field _isChildScope boolean Whether this context belongs to a disposable child scope.
 ---@field child fun(options?: H3UI.ScopeOptions): H3UI.RecipeContext Create a child recipe context with a separate invalidation target.
 ---@field patch? fun(layout: openmw.ui.Layout, styles: table<string, H3UI.Style>)
+---@field isolate fun(build: fun(inner: H3UI.RecipeContext): openmw.ui.Layout): openmw.ui.Element, H3UI.RecipeContext
 ---@field recipe string
+---@field scroller fun(layout: openmw.ui.Layout): H3.CollectionScroller
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[])
 ---@field setSelected? fun(layout: openmw.ui.Layout, selected: boolean)
 
 ---@class H3UI.Registry
+---@field contentTarget fun(layout: openmw.ui.Layout): openmw.ui.Layout
+---@field controller fun(layout: openmw.ui.Layout): table?
+---@field focusable fun(layout: openmw.ui.Layout): H3UI.FocusRecord?
+---@field setFocused fun(layout: openmw.ui.Layout, focused: boolean): boolean
+---@field rows fun(layout: openmw.ui.Layout): openmw.ui.Layout?, H3UI.FocusRows?
+---@field wrapsFocus fun(layout: openmw.ui.Layout): boolean
 ---@field build fun(name: string, args: table, themeStyles: table, inlineStyles: table, stateStyles: table?, invalidate: fun()?, selectionStyles: table?, selected: boolean?): openmw.ui.Layout
 ---@field get fun(name: string): H3UI.ComponentAdapter
 ---@field has fun(name: string): boolean
@@ -989,7 +1197,8 @@
 ---@field baseState? string
 ---@field compiled H3UI.CompiledRuntimeStyles
 ---@field currentState? string
----@field focused? boolean
+---@field focused? boolean The pointer rests on the control.
+---@field navFocused? boolean Focus navigation is on the control.
 ---@field focusGain? H3UI.RuntimeEventHandler
 ---@field focusLoss? H3UI.RuntimeEventHandler
 ---@field invalidate? fun(): nil
@@ -1011,11 +1220,15 @@
 ---@field child fun(options?: H3UI.ScopeOptions): H3UI.Scope Create a child scope sharing theme, recipes, and tokens with separate invalidation.
 ---@field destroy fun() Destroy Elements created and owned by this scope and its children.
 ---@field explain fun(spec: H3UI.Spec|H3UI.Document): table
+---@field focusOrder fun(root?: openmw.ui.Layout): openmw.ui.Layout[] The controls that can take focus, in the order focus visits them.
 ---@field invalidate? fun(): nil
+---@field isolate fun(build: fun(inner: H3UI.Scope): openmw.ui.Layout): openmw.ui.Element, H3UI.Scope Build a subtree in a nested Element owned by a new child scope. Requires a child scope.
 ---@field patch fun(layout: openmw.ui.Layout, styles: table<string, H3UI.Style>) Patch retained semantic slot targets and invalidate this scope.
 ---@field recipes table<string, H3UI.Recipe>
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout
 ---@field resolveTheme fun(): H3UI.Theme
+---@field scroller fun(layout: openmw.ui.Layout): H3.CollectionScroller The handle for reading and moving a mounted scroll container; a scrolling list or grid adds the row functions.
+---@field surface fun(options?: H3UI.SurfaceOptions): H3UI.Surface A handle on this scope's mounted Element as a surface focus can move on.
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[]) Replace a mounted layout's content with fresh children and invalidate the owning scope.
 ---@field setSelected fun(layout: openmw.ui.Layout, selected: boolean) Change retained selection state and invalidate this scope.
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.
@@ -1037,6 +1250,11 @@
 ---@field generation integer
 
 ---@class H3UI.SearchableListOptions
+---@field itemHeight? number Height of a result row; required with `scroll`.
+---@field overscan? integer
+---@field scroll? boolean Put the results in a scroll container. Requires `listProps.size`.
+---@field step? number
+---@field windowed? boolean With `scroll`, build only the result rows in view.
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>
 ---@field clearable? boolean
@@ -1196,6 +1414,8 @@
 ---@field onLabel? string
 ---@field value? boolean
 
+---@class H3UI.ScrollOptions: H3.ScrollOptions, H3UI.ComponentOptions
+
 ---@class H3UI.SliderOptions: H3.SliderOptions, H3UI.ComponentOptions
 
 ---@class H3UI.SpacerOptions: H3.SpacerOptions, H3UI.ComponentOptions
@@ -1224,6 +1444,7 @@
 ---@field searchableList fun(spec?: H3UI.SearchableListOptions): H3UI.Spec
 ---@field searchInput fun(options?: H3UI.SearchInputOptions): H3UI.Spec
 ---@field section fun(spec?: H3UI.SectionOptions): H3UI.Spec
+---@field scroll fun(options: H3UI.ScrollOptions): H3UI.Spec
 ---@field selector fun(options?: H3UI.SelectorOptions): H3UI.Spec
 ---@field settings fun(spec?: H3UI.SettingsOptions): H3UI.Spec
 ---@field slider fun(options?: H3UI.SliderOptions): H3UI.Spec

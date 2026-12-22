@@ -1,11 +1,11 @@
 ---@omw-context menu|player
 
 local ui = require 'openmw.ui'
-local util = require 'openmw.util'
 
-local Assert, MathFloor, Next, Type = assert, math.floor, next, type
+local Assert, MathCeil, MathFloor, MathMin, Next, Type =
+  assert, math.ceil, math.floor, math.min, next, type
 
-local UiContent, UiType, UtilVector2 = ui.content, ui.TYPE, util.vector2
+local UiContent, UiType = ui.content, ui.TYPE
 local EmptyOptions, EmptyItems = {}, {}
 
 ---Build a grid as a vertical Flex of horizontal Flex rows.
@@ -32,35 +32,78 @@ local function grid(options)
     'H3 grid rowGap must be a non-negative number'
   )
 
+  ---@return openmw.ui.Layout
+  local function newRow()
+    local rowProps = {}
+    if options.rowProps then
+      for key, value in Next, options.rowProps do
+        rowProps[key] = value
+      end
+    end
+    rowProps.horizontal = true
+    if columnGap and columnGap > 0 then rowProps.gap = columnGap end
+    return { type = UiType.Flex, props = rowProps, content = UiContent {} }
+  end
+
   local rows = {}
   local row
   local items = options.items or EmptyItems
-  for index = 1, #items do
-    local item = items[index]
-    if (index - 1) % columns == 0 then
-      if row and rowGap and rowGap > 0 then
-        rows[#rows + 1] = {
-          type = UiType.Widget,
-          props = { size = UtilVector2(0, rowGap), ignorePointerEvents = true },
-        }
+  local renderItem = options.scroll and options.renderItem or nil
+  if not renderItem then
+    for index = 1, #items do
+      local item = items[index]
+      if (index - 1) % columns == 0 then
+        row = newRow()
+        rows[#rows + 1] = row
       end
-
-      local rowProps = {}
-      if options.rowProps then
-        for key, value in Next, options.rowProps do
-          rowProps[key] = value
-        end
-      end
-      rowProps.horizontal = true
-      row = { type = UiType.Flex, props = rowProps, content = UiContent {} }
-      rows[#rows + 1] = row
-    elseif columnGap and columnGap > 0 then
-      row.content:add {
-        type = UiType.Widget,
-        props = { size = UtilVector2(columnGap, 0), ignorePointerEvents = true },
-      }
+      row.content:add(item)
     end
-    row.content:add(item)
+  end
+
+  if options.scroll then
+    -- Required here so that a plain grid needs none of the scroll container's dependencies.
+    local scrollBody = require 'scripts.h3.components.scrollBody'
+
+    local rootProps, bodyProps = scrollBody.splitProps(options.props)
+    bodyProps.horizontal = false
+    if rowGap and rowGap > 0 then bodyProps.gap = rowGap end
+
+    local itemCount = #items
+    local renderRow
+    if renderItem then
+      Assert(Type(renderItem) == 'function', 'H3 grid renderItem must be a function')
+      Assert(Type(options.itemCount) == 'number', 'H3 grid renderItem requires itemCount')
+      itemCount = options.itemCount --[[@as integer]]
+
+      ---@param rowIndex integer
+      ---@return openmw.ui.Layout
+      renderRow = function(rowIndex)
+        local built = newRow()
+        local first = (rowIndex - 1) * columns + 1
+        for index = first, MathMin(first + columns - 1, itemCount) do
+          built.content:add(renderItem(index))
+        end
+        return built
+      end
+    end
+
+    ---@param count integer
+    ---@return integer
+    local function rowsFor(count)
+      itemCount = count
+      return MathCeil(count / columns)
+    end
+
+    return scrollBody.wrap(options, {
+      rowHeight = options.rowHeight,
+      gap = bodyProps.gap,
+      rowCount = rowsFor(itemCount),
+      rowsFor = rowsFor,
+      rootProps = rootProps,
+      rows = rows,
+      renderRow = renderRow,
+      body = { type = UiType.Flex, props = bodyProps, content = UiContent(rows) },
+    })
   end
 
   local props = {}
@@ -78,6 +121,7 @@ local function grid(options)
   end
 
   props.horizontal = false
+  if rowGap and rowGap > 0 then props.gap = rowGap end
 
   return {
     type = UiType.Flex,

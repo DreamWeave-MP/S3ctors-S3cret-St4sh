@@ -13,7 +13,7 @@ extra:
     - title: Text and images
       pages: [text, image]
     - title: Lists and repeated content
-      pages: [list, list-item, grid]
+      pages: [list, list-item, grid, scroll]
     - title: Frames and surfaces
       pages: [box, book-frame, tooltip, window]
     - title: Actions and indicators
@@ -54,7 +54,7 @@ H3 components return normal OpenMW layouts; they do not create elements, choose 
 | --- | --- |
 | Layout and spacing | [row](@/h3lp_yours3lf/docs/api/components/row.md), [column](@/h3lp_yours3lf/docs/api/components/column.md), [spacer](@/h3lp_yours3lf/docs/api/components/spacer.md), [divider](@/h3lp_yours3lf/docs/api/components/divider.md) |
 | Text and images | [text](@/h3lp_yours3lf/docs/api/components/text.md), [image](@/h3lp_yours3lf/docs/api/components/image.md) |
-| Lists and repeated content | [list](@/h3lp_yours3lf/docs/api/components/list.md), [listItem](@/h3lp_yours3lf/docs/api/components/list-item.md), [grid](@/h3lp_yours3lf/docs/api/components/grid.md) |
+| Lists and repeated content | [list](@/h3lp_yours3lf/docs/api/components/list.md), [listItem](@/h3lp_yours3lf/docs/api/components/list-item.md), [grid](@/h3lp_yours3lf/docs/api/components/grid.md), [scroll](@/h3lp_yours3lf/docs/api/components/scroll.md) |
 | Frames and surfaces | [box](@/h3lp_yours3lf/docs/api/components/box.md), [bookFrame](@/h3lp_yours3lf/docs/api/components/book-frame.md), [tooltip](@/h3lp_yours3lf/docs/api/components/tooltip.md), [window](@/h3lp_yours3lf/docs/api/components/window.md) |
 | Actions and indicators | [button](@/h3lp_yours3lf/docs/api/components/button.md), [iconButton](@/h3lp_yours3lf/docs/api/components/icon-button.md), [meter](@/h3lp_yours3lf/docs/api/components/meter.md), [itemSlot](@/h3lp_yours3lf/docs/api/components/item-slot.md) |
 | State and input | [toggle](@/h3lp_yours3lf/docs/api/components/toggle.md), [slider](@/h3lp_yours3lf/docs/api/components/slider.md), [selector](@/h3lp_yours3lf/docs/api/components/selector.md), [numberInput](@/h3lp_yours3lf/docs/api/components/number-input.md), [searchInput](@/h3lp_yours3lf/docs/api/components/search-input.md), [textInput](@/h3lp_yours3lf/docs/api/components/text-input.md) |

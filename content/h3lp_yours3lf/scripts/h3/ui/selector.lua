@@ -70,8 +70,8 @@ local function normalize(input)
 
   if result.state ~= nil then
     Assert(
-      result.state == 'hover' or result.state == 'pressed',
-      'H3 UI selector state must be hover or pressed'
+      result.state == 'hover' or result.state == 'pressed' or result.state == 'focused',
+      'H3 UI selector state must be hover, pressed or focused'
     )
   end
 

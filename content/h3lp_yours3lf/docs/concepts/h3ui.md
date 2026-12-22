@@ -141,7 +141,7 @@ Both use the same configured appearance while retaining independent recipes and 
 
 ## Runtime interaction state
 
-Theme rules may target generated `hover` and `pressed` states:
+Theme rules may target generated `hover`, `pressed` and `focused` states:
 
 ```lua
 {
@@ -160,7 +160,9 @@ Theme rules may target generated `hover` and `pressed` states:
 
 H3UI applies hover on focus gain, pressed for the primary mouse button, and restores the previous generated style on focus loss or release. Runtime-state controls share one registry-level event dispatcher instead of allocating a fresh focus/press handler closure set per control, and H3 installs only the handlers needed by the states that actually compiled for that component. Explicit component options and inline style still win over theme state rules.
 
-Application code does not set arbitrary component `state`. Semantic concepts belong to the components that actually implement them: `listItem`, `itemSlot`, and `iconButton` expose `selected`, while runtime `hover`/`pressed` remains theme-owned.
+`focused` is focus navigation resting on the control. When more than one state applies, `pressed` wins, then `focused`, then `hover`. The built-in themes give every control that can take focus a `focused` rule, except `tabs`, which shows focus on its selected tab itself: a brighter label or text, a brighter fill on `slider`, and the selection frame on `itemSlot`. A theme with no `focused` rule for a control shows focus with its `hover` rule, so a theme written before the state existed still shows where focus is on anything that reacts to the pointer.
+
+Application code does not set arbitrary component `state`. Semantic concepts belong to the components that actually implement them: `listItem`, `itemSlot`, and `iconButton` expose `selected`, while runtime `hover`/`pressed`/`focused` remains theme-owned.
 
 ## Reference fixtures are part of the API design process
 

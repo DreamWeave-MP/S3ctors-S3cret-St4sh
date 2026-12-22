@@ -11,6 +11,10 @@ package.preload['openmw.async'] = function()
   }
 end
 
+package.preload['openmw.input'] = function()
+  return { isMouseButtonPressed = function() return false end }
+end
+
 package.preload['openmw.interfaces'] = function()
   return {
     MWUI = {
@@ -186,6 +190,10 @@ local registry = newRegistry {
       captionText = { props = 'captionTextProps' },
       background = { props = 'backgroundProps' },
     },
+  },
+  slider = {
+    builder = function() return {} end,
+    slots = { root = { props = 'props' }, fill = { props = 'fillProps' } },
   },
   numberInput = { builder = function() return {} end, slots = { root = { props = 'props' } } },
   textInput = { builder = function() return {} end, slots = { root = { props = 'props' } } },
@@ -553,6 +561,99 @@ local function testStateMachineAndEventReturns()
   assert(constructorRecipeLayout.text == 'Recipe constructor')
 end
 
+local function testFocusedState()
+  local function themed(name, states)
+    local rules = { sharedRules[1] }
+    for index = 1, #states do
+      rules[#rules + 1] = {
+        selector = { component = 'button', slot = 'label', state = states[index] },
+        style = { props = { textColor = states[index] } },
+      }
+    end
+    return themeModule.new({
+      name = name,
+      tokens = { color = { text = 'normal' } },
+      rules = rules,
+    }, registry)
+  end
+
+  -- Pressed wins, then focused, then hover.
+  local all = themed('all-states', { 'hover', 'pressed', 'focused' })
+  local layout = build(all, { component = 'button', label = 'All' })
+  local props = labelProps(layout)
+  assert(registry.setFocused(layout, true) == true, 'setFocused reports a change of look')
+  assert(props.textColor == 'focused')
+  assert(registry.setFocused(layout, true) == false, 'and no change when nothing changed')
+  layout.events.focusGain(nil, layout)
+  assert(props.textColor == 'focused', 'focus outranks the pointer resting on the control')
+  layout.events.mousePress({ button = 1 }, layout)
+  assert(props.textColor == 'pressed', 'a press outranks focus')
+  layout.events.mouseRelease({ button = 1 }, layout)
+  assert(props.textColor == 'focused')
+  registry.setFocused(layout, false)
+  assert(props.textColor == 'hover', 'the pointer is still on it when focus leaves')
+  layout.events.focusLoss(nil, layout)
+  assert(props.textColor == 'normal')
+
+  -- A theme with no focused rule shows focus with its hover rule.
+  local older = themed('no-focused-rule', { 'hover' })
+  local olderLayout = build(older, { component = 'button', label = 'Older' })
+  local olderProps = labelProps(olderLayout)
+  registry.setFocused(olderLayout, true)
+  assert(olderProps.textColor == 'hover', 'focus falls back to the hover look')
+  olderLayout.events.focusGain(nil, olderLayout)
+  olderLayout.events.focusLoss(nil, olderLayout)
+  assert(olderProps.textColor == 'hover', 'and the pointer leaving does not clear it')
+  registry.setFocused(olderLayout, false)
+  assert(olderProps.textColor == 'normal')
+
+  -- A focused rule alone needs no pointer handlers.
+  local only = themed('focused-only', { 'focused' })
+  local onlyLayout = build(only, { component = 'button', label = 'Only' })
+  assert(onlyLayout.events == nil or onlyLayout.events.focusGain == nil)
+  registry.setFocused(onlyLayout, true)
+  assert(labelProps(onlyLayout).textColor == 'focused')
+
+  -- A layout the registry did not style has no look to change.
+  assert(registry.setFocused({}, true) == false)
+
+  local ok, failure = pcall(
+    function()
+      themeModule.new({
+        name = 'bad-state',
+        rules = { { selector = { component = 'button', state = 'glowing' }, style = {} } },
+      }, registry)
+    end
+  )
+  assert(not ok and string.find(failure, 'hover, pressed or focused', 1, true), failure)
+
+  -- Both built-in themes give every control that takes focus a rule, except tabs, which shows it
+  -- on its selected tab itself.
+  local expected = {
+    'button',
+    'iconButton',
+    'listItem',
+    'toggle',
+    'selector',
+    'collapsible',
+    'itemSlot',
+    'searchInput',
+    'textInput',
+    'numberInput',
+    'slider',
+  }
+  local focusedRules = {}
+  local shared = textRules()
+  for index = 1, #shared do
+    local selector = shared[index].selector
+    if selector.state == 'focused' then focusedRules[selector.component] = true end
+  end
+  for index = 1, #expected do
+    assert(focusedRules[expected[index]], expected[index] .. ' has no focused rule')
+  end
+  assert(not focusedRules.tabs, 'tabs colours its selected tab itself')
+end
+
 local function testProtectionAndTraversal()
   local callerOwned = build(morrowind, {
     component = 'button',
@@ -835,6 +936,7 @@ local function testInteractionRedrawCoalescing()
   }, {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = { 'button' },
   })
@@ -868,6 +970,7 @@ local function testElementRedrawDeduplicationAndRequeue()
   local environment = {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   }
@@ -895,6 +998,7 @@ local function testSharedElementRedrawDeduplication()
   local environment = {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   }
@@ -958,6 +1062,7 @@ local function testSetChildren()
   }, {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   })
@@ -984,6 +1089,7 @@ local function testScopeElementResolver()
   }, {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   })
@@ -1015,6 +1121,7 @@ local function testScopeElementResolver()
   }, {
     resolveTheme = function() return morrowind end,
     recipes = {},
+    registry = registry,
     resolver = resolver,
     publicComponents = {},
   })
@@ -1426,6 +1533,7 @@ testBookFrameBackground()
 testBuiltinPinChromePaths()
 testWindowInnerBorder()
 testStateMachineAndEventReturns()
+testFocusedState()
 testProtectionAndTraversal()
 testToggleLabelMutation()
 testTabStyleRetention()

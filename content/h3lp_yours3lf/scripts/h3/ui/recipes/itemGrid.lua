@@ -59,13 +59,23 @@ local function itemGrid(ctx, spec)
   local activate, children, items, onLayout =
     activation.new(spec.onActivate), {}, spec.items or {}, spec.onLayout
 
-  for index = 1, #items do
+  ---@param index integer
+  ---@return openmw.ui.Layout
+  local function build(index)
     local item = items[index]
     local child = itemLayout(ctx, item, index, activate)
 
-    children[index] = child
-
     if onLayout and child and Type(child) == 'table' then onLayout(item, index, child) end
+
+    return child
+  end
+
+  -- With windowed the grid asks for a slot when its row comes into view.
+  local windowed = spec.scroll and spec.windowed
+  if not windowed then
+    for index = 1, #items do
+      children[index] = build(index)
+    end
   end
 
   return ctx.grid {
@@ -82,6 +92,14 @@ local function itemGrid(ctx, spec)
     columnGap = spec.columnGap,
     rowGap = spec.rowGap,
     rowProps = spec.rowProps,
+    scroll = spec.scroll,
+    rowHeight = spec.rowHeight,
+    offset = spec.offset,
+    step = spec.step,
+    onScroll = spec.onScroll,
+    overscan = spec.overscan,
+    itemCount = windowed and #items or nil,
+    renderItem = windowed and build or nil,
     external = spec.external,
     events = spec.events,
     userData = spec.userData,

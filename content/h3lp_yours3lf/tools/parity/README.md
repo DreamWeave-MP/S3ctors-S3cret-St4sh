@@ -93,6 +93,10 @@ The run waits for the console and every menu to close. It then:
    - **a window only a click opens** (`manual`): the fixture opens the menu, and captures on the
      click the line asks for. Then press Escape until the menu closes.
 
+   A window about one object (`target`: a container's, a dialogue) needs nothing from you. The
+   fixture opens it on the nearest container or actor of the record the manifest names, and
+   fails the layout when none is in the loaded cells.
+
    Every request is also a `prompt`/`show` trace line that names its `step` and `layout`, for a
    script that drives the game.
 7. **Goes on past a window that does not open.** The layout gets a `layout`/`fail` trace line
@@ -156,7 +160,8 @@ The diff measures both.
 
 ## diff
 
-The first run's results are in [reports/phase-1](reports/phase-1/README.md).
+The first run's results are in [reports/phase-1](reports/phase-1/README.md), and the scrolling
+windows' in [reports/phase-2](reports/phase-2/README.md).
 
 Compares a capture run. It writes `report.md` and one `<layout>.png` difference image per compared
 layout:

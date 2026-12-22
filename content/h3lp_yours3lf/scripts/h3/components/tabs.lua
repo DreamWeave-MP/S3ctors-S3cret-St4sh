@@ -1,6 +1,8 @@
 ---@omw-context menu|player
 
+local appearance = require 'scripts.h3.ui.appearance'
 local button = require 'scripts.h3.components.button'
+local intents = require 'scripts.h3.components.intents'
 local row = require 'scripts.h3.components.row'
 
 local MathFloor, MathMax, MathMin, Next, StrFormat, Type =
@@ -72,6 +74,7 @@ local function tabs(options)
   local children = {}
   local baseButtonProps = {}
   local baseLabelProps = {}
+  local focused = false
 
   ---@param target table
   ---@param base table
@@ -104,20 +107,37 @@ local function tabs(options)
     )
 
     labelTextLayout.props.text = label
+
+    -- The selected tab shows focus. A theme rule cannot: this function rewrites the same colour
+    -- whenever the selection changes.
+    local selectedLabelProps = options.selectedLabelProps
+    local color = baseLabelProps[index].textColor
+    if isSelected and focused then
+      color = appearance.token 'color.textPressed'
+    elseif isSelected and selectedLabelProps and selectedLabelProps.textColor ~= nil then
+      color = selectedLabelProps.textColor
+    end
+    labelTextLayout.props.textColor = color
+  end
+
+  ---@param index integer
+  ---@return boolean changed
+  local function select(index)
+    if index < 1 or index > #items or index == selected then return false end
+
+    setTabState(children[selected], selected, false)
+    selected = index
+    setTabState(children[index], index, true)
+    if onSelect then onSelect(index, items[index]) end
+    return true
   end
 
   for index = 1, #items do
     local item = items[index]
     local itemIndex = index
-    ---@param _ openmw.ui.MouseEvent
-    ---@param layout openmw.ui.Layout
     ---@return boolean
-    local function activate(_, layout)
-      if itemIndex == selected then return true end
-      setTabState(children[selected], selected, false)
-      selected = itemIndex
-      setTabState(layout, itemIndex, true)
-      if onSelect then onSelect(itemIndex, item) end
+    local function activate()
+      select(itemIndex)
       return true
     end
 
@@ -140,7 +160,7 @@ local function tabs(options)
     if index == selected then setTabState(child, index, true) end
   end
 
-  return row {
+  local layout = row {
     name = options.name,
     props = options.props,
     external = options.external,
@@ -148,6 +168,29 @@ local function tabs(options)
     userData = options.userData,
     children = children,
   }
+
+  -- Left and Right change the tab. At either end they are not used, so focus can move on.
+  intents.set(
+    layout,
+    ---@param intent H3UI.FocusIntent
+    ---@return boolean?
+    function(intent)
+      if intent == 'right' then return select(selected + 1) end
+      if intent == 'left' then return select(selected - 1) end
+    end
+  )
+
+  intents.watch(
+    layout,
+    ---@param isFocused boolean
+    ---@return nil
+    function(isFocused)
+      focused = isFocused
+      if children[selected] then setTabState(children[selected], selected, true) end
+    end
+  )
+
+  return layout
 end
 
 return tabs

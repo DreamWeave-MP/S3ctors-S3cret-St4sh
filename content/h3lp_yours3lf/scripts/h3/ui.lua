@@ -9,9 +9,11 @@ local builtinRecipes = require 'scripts.h3.ui.recipes.init'
 local chrome = require 'scripts.h3.ui.chrome'
 local componentDefinitions = require 'scripts.h3.ui.components'
 local constants = require 'scripts.h3.ui.constants'
+local newFocusManager = require 'scripts.h3.ui.focusManager'
 local newRegistry = require 'scripts.h3.ui.registry'
 local newResolver = require 'scripts.h3.ui.resolver'
 local newScope = require 'scripts.h3.ui.scope'
+local services = require 'scripts.h3.ui.services'
 local specModule = require 'scripts.h3.ui.spec'
 local themeModule = require 'scripts.h3.ui.theme'
 local token = require 'scripts.h3.ui.token'
@@ -31,11 +33,15 @@ appearance.initialize(Registry, {
 
 local Resolver = newResolver(Registry, PublicComponents)
 
+local Focus = newFocusManager(Registry)
+services.focus = Focus
+
 local Environment = {
   resolveTheme = appearance.activeTheme,
   recipes = builtinRecipes,
   resolver = Resolver,
   registry = Registry,
+  focus = Focus,
   publicComponents = PublicComponents,
 }
 

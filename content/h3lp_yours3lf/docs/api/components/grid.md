@@ -61,6 +61,21 @@ ui.create {
 
 Common layout fields are documented on the [UI Components overview](@/h3lp_yours3lf/docs/api/components/_index.md).
 
+## Scrolling
+
+With `scroll = true` the grid's rows sit in a [scroll](@/h3lp_yours3lf/docs/api/components/scroll.md) container, as a [list](@/h3lp_yours3lf/docs/api/components/list.md#scrolling)'s do.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `scroll` | boolean? | Put the rows in a scroll container. Off by default. |
+| `rowHeight` | number | Height every row shares, in pixels, without `rowGap`. Required with `scroll`. |
+| `props.size` | Vector2 | Size of the container in pixels. Required with `scroll`. |
+| `offset`, `step`, `onScroll` | | As for `scroll`. `step` defaults to two rows. |
+
+`renderItem`, `itemCount` and `overscan` build only the rows in view, as for a [list](@/h3lp_yours3lf/docs/api/components/list.md#building-only-the-rows-in-view); `renderItem` returns one item, and the grid makes the rows.
+
+The `itemGrid` recipe takes the same fields, and `windowed = true` in place of `renderItem`. A grid does not re-derive hover after a wheel turn the way a list does, because it is not told how wide its items are.
+
 ## See also
 
 [list](@/h3lp_yours3lf/docs/api/components/list.md) · [itemSlot](@/h3lp_yours3lf/docs/api/components/item-slot.md) · [row](@/h3lp_yours3lf/docs/api/components/row.md)
