@@ -5,6 +5,9 @@ local root = source:match '^@(.+)/tests/h3ui_provider%.lua$' or '.'
 
 package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
 
+local builtInInterfaces = { MWUI = {} }
+package.preload['openmw.interfaces'] = function() return builtInInterfaces end
+
 local H3UI = {}
 local settingsLoaded = false
 local registerActionsCalls = 0
@@ -55,10 +58,7 @@ package.loaded['scripts.h3.provider'] = nil
 package.loaded['scripts.s3.scriptContext'] = nil
 package.loaded['openmw.menu'] = nil
 package.preload['openmw.menu'] = nil
-package.preload['openmw.types'] = function()
-  return { Player = { objectIsInstance = function() return true end } }
-end
-package.preload['openmw.self'] = function() return {} end
+builtInInterfaces.UI = {}
 
 settingsLoaded = false
 registerActionsCalls = 0
