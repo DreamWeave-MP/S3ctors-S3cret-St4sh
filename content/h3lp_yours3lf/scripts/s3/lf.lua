@@ -212,7 +212,8 @@ end))
 ---@class openmw.interfaces
 ---@field s3? openmw.interfaces.s3
 local instance = {
-  consoleLog = require 'scripts.s3.logmessage',
+  -- Loaded on first use: this script runs on every object, and few of them ever log.
+  consoleLog = function(...) require 'scripts.s3.logmessage'(...) end,
 }
 ---@cast instance S3lfObject
 
