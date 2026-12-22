@@ -2,12 +2,16 @@
 
 local error, next, require, type, StrFormat = error, next, require, type, string.format
 
-local BasePlacement = require 'scripts.s3.dr1p.basePlacement'
+local storage = require 'openmw.storage'
+
 local Enum = require 'scripts.s3.dr1p.enum'
-local GearPlacement = require 'scripts.s3.dr1p.gearPlacement'
-local HeadPlacement = require 'scripts.s3.dr1p.headPlacement'
-local RacePlacement = require 'scripts.s3.dr1p.racePlacement'
 local SlotToBoneNames = require 'scripts.s3.dr1p.slots'
+
+-- Filled by global.lua. Reading a key gives every script the same read-only table.
+local BasePlacement = storage.globalSection 'DR1PBasePlacement'
+local GearPlacement = storage.globalSection 'DR1PGearPlacement'
+local HeadPlacement = storage.globalSection 'DR1PHeadPlacement'
+local RacePlacement = storage.globalSection 'DR1PRacePlacement'
 
 local Axis, AuxSlot, BodyType, ModelPolicy, Skeleton, Transform =
   Enum.Axis, Enum.AuxSlot, Enum.BodyType, Enum.ModelPolicy, Enum.Skeleton, Enum.Transform
@@ -136,7 +140,7 @@ return function(getIsFirstPerson)
   ---@param finger FingerIndex
   ---@return DR1PTransform? basePlacement
   local function getHandBasePlacement(handSide, finger)
-    local skeletonPlacement = BasePlacement[getSkeletonType()]
+    local skeletonPlacement = BasePlacement:get(getSkeletonTypeName())
     if not skeletonPlacement then return end
 
     local handPlacement = skeletonPlacement[handSide]
@@ -152,7 +156,7 @@ return function(getIsFirstPerson)
   ---@param auxSlot AuxSlot
   ---@return DR1PTransform? basePlacement
   local function getAuxBasePlacement(auxSlot)
-    local skeletonPlacement = BasePlacement[getSkeletonType()]
+    local skeletonPlacement = BasePlacement:get(getSkeletonTypeName())
     if not skeletonPlacement then return end
 
     local auxPlacement = skeletonPlacement[auxSlot]
@@ -165,7 +169,7 @@ return function(getIsFirstPerson)
   ---@param finger FingerIndex
   ---@return DR1PTransform? racePlacement
   local function getHandRacePlacement(handSide, finger)
-    local raceMap = RacePlacement[s3lf.record.race]
+    local raceMap = RacePlacement:get(s3lf.record.race)
     if not raceMap then return end
 
     local handPlacement = raceMap[handSide]
@@ -177,7 +181,7 @@ return function(getIsFirstPerson)
   ---@param auxSlot AuxSlot
   ---@return DR1PTransform? racePlacement
   local function getAuxRacePlacement(auxSlot)
-    local raceMap = RacePlacement[s3lf.record.race]
+    local raceMap = RacePlacement:get(s3lf.record.race)
     return raceMap and raceMap[auxSlot]
   end
 
@@ -206,7 +210,7 @@ return function(getIsFirstPerson)
     local headPlacement
     if useHeadTransform then
       local headModel = BodyPartRecords[s3lf.record.head].model
-      headPlacement = HeadPlacement[headModel]
+      headPlacement = HeadPlacement:get(headModel)
     end
 
     local result = IdentityTransform
@@ -214,7 +218,7 @@ return function(getIsFirstPerson)
     if racePlacement then result = result * compilePlacement(racePlacement) end
     if useHeadTransform and headPlacement then result = result * compilePlacement(headPlacement) end
 
-    local gearPlacement = GearPlacement[mesh]
+    local gearPlacement = GearPlacement:get(mesh)
     if gearPlacement then result = result * compilePlacement(gearPlacement) end
 
     AttachInfo.transform = result
