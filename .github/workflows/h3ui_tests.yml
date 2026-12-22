@@ -1,6 +1,6 @@
 name: H3UI tests
 
-# Every H3UI suite, on both runtimes OpenMW supports until 0.53: LuaJIT, as DreamWeave's Rubic0n
+# Every H3UI and S3maphore suite, on both runtimes OpenMW supports until 0.53: LuaJIT, as DreamWeave's Rubic0n
 # build, and stock Luau through tests/support/bundle.lua. build_site.yml runs the shared StroggForge template, whose test step
 # belongs to the template, so these suites run from this file instead.
 
@@ -69,7 +69,7 @@ jobs:
 
       - name: Run every suite
         run: |
-          for suite in tests/h3ui_*.lua; do
+          for suite in tests/h3ui_*.lua tests/s3maphore_*.lua; do
             echo "$suite"
             luajit "$suite"
           done
@@ -117,7 +117,7 @@ jobs:
       - name: Bundle the suites twice
         run: |
           suites=()
-          for suite in tests/h3ui_*.lua; do
+          for suite in tests/h3ui_*.lua tests/s3maphore_*.lua; do
             [ "$suite" = tests/h3ui_chrome_library.lua ] || suites+=("$suite")
           done
           mkdir "$RUNNER_TEMP/bundles" "$RUNNER_TEMP/bundles-again"

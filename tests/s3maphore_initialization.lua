@@ -11,6 +11,9 @@ package.path = table.concat({
   package.path,
 }, ';')
 
+---@diagnostic disable-next-line: undefined-global
+local Bit = bit32 or require 'bit'
+
 local PLAYLIST_COUNT = 10
 local TICK = 0.016
 
@@ -120,8 +123,8 @@ local function bootCore()
     },
     ['openmw.types'] = { Actor = actor },
     ['openmw.util'] = {
-      bitAnd = require('bit').band,
-      bitXor = require('bit').bxor,
+      bitAnd = Bit.band,
+      bitXor = Bit.bxor,
       loadCode = function(code, env) return setfenv(assert(loadstring(code)), env) end,
     },
     ['openmw.vfs'] = {
