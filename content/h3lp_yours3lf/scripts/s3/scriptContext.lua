@@ -1,7 +1,8 @@
 ---@omw-context all
+-- Reads functions that some contexts lack on purpose, to find out which context this is.
+---@diagnostic disable: undefined-global
 
----@diagnostic disable-next-line: undefined-global
-local I = require 'openmw.interfaces'
+local storage = require 'openmw.storage'
 
 ---@class ScriptContext
 local ScriptContext = {
@@ -18,20 +19,16 @@ local ScriptContext = {
 local Types = ScriptContext.Types
 local context
 
--- Built-in scripts start before any mod's, so their interfaces tell the contexts apart.
--- A failed require is slow, and this runs once for every object, so only load scripts get to one.
-if I.AI then -- NPCs and creatures
-  context = Types.Local
-elseif I.UI then -- must come before MWUI, which players have too
-  context = Types.Player
-elseif I.Activation then
-  context = Types.Global
-elseif I.MWUI then
-  context = Types.Menu
-elseif pcall(require, 'openmw.self') then -- containers, doors, items: no built-in interfaces
-  context = Types.Local
-else
+-- Each context gets storage with different functions. Local comes first: this runs once for every
+-- object, and nearly all of them are local.
+if not storage.playerSection then
+  context = storage.allGlobalSections and Types.Global or Types.Local
+elseif not storage.globalSection then
   context = Types.Load
+else
+  local I = require 'openmw.interfaces'
+
+  context = I.UI and Types.Player or Types.Menu
 end
 
 --- Describes the context in which the script is currently running using the attached enum

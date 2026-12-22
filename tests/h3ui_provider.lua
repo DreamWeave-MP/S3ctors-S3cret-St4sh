@@ -7,6 +7,9 @@ package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
 
 local builtInInterfaces = { MWUI = {} }
 package.preload['openmw.interfaces'] = function() return builtInInterfaces end
+package.preload['openmw.storage'] = function()
+  return { globalSection = function() end, playerSection = function() end }
+end
 
 local H3UI = {}
 local settingsLoaded = false
