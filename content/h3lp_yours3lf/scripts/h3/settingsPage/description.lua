@@ -79,6 +79,7 @@ local CustomOnly = {
   get = 'function',
   set = 'function',
   reset = 'function',
+  isDefault = 'function',
   width = 'number',
   height = 'number',
   dependsOn = 'table',

@@ -65,6 +65,7 @@ local function layoutOf(page)
     controlEvents = page.events,
     offset = page.offset,
     onScroll = function(offset) page.offset = offset end,
+    followFocus = function(follow) page.follow = follow end,
   }
 end
 
@@ -214,7 +215,9 @@ local function register(options)
 
   drawnTheme = drawnTheme or appearance.current()
   create(page)
-  page.surface = page.ui.surface()
+  page.surface = page.ui.surface {
+    onFocus = function(layout) page.follow(layout) end,
+  }
   page.surface.close()
 
   Pages[#Pages + 1], PageKeys[options.key] = page, true

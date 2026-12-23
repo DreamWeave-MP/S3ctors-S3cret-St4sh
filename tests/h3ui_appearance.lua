@@ -606,12 +606,15 @@ local function built(key)
   end
   local layout = described.byKey[key].build {
     ui = {
+      box = component 'box',
       image = component 'image',
       row = component 'row',
       selector = component 'selector',
       textInput = component 'textInput',
     },
     value = shown(key),
+    width = described.byKey[key].width,
+    height = 24,
     set = function(value) calls.set[#calls.set + 1] = value end,
     redraw = function() calls.redrawn = calls.redrawn + 1 end,
   }
@@ -644,7 +647,7 @@ assert(#materials.items == #fresh.materialStems(other), 'and offers the material
 assert(materials.items[materials.selected].value == shown 'chromeMaterial')
 
 local color, calls = built 'text'
-local input = color.children[2]
+local input = color.children[2].children[1]
 input.onCommit '#ABCDEF'
 assert(calls.set[1] == 'abcdef', 'a color is stored in one form')
 input.onCommit 'red'

@@ -157,14 +157,11 @@ end
 -- styles nothing.
 local registry = newRegistry(adapters)
 local publicComponents = registry.publicComponents()
-local theme = themeModule.new(
-  {
-    name = 'plain',
-    tokens = { spacing = { sm = 4 }, textSize = { normal = 16, header = 18 } },
-    rules = {},
-  },
-  registry
-)
+local theme = themeModule.new({
+  name = 'plain',
+  tokens = { spacing = { sm = 4 }, textSize = { normal = 16, header = 18 } },
+  rules = {},
+}, registry)
 local focus = newFocusManager(registry)
 local environment = {
   resolveTheme = function() return theme end,
@@ -244,7 +241,11 @@ local function testThePageIsBuiltFromTheShippedComponents()
     local field = find(page, StrFormat('field_SettingsTest_%s', key))
     assert(field, StrFormat('the page has no row for %s', key))
     assert(find(field, key), StrFormat('the row for %s holds no field', key))
-    assert(find(field, 'reset_field'), StrFormat('%s has no button to put it back', key))
+    assertEqual(
+      find(field, 'reset_field') ~= nil,
+      key ~= 'on',
+      StrFormat('%s has a button to put it back when it was changed', key)
+    )
   end
   assert(find(page, 'group_SettingsTest'), 'the group has a heading')
   assert(find(page, 'reset_group'), 'with a button to put the group back')

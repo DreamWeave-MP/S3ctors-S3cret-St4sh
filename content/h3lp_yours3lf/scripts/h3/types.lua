@@ -1375,12 +1375,13 @@
 ---@field get? fun(stored: any): any What a `custom` field shows for a stored value; nil shows the default.
 ---@field set? fun(value: any, store: fun(value: any)) Writes a `custom` field's new value. Defaults to storing it.
 ---@field reset? fun() Puts a `custom` field back. Defaults to writing its default.
+---@field isDefault? fun(): boolean Whether a `custom` field has nothing to put back. Defaults to whether it shows its default.
 ---@field dependsOn? string[] Fields of the group a `custom` field is drawn again after.
 ---@field renderer? string The engine renderer of a `custom` or `engine` field.
 ---@field argument? table The argument that renderer takes.
 ---@field min? number Lowest value of a number field. A slider needs it.
 ---@field max? number Highest value of a number field. A slider needs it.
----@field step? number
+---@field step? number How far one press moves a number. Defaults to a twentieth of its range, or to one.
 ---@field integer? boolean Whether a number field holds whole numbers only.
 ---@field options? string[] What a selector offers: localisation keys, stored as written.
 ---@field enabledBy? string A field of the group that decides whether this one can be changed.
@@ -1443,6 +1444,7 @@
 ---@field size? openmw.util.Vector2
 ---@field events table
 ---@field offset? number How far down the page is scrolled.
+---@field follow fun(layout?: openmw.ui.Layout) Explains the control that has focus.
 ---@field ui H3UI.Scope
 ---@field element openmw.ui.Element
 ---@field options openmw.ui.SettingsPageOptions
@@ -1455,6 +1457,7 @@
 ---@field size? openmw.util.Vector2 The page's size in pixels. Defaults to 900 by 640.
 ---@field offset? number How far down the page starts, in pixels.
 ---@field onScroll? fun(offset: number)
+---@field followFocus? fun(follow: fun(layout?: openmw.ui.Layout)) Is given what to call when another control gets focus, which a surface's `onFocus` says, so the page explains that control.
 ---@field name? string
 ---@field external? table
 
@@ -1464,7 +1467,9 @@
 ---@field controlHeight? number The height of the field's control.
 ---@field top number
 ---@field height number
----@field descriptionHeight number The height of the description under the row; 0 without one.
+---@field explanation string What the bottom of the page says about the row.
+---@field resetRoom? openmw.ui.Layout Holds the button that puts the field back.
+---@field resets? boolean Whether that button is there.
 ---@field nameWidth? number The width a field's name may take before it wraps.
 ---@field nameLines? integer The lines the name is reckoned to take.
 ---@field index? integer The row's place among the page's rows.
@@ -1473,7 +1478,10 @@
 ---@field settled? boolean Whether a notice about the field has been heard yet.
 ---@field heard? any The stored value at the last notice about the field.
 
----@class H3UI.SettingsPageState What a settings page does when one of its sections changes.
+---@class H3UI.SettingsPageState What a settings page does when one of its sections changes, and what it explains.
+---@field explain fun()
+---@field focused? H3UI.SettingsPageRow The row of the control that has focus.
+---@field pointed? H3UI.SettingsPageRow The row the pointer is on.
 ---@field changed fun(groupKey: string, key?: string)
 ---@field shown fun(groupKey: string, key: string, value: any)
 

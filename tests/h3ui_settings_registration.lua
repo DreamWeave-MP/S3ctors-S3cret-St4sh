@@ -87,8 +87,8 @@ package.preload['scripts.h3.ui'] = function()
       return {
         element = options.element,
         settingsPage = function(spec) return { page = spec } end,
-        surface = function()
-          local surface = { open = true, refreshed = 0 }
+        surface = function(given)
+          local surface = { open = true, refreshed = 0, onFocus = given.onFocus }
           surface.isOpen = function() return surface.open end
           surface.close = function() surface.open = false end
           surface.refresh = function() surface.refreshed = surface.refreshed + 1 end
@@ -224,6 +224,12 @@ local function testAPageRegistersItsGroupsAndItself()
   assertEqual(surfaces[1].open, true, 'it does once the pointer arrives')
   spec.events.focusLoss()
   assertEqual(surfaces[1].open, false, 'and stops when it leaves')
+
+  local followed
+  spec.followFocus(function(layout) followed = layout end)
+  local control = {}
+  surfaces[1].onFocus(control)
+  assertEqual(followed, control, 'the page hears which control has focus')
 end
 
 local function testAGameStartReplacesEveryPage()

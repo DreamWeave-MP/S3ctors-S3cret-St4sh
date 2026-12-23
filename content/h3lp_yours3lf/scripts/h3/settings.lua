@@ -4,6 +4,7 @@
 ---@module 'scripts.h3.settings'
 
 local storage = require 'openmw.storage'
+local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 require 'scripts.h3.ui'
@@ -11,11 +12,12 @@ local appearance = require 'scripts.h3.ui.appearance'
 local appearanceChoices = require 'scripts.h3.ui.appearanceChoices'
 local settingsPages = require 'scripts.h3.settingsPage.pages'
 
-local StrFormat, UtilVector2 = string.format, util.vector2
+local StrFormat, UiAlignment, UtilVector2 = string.format, ui.ALIGNMENT, util.vector2
 
 local SectionKey, DebugKey = 'SettingsPlayerH3UI', 'enableDebugHotkeys'
 
-local ChoiceWidth, ColorWidth, SwatchSize = 320, 140, UtilVector2(32, 20)
+local ArrowsWidth, ChoiceWidth, ColorWidth, SwatchWidth = 70, 240, 140, 32
+local FramePadding, SwatchGap = 3, 6
 
 appearance.currentThemeId()
 local Palette = appearance.morrowindPalette()
@@ -40,6 +42,7 @@ local function choiceField(key, default, renderer, name, dependsOn)
     dependsOn = dependsOn,
     get = choice.current,
     set = choice.select,
+    isDefault = function() return choice.current() == default end,
     build = function(control)
       local items, selected = choice.items(), 1
       for index = 1, #items do
@@ -50,6 +53,13 @@ local function choiceField(key, default, renderer, name, dependsOn)
         items = items,
         selected = selected,
         events = control.events,
+        -- The arrows stay where they are when the choice changes.
+        labelProps = {
+          autoSize = false,
+          size = UtilVector2(control.width - ArrowsWidth, control.height),
+          textAlignH = UiAlignment.Center,
+          textAlignV = UiAlignment.Center,
+        },
         onSelect = function(_, item) control.set(item.value) end,
       }
     end,
@@ -91,22 +101,48 @@ local function colorField(key)
     width = ColorWidth,
     get = appearance.normalizeHex,
     set = function(value, store) appearance.setColor(key, value, store) end,
+    -- The colors of a theme are its own; only the custom one has any to put back.
+    isDefault = function()
+      return appearance.currentThemeId() ~= appearance.customThemeId
+        or appearance.normalizeHex(storage.playerSection(SectionKey):get(key)) == Palette[key]
+    end,
     build = function(control)
+      local fieldWidth = control.width - SwatchWidth - SwatchGap
+
       return control.ui.row {
-        gap = 6,
+        gap = SwatchGap,
+        props = { arrange = UiAlignment.Center },
         children = {
           control.ui.image {
             resource = appearance.token 'texture.white',
-            props = { size = SwatchSize, color = appearance.color(control.value) },
+            props = {
+              size = UtilVector2(SwatchWidth, control.height),
+              color = appearance.color(control.value),
+            },
           },
-          control.ui.textInput {
-            text = control.value,
-            events = control.events,
-            onCommit = function(text)
-              local hex = appearance.normalizeHex(text)
-              if hex and hex ~= control.value then return control.set(hex) end
-              if text ~= control.value then control.redraw() end
-            end,
+          control.ui.box {
+            name = 'frame',
+            padding = FramePadding,
+            props = { size = UtilVector2(fieldWidth, control.height) },
+            children = {
+              control.ui.textInput {
+                name = 'value',
+                text = control.value,
+                events = control.events,
+                props = {
+                  autoSize = false,
+                  size = UtilVector2(
+                    fieldWidth - 2 * FramePadding,
+                    control.height - 2 * FramePadding
+                  ),
+                },
+                onCommit = function(text)
+                  local hex = appearance.normalizeHex(text)
+                  if hex and hex ~= control.value then return control.set(hex) end
+                  if text ~= control.value then control.redraw() end
+                end,
+              },
+            },
           },
         },
       }
