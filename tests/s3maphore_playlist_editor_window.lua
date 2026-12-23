@@ -618,6 +618,23 @@ local function testSettings()
   click 'actions/reset'
   assertEqual(music.BannerEnabled, false, 'and Reset puts it back')
 
+  local function help() return find('body/help').props.text end
+  assertEqual(help(), '', 'nothing is explained by itself')
+  find('h3ui_scroll_content/BannerEnabled').events.focusGain()
+  assert(help():find 'top of the screen', 'what the pointer is on is')
+  find('h3ui_scroll_content/BannerEnabled').events.focusLoss()
+  assertEqual(help(), '', 'until it leaves')
+  click 'FadeOutDuration/more'
+  assertEqual(music.FadeOutDuration, 1.5, 'a number goes up a step')
+  click 'FadeOutDuration/less'
+  click 'FadeOutDuration/less'
+  click 'FadeOutDuration/less'
+  click 'FadeOutDuration/less'
+  assertEqual(music.FadeOutDuration, 0, 'and down as far as it can')
+  Focus.focus(Focus.top(), find 'DebugEnable/value')
+  assert(help():find 'openmw.log', 'and so is what has focus')
+  click 'actions/reset'
+
   click 'groups/group4'
   assert(not find 'GlobalSilenceChance/value', 'what silence is like waits for there to be any')
   click 'GlobalSilenceToggle/value'

@@ -3,6 +3,7 @@
 
 ---The Settings view: what goes for all music, in groups, and the keys. A change counts at once.
 
+local async = require 'openmw.async'
 local input = require 'openmw.input'
 local openmwUi = require 'openmw.ui'
 local storage = require 'openmw.storage'
@@ -11,12 +12,13 @@ local util = require 'openmw.util'
 local Keys = require 'scripts.s3.music.keys'
 local SettingList = require 'scripts.s3.music.settingList'
 local Text = require 'scripts.s3.music.text'
-local Tooltip = require 'scripts.s3.music.playlistEditor.tooltip'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
-local Next, StrFormat, ToNumber, Type = next, string.format, tonumber, type
+local AsyncCallback, MathHuge, MathMax, Next, SetMetatable, StrFormat, ToNumber, Type =
+  async.callback, math.huge, math.max, next, setmetatable, string.format, tonumber, type
 
-local UtilVector2 = util.vector2
+local UiAlignment = openmwUi.ALIGNMENT
+local UtilClamp, UtilVector2 = util.clamp, util.vector2
 
 local FieldWidth = 90
 -- The keys come after the groups of settings.
@@ -46,6 +48,20 @@ local function valueOf(group, setting)
   local value = Sections[group.section]:get(setting.key)
   if value == nil then return setting.default end
   return value
+end
+
+---What says more about a setting.
+---@param setting S3maphoreSetting
+---@return string
+local function helpOf(setting) return Text(StrFormat('Setting_%s_Help', setting.key)) end
+
+---A value as it is shown and typed.
+---@param group S3maphoreSettingGroup
+---@param setting S3maphoreSetting
+---@return string
+local function shownValue(group, setting)
+  local value = valueOf(group, setting)
+  return StrFormat('%g', setting.isShare and value * 100 or value)
 end
 
 ---@param group S3maphoreSettingGroup
@@ -87,11 +103,91 @@ return function(context)
   ---@type boolean?
   local shownMusic
 
+  -- The bottom of the page says more about what the pointer is on, or else about what has focus.
+  ---@type string?, string?
+  local pointed, focused
+  ---@type table<openmw.ui.Layout, string>
+  local helpOfControl = SetMetatable({}, { __mode = 'k' })
+  local function showHelp() end
+
   local view = {}
 
   ---@return nil
   function view.reset()
-    offset, problems, picking = 0, {}, nil
+    offset, problems, picking, pointed, focused = 0, {}, nil, nil, nil
+  end
+
+  ---Follow the control that has focus.
+  ---@param layout? openmw.ui.Layout
+  ---@return nil
+  function view.onFocus(layout)
+    local help = layout and helpOfControl[layout]
+    if help == focused then return end
+    pointed, focused = nil, help
+    showHelp()
+  end
+
+  ---Explain a line while the pointer is on it or one of its controls has focus.
+  ---@param line openmw.ui.Layout
+  ---@param help string
+  ---@param controls openmw.ui.Layout[]
+  ---@return nil
+  local function explain(line, help, controls)
+    for index = 1, #controls do
+      helpOfControl[controls[index]] = help
+    end
+    line.events = {
+      focusGain = AsyncCallback(async, function()
+        pointed = help
+        showHelp()
+      end),
+      focusLoss = AsyncCallback(async, function()
+        if pointed == help then pointed = nil end
+        showHelp()
+      end),
+    }
+  end
+
+  ---The place for the explanations, with room for the longest of them.
+  ---@param ui H3UI.Scope
+  ---@param width number
+  ---@param texts string[]
+  ---@return openmw.ui.Element
+  ---@return number height
+  local function buildHelp(ui, width, texts)
+    local textSize, lines = Widgets.textSize(ui), 1
+    for index = 1, #texts do
+      lines = MathMax(lines, Widgets.lineCount(texts[index], width, textSize))
+    end
+
+    local height = lines * textSize
+    local label
+    local element, scope = ui.isolate(
+      ---@param helpUi H3UI.Scope
+      ---@return openmw.ui.Layout
+      function(helpUi)
+        label = helpUi.text {
+          name = 'help',
+          text = pointed or focused or '',
+          props = {
+            autoSize = false,
+            multiline = true,
+            size = UtilVector2(width, height),
+            textAlignH = UiAlignment.Center,
+            wordWrap = true,
+          },
+        }
+        return label
+      end
+    )
+    ---@return nil
+    function showHelp()
+      local text = pointed or focused or ''
+      if label.props.text == text then return end
+      label.props.text = text
+      scope.invalidate()
+    end
+    return element, height
   end
 
   ---@return boolean
@@ -247,14 +343,27 @@ return function(context)
     end
     local labelWidth = Widgets.widestLabel(ui, labels).size.x
 
+    ---Move a number up or down, as far as it goes.
     ---@param setting S3maphoreSetting
-    ---@return openmw.ui.LayoutOrElement
-    local function control(setting)
+    ---@param change number
+    ---@return nil
+    local function step(setting, change)
+      local least = setting.shortest and section:get(setting.shortest) or 0
+      local most = setting.longest and section:get(setting.longest) or setting.max or MathHuge
+      local value = UtilClamp(ToNumber(shownValue(group, setting)) + change, least, most)
+      problems[setting.key] = nil
+      section:set(setting.key, setting.isShare and value / 100 or value)
+      context.rebuild()
+    end
+
+    ---@param setting S3maphoreSetting
+    ---@return openmw.ui.Layout[]
+    local function controls(setting)
       local value = valueOf(group, setting)
       if setting.key == 'MusicEnabled' then shownMusic = value end
 
       if Type(value) == 'boolean' then
-        return ui.toggle {
+        local toggle = ui.toggle {
           name = 'value',
           value = value,
           onLabel = Text 'Status_On',
@@ -272,11 +381,12 @@ return function(context)
             end
           end,
         }
+        return { toggle }
       end
 
       local field = Widgets.textField(ui, {
         name = 'value',
-        value = StrFormat('%g', setting.isShare and value * 100 or value),
+        value = shownValue(group, setting),
         width = FieldWidth,
         problemWidth = 0,
         ---@param text string
@@ -288,21 +398,31 @@ return function(context)
           context.rebuildHeader()
         end,
       })
-      return field
+
+      ---@param name string
+      ---@param label string
+      ---@param change number
+      ---@return openmw.ui.Layout
+      local function stepper(name, label, change)
+        return Widgets.action(ui, {
+          name = name,
+          label = label,
+          labels = { '-', '+' },
+          onActivate = function() step(setting, change) end,
+        })
+      end
+      return { stepper('less', '-', -setting.step), field, stepper('more', '+', setting.step) }
     end
 
     sheet.open()
     for index = 1, #shown do
       local setting = shown[index]
-      sheet.line(setting.key, {
-        Widgets.helped(
-          ui,
-          labels[index],
-          labelWidth,
-          Tooltip.events(function() return Text(StrFormat('Setting_%s_Help', setting.key)) end)
-        ),
-        control(setting),
-      })
+      local parts = controls(setting)
+      local children = { Widgets.clipped(ui, labels[index], labelWidth) }
+      for part = 1, #parts do
+        children[part + 1] = parts[part]
+      end
+      explain(sheet.line(setting.key, children), helpOf(setting), parts)
     end
     sheet.close()
   end
@@ -329,34 +449,28 @@ return function(context)
         local trigger = Keys.all[index]
         local slot = trigger.slots[deviceIndex]
         local isPicking = picking ~= nil and picking.slot == slot
-        sheet.line(slot.id, {
-          Widgets.helped(
-            ui,
-            names[index],
-            nameWidth,
-            Tooltip.events(function() return Text(trigger.help) end)
-          ),
-          Widgets.action(ui, {
-            name = 'pick',
-            label = isPicking and device.prompt or Keys.slotLabel(slot) or Text 'KeyNone',
-            labels = keyLabels,
-            tone = isPicking and 'link' or nil,
-            onActivate = function()
-              picking = { slot = slot, trigger = trigger }
-              context.rebuild()
-            end,
-          }),
-          Widgets.action(ui, {
-            name = 'clear',
-            label = 'X',
-            enabled = Keys.canClear(trigger, slot),
-            onActivate = function()
-              Keys.bind(trigger, slot)
-              picking = nil
-              context.rebuild()
-            end,
-          }),
+        local pick = Widgets.action(ui, {
+          name = 'pick',
+          label = isPicking and device.prompt or Keys.slotLabel(slot) or Text 'KeyNone',
+          labels = keyLabels,
+          tone = isPicking and 'link' or nil,
+          onActivate = function()
+            picking = { slot = slot, trigger = trigger }
+            context.rebuild()
+          end,
         })
+        local clear = Widgets.action(ui, {
+          name = 'clear',
+          label = 'X',
+          enabled = Keys.canClear(trigger, slot),
+          onActivate = function()
+            Keys.bind(trigger, slot)
+            picking = nil
+            context.rebuild()
+          end,
+        })
+        local children = { Widgets.clipped(ui, names[index], nameWidth), pick, clear }
+        explain(sheet.line(slot.id, children), Text(trigger.help), { pick, clear })
       end
       sheet.close()
     end
@@ -367,11 +481,21 @@ return function(context)
   ---@return openmw.ui.LayoutOrElement[]
   function view.buildBody(ui, size)
     shownMusic, problems = nil, {}
-    local sheet = Widgets.sheet(ui, size)
+    local helps = {}
+    local group = SettingList[open]
+    for index = 1, group and #group.settings or 0 do
+      helps[index] = helpOf(group.settings[index])
+    end
+    for index = 1, group and 0 or #Keys.all do
+      helps[index] = Text(Keys.all[index].help)
+    end
+    local help, helpHeight = buildHelp(ui, size.x, helps)
+
+    local sheet = Widgets.sheet(ui, UtilVector2(size.x, size.y - helpHeight - Widgets.Gap))
     if open == KeysGroup then
       addKeys(ui, sheet)
     else
-      addSettings(ui, sheet, SettingList[open])
+      addSettings(ui, sheet, group)
     end
     return {
       sheet.build {
@@ -381,6 +505,7 @@ return function(context)
         ---@return nil
         onScroll = function(value) offset = value end,
       },
+      help,
     }
   end
 

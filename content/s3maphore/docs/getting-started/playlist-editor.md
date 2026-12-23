@@ -95,7 +95,7 @@ If S3maphore could not use a playlist file, **Problems** is at the top of that l
 
 ## Settings
 
-**Settings** holds what goes for all music. Pick a group on the left. A change counts at once, and is kept for every character. Rest the pointer on a name to read what it does. **Reset** puts the open group back to how it came.
+**Settings** holds what goes for all music. Pick a group on the left. A change counts at once, and is kept for every character. What the pointer is on, or the control you moved to, is explained at the bottom. A number can be typed, or changed with **-** and **+**. **Reset** puts the open group back to how it came.
 
 To change a key, click it under **Keys** and press the new one; `Escape` leaves it as it was. **X** takes a key away. The key that opens the window can only be taken away while a controller button does the same.
 

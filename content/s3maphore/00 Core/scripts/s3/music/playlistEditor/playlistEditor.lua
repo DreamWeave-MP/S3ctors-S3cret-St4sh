@@ -899,6 +899,11 @@ local function mount()
   surface = base.surface {
     onCancel = cancel,
     onIntent = onIntent,
+    ---@param layout? openmw.ui.Layout
+    ---@return nil
+    onFocus = function(layout)
+      if view == SettingsView then settings.onFocus(layout) end
+    end,
     ---@param device H3UI.InputBindingDevice
     ---@param button integer
     ---@return boolean

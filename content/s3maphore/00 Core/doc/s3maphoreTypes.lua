@@ -311,6 +311,7 @@ tes3 = tes3
 ---@field cancel fun(): boolean Stops waiting for a key. False when it was not.
 ---@field follow fun() Called every frame.
 ---@field isPickingKey fun(): boolean Whether the next key or button, or the one pressed just now, is to be bound.
+---@field onFocus fun(layout?: openmw.ui.Layout) Follows the control that has focus.
 ---@field onPress fun(device: H3UI.InputBindingDevice, button: integer): boolean Takes the key or button it waits for.
 ---@field reset fun()
 
@@ -351,7 +352,7 @@ tes3 = tes3
 ---@field build fun(options: S3maphorePlaylistEditorSheetOptions): openmw.ui.Layout
 ---@field bottom fun(): number How far down the next thing goes.
 ---@field close fun() Ends the card opened last.
----@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean, height?: number)
+---@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean, height?: number): openmw.ui.Layout
 ---@field open fun(indent?: number, lineGap?: number) Starts a card around what comes next.
 ---@field paragraph fun(name: string, text: string, tone?: string) Text over as many lines as it needs.
 ---@field copyText fun(name: string, text: string) A line of text to select and copy.
@@ -763,6 +764,7 @@ tes3 = tes3
 ---@field max number? The most that can be entered. Nothing can be below 0.
 ---@field needs string? The setting that has to be on for it to matter.
 ---@field shortest string? The setting it must not go under.
+---@field step number? How far one press moves a number, as it is shown.
 
 ---@class S3maphoreSettingGroup
 ---@field name string The message it is called by.

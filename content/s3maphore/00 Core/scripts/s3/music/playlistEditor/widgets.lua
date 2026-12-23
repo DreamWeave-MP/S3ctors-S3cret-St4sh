@@ -254,7 +254,7 @@ function Widgets.sheet(ui, size)
   ---@param children openmw.ui.LayoutOrElement[]
   ---@param centered? boolean
   ---@param height? number For children that are taller than a line.
-  ---@return nil
+  ---@return openmw.ui.Layout
   function sheet.line(name, children, centered, height)
     height = MathMax(height or 0, LineHeight)
     local layout = Widgets.line(ui, {
@@ -267,6 +267,7 @@ function Widgets.sheet(ui, size)
     layout.props.position = UtilVector2(centered and 0 or left, nextTop())
     lines[#lines + 1] = layout
     bottom = bottom + height
+    return layout
   end
 
   ---Text over as many lines as it needs.
@@ -384,20 +385,6 @@ function Widgets.clipped(ui, text, width, tone)
       align = UiAlignment.Center,
     },
     children = { ui.text { text = text, tone = tone } },
-  }
-end
-
----The name of something, that says more while the pointer is on it.
----@param ui H3UI.Scope
----@param text string
----@param width number
----@param events table<string, openmw.async.Callback>
----@return openmw.ui.Layout
-function Widgets.helped(ui, text, width, events)
-  return ui.text {
-    text = text,
-    props = { autoSize = false, size = UtilVector2(width, Widgets.textSize(ui)) },
-    events = events,
   }
 end
 
