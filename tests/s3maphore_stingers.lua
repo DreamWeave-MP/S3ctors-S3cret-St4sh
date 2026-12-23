@@ -51,6 +51,11 @@ local function play(playlists, options)
       modules['openmw.core'].dialogue = { journal = { records = world.records } }
       modules['openmw.core'].factions = { records = {} }
       modules['openmw.interfaces'].s3.lf.cellsVisited = options.visited
+      local sendGlobalEvent = modules['openmw.core'].sendGlobalEvent
+      modules['openmw.core'].sendGlobalEvent = function(name, data)
+        if name ~= 'S3maphoreCellsVisited' then return sendGlobalEvent(name, data) end
+        require 'scripts.s3.music.visitedPlaces'(data)
+      end
 
       local player = modules['openmw.self'].type
       player.isDead = function() return world.dead == true end
@@ -207,11 +212,25 @@ local function testOldSaves()
     visited = {
       ['balmora, guild of mages'] = true,
       ['Esm3ExteriorCell:-3:-2'] = true,
+      ['Esm3ExteriorCell:-2:-9'] = true,
+      ['Esm3ExteriorCell:40:40'] = true,
     },
   })
+  local outdoors = { [-3] = 'Balmora', [-2] = 'Seyda Neen', [5] = '' }
+  package.loaded['openmw.world'] = {
+    getCellById = function(id)
+      local name = outdoors[tonumber(id:match ':(-?%d+):')]
+      return { name = assert(name, 'no such cell') }
+    end,
+  }
+  package.loaded['openmw.self'].object = {
+    sendEvent = function(_, name, data) world.game.script.eventHandlers[name](data) end,
+  }
   world.game.start()
   world.enter 'Balmora'
   assertEqual(world.heard(), '', 'the player was in a house there before')
+  world.enter 'Seyda Neen'
+  assertEqual(world.heard(), '', 'and only ever outdoors here')
   world.enter 'Vivec, Arena'
   assertEqual(#world.sounds, 1, 'a place that is new')
 end

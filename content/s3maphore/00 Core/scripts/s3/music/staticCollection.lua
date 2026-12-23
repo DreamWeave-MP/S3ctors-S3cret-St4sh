@@ -3,6 +3,7 @@
 local IsHostile = require 'scripts.s3.isHostile'
 local clear = require 'scripts.s3.clear'
 local szudzik = require 'scripts.s3.szudzik'
+local tellVisitedPlaces = require 'scripts.s3.music.visitedPlaces'
 
 local Ceil, CoCreate, CoResume, CoStatus, CoYield, Error, Max, Min, Next, Pairs, Print, StrFind, StrFormat, StrGsub, StrLower, tableConcat =
   math.ceil,
@@ -801,5 +802,7 @@ return {
       GlobalKillCounts.TotalKills = (GlobalKillCounts.TotalKills or 0) + 1
       StorageSet(PresenceSection, 'GlobalKillCounts', GlobalKillCounts)
     end,
+
+    S3maphoreCellsVisited = tellVisitedPlaces,
   },
 }

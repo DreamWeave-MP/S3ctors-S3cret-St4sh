@@ -236,14 +236,31 @@ function Stingers.update(dt)
   end
 end
 
+---Places the player has been to are no discovery.
+---@param cellNames string[]
+---@return nil
+function Stingers.remember(cellNames)
+  for index = 1, #cellNames do
+    local place = placeOf(cellNames[index])
+    if place then places[place] = true end
+  end
+end
+
 ---Take note of what is already the case, which is nothing new to the player.
 ---@return nil
 local function begin()
   if not wasSaved then
-    -- A game from before there were stingers. The cells outdoors do not say where they are.
+    -- A game from before there were stingers. What the cells outdoors are called has to be asked.
+    local outdoors = {}
     for cellId in next, Interfaces.s3.lf.cellsVisited or {} do
-      local place = not StrFind(cellId, '^Esm3ExteriorCell') and placeOf(cellId)
-      if place then places[place] = true end
+      if StrFind(cellId, '^Esm3ExteriorCell') then
+        outdoors[#outdoors + 1] = cellId
+      else
+        Stingers.remember { cellId }
+      end
+    end
+    if #outdoors > 0 then
+      core.sendGlobalEvent('S3maphoreCellsVisited', { gameSelf.object, outdoors })
     end
   end
 

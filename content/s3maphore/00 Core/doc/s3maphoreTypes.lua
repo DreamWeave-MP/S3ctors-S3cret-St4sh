@@ -621,6 +621,11 @@ tes3 = tes3
 ---@class S3maphoreStingersSave
 ---@field places table<string, true>? The places the player has found.
 
+---What the global script is asked for the names of: the player, and the IDs of cells they were in.
+---@class S3maphoreVisitedCellsRequest
+---@field [1] openmw.GObject
+---@field [2] string[]
+
 ---@alias S3maphorePlaylistTier
 ---| 'Special'
 ---| 'Battle'

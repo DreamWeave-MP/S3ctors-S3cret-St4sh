@@ -773,6 +773,8 @@ local scriptInterface = {
     ---@param eventData { trigger: string }
     S3maphoreStinger = function(eventData) Stingers.play(eventData.trigger) end,
 
+    S3maphorePlacesVisited = Stingers.remember,
+
     S3maphoreSetDeathTrack = MusicManager.setDeathTrack,
 
     S3maphoreResetDeathTrack = MusicManager.resetDeathTrack,
