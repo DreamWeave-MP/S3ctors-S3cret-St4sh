@@ -77,6 +77,10 @@ storedPresence = {
   byType = aggregate.byType,
   byContentFile = aggregate.byContentFile,
   staticContentFiles = aggregate.staticContentFiles,
+  placements = {
+    { id = 'one', recordId = 'marker', scale = 1, x = 1, y = 2, z = 3 },
+    { id = 'two', recordId = 'marker', scale = 2, x = 4, y = 5, z = 6 },
+  },
   currentExteriorCellObjects = center,
   cellHasHostileActors = false,
   areaHasHostileActors = true,
@@ -137,5 +141,17 @@ local eventCount = #events
 presenceCallback(nil, 'player')
 assert(PlaylistState.objectsByRecord == aggregate.byRecord, 'stale presence must be ignored')
 assert(#events == eventCount, 'stale presence must not emit an update event')
+
+local Placements = require 'scripts.s3.music.placements'
+assert(#Placements.of 'marker' == 2, 'placements by record')
+assert(#Placements.of 'nothing' == 0, 'a record nobody placed')
+
+assert(Placements.takeRequest() == nil, 'nothing to ask for')
+Placements.watch 'Marker'
+assert(Placements.isStale(), 'a new record has to be looked for')
+local request = Placements.takeRequest()
+assert(request and #request == 1 and request[1] == 'marker', 'by its ID in lower case')
+Placements.watch 'marker'
+assert(not Placements.isStale(), 'and only once')
 
 print 'S3maphore playlist state scope tests passed'

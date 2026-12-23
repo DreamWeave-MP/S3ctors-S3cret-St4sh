@@ -39,7 +39,7 @@ assert(tiers[1].name == 'Special' and tiers[count].name == 'Never', 'the winner 
 for index = 2, count do
   assert(tiers[index - 1].value < tiers[index].value, 'tiers are out of order')
 end
-assert(#scale.tiers 'Battle' == 2, 'a category has only its own tiers')
+assert(#scale.tiers 'Battle' == 3, 'a category has only its own tiers')
 
 splits(699, 'CellMatch', -1)
 splits(601, 'Tileset', 1)
@@ -48,8 +48,8 @@ splits(650, 'CellMatch', -50)
 splits(699.5, 'CellMatch', -0.5)
 splits(0, 'Special', -50)
 -- The nearest number is in another category, where the playlist is not.
-splits(201, 'TimeOfDay', -99)
-splits(51, 'BattleMod', -139)
+splits(201, 'Marker', -49)
+splits(51, 'BattleMarker', -99)
 
 for priority = -20, 1000 do
   local tier, away = scale.split(priority)

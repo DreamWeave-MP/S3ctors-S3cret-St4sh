@@ -417,8 +417,11 @@ tes3 = tes3
 ---@field TIME_MAP TimeMap
 ---@field INTERRUPT InterruptModes
 ---@field STATE_FLAGS StateChangedFlags
----@field currentPlaylist S3maphorePlaylist?
+---@field chosenPlaylist S3maphorePlaylist? The playlist that won, which decides what may interrupt it.
+---@field currentPlaylist S3maphorePlaylist? The playlist the track is from: the one that won, or one it borrows from.
 ---@field currentTrack string?
+---@field deckFor fun(priority: number): S3maphorePlaylist[]
+---@field forgetPlayback fun()
 ---@field desiredPlaylist S3maphorePlaylist? What the playlists are to play next, or go on playing.
 ---@field finishedPlaylists table<S3maphorePlaylist, boolean> Playlists that played their one track and are off until the next load.
 ---@field forceSkip boolean
@@ -570,6 +573,11 @@ tes3 = tes3
 ---@field silenceBetweenTracks PlaylistSilenceParams?
 ---@field exclusions S3maphorePlaylistExclusions?
 
+---@alias S3maphorePlaylistTier
+---| 'Special'
+---| 'Battle'
+---| 'Explore'
+
 ---@class S3maphorePlaylistExclusions
 ---@field playlists string[]? list of subdirectories to ignore when constructing a playlist. the `music/` prefix is inferred, so this field works the same way as playlist IDs.
 ---@field tracks string[]? explicit list of tracks to ignore when constructing a playlist. the `music/` prefix is inferred, so this field works the same way as playlist IDs.
@@ -603,6 +611,7 @@ tes3 = tes3
 ---@field playbackEpoch integer? Playback generation for rejecting stale deferred track changes.
 ---@field playlistId string
 ---@field reason S3maphoreStateChangeReason
+---@field sourcePlaylistId string? The playlist the track is from, which is another one when `playlistId` borrowed it.
 ---@field trackName string VFS path of the track being played
 
 ---@class S3maphorePlayback
@@ -669,6 +678,50 @@ tes3 = tes3
 ---@field byType table<string, number>
 ---@field byContentFile table<string, number>
 ---@field staticContentFiles string[]
+---@field placements S3maphorePlacement[] The objects of watched records.
+
+---Where an object of a watched record is.
+---@class S3maphorePlacement
+---@field id string
+---@field recordId string
+---@field scale number
+---@field x number
+---@field y number
+---@field z number
+
+---What the player asks the global script for: the player, the cell they came from, the generation of
+---the request, and every record to look for the objects of when those changed.
+---@class S3maphorePresenceRequest
+---@field [1] openmw.GObject
+---@field [2] string?
+---@field [3] integer
+---@field [4] string[]?
+
+---@class S3maphoreStateWatcher
+---@field update fun(dt: number): S3maphoreStateChangedFlag? Its flag when something changed.
+
+---Playlists that do not come from a file in Playlists/.
+---@class S3maphorePlaylistSource
+---@field name string What is said to be loading.
+---@field playlists fun(): S3maphoreSourcedPlaylist[]
+
+---A folder inside of a music folder that plays under a condition of its own.
+---@class S3maphoreFolderLayer
+---@field name string In lower case.
+---@field condition S3maphoreConditionNode Asked besides the condition of the music folder.
+
+---@class S3maphoreFolderPlaylistOptions
+---@field id string
+---@field folder string Below music/.
+---@field condition S3maphoreConditionNode When any of its songs may play.
+---@field priority number Of the songs right in the folder. Each layer takes a number below it.
+---@field battlePriority number Of the songs in `combat`.
+---@field layers S3maphoreFolderLayer[]? The first that applies wins. Day and night when left out.
+
+---@class S3maphoreSourcedPlaylist
+---@field origin string Where it comes from, for a problem to name.
+---@field owner string What edits of it are saved under, which must not change between two starts.
+---@field playlist S3maphorePlaylist
 
 ---@class ExteriorCellData
 ---@field ids string[]
@@ -680,6 +733,7 @@ tes3 = tes3
 ---@field byType table<string, number>
 ---@field byContentFile table<string, number>
 ---@field staticContentFiles string[]
+---@field placements S3maphorePlacement[] The objects of watched records, in every cell that is looked through.
 ---@field currentExteriorCellObjects CellObjectPresence? Object projection for the current exterior cell
 ---@field nearestRegion string?
 ---@field cellHasHostileActors boolean

@@ -115,11 +115,7 @@ end
 ---@return nil
 function Player.record(song)
   local current = history[position]
-  if
-    current
-    and current.trackName == song.trackName
-    and current.playlistId == song.playlistId
-  then
+  if current and current.trackName == song.trackName and current.playlistId == song.playlistId then
     return
   end
 

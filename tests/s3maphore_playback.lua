@@ -165,6 +165,175 @@ local function testBorrowing()
   assertEqual(#listen(game, 1) > 0, true, 'nor does one that is missing')
 end
 
+---A playlist that borrows is still the one that plays.
+---@return nil
+local function testBorrowedSongIsLeftAlone()
+  local switches = { other = false }
+  package.loaded['test.switches'] = switches
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = playlist(
+        'Lender',
+        [[priority = 900, interruptMode = INTERRUPT.Never,
+          tracks = { 'music/lent one.mp3', 'music/lent two.mp3' }]]
+      ),
+      ['playlists/b.lua'] = playlist(
+        'Borrower',
+        [[priority = 500, tracks = { 'music/own.mp3' },
+          fallback = { playlistChance = 1, playlists = { 'Lender' } }]]
+      ),
+      ['playlists/c.lua'] = [[local switches = require 'test.switches'
+        return { { id = 'Other', priority = 400, tracks = { 'music/other.mp3' },
+          isValidCallback = function() return switches.other end } }]],
+    },
+  }
+  local change
+  local manager = require 'scripts.s3.music.musicManager'
+  manager.addTrackChangedHandler(
+    function(eventData)
+      change = { playlistId = eventData.playlistId, source = eventData.sourcePlaylistId }
+    end
+  )
+  game.start()
+  assert(game.music.track:find('music/lent', 1, true), 'the song is borrowed')
+  assertEqual(change.playlistId, 'Borrower', 'it plays for the playlist that won')
+  assertEqual(change.source, 'Lender', 'and is known to come from another')
+
+  -- Another playlist wins and loses again before anything could change.
+  local played = #game.music.played
+  switches.other = true
+  game.script.eventHandlers.S3maphoreStateChanged(1)
+  switches.other = false
+  game.script.eventHandlers.S3maphoreStateChanged(1)
+  game.tick(10)
+  assertEqual(#game.music.played, played, 'a borrowed song is not cut off for its own playlist')
+
+  switches.other = true
+  game.script.eventHandlers.S3maphoreStateChanged(1)
+  game.tick(10)
+  assertEqual(game.music.track, 'music/other.mp3', 'whom it borrowed from does not protect it')
+end
+
+---@return nil
+local function testMissingLenderIsReported()
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = playlist(
+        'Borrower',
+        [[priority = 500, tracks = { 'music/own.mp3' },
+          fallback = { playlistChance = 1, playlists = { 'Nobody' } }]]
+      ),
+    },
+  }
+  game.start()
+  assertEqual(game.music.track, 'music/own.mp3', 'the playlist still plays')
+
+  local problems = require('scripts.s3.music.loadProblems').all()
+  assertEqual(#problems, 1, 'a playlist that is not there is a problem')
+  assertEqual(problems[1].file, 'playlists/a.lua', 'of the file that asks for it')
+  assert(problems[1].reason:find('Nobody', 1, true), 'which is named')
+end
+
+---@return nil
+local function testPlaylistsWithoutAFile()
+  local function sourced(id, fields)
+    local result = { id = id, isValidCallback = function() return true end }
+    for key, value in next, fields do
+      result[key] = value
+    end
+    return { origin = 'a book', owner = 'book:1', playlist = result }
+  end
+  local game = boot {
+    plays = true,
+    playlists = { ['playlists/a.lua'] = Explore },
+    modules = {
+      ['scripts.s3.music.playlistSources'] = {
+        {
+          name = 'books',
+          playlists = function()
+            return {
+              sourced('Explore', { priority = 1, tracks = { 'music/wrong.mp3' } }),
+              sourced('Broken', {}),
+              sourced('Written', { priority = 500, tracks = { 'music/written.mp3' } }),
+            }
+          end,
+        },
+        { name = 'nothing', playlists = function() error 'cannot be read' end },
+      },
+    },
+  }
+  game.start()
+  assertEqual(game.music.track, 'music/written.mp3', 'it plays like any other')
+
+  local manager = require 'scripts.s3.music.musicManager'
+  assertEqual(
+    manager.registeredPlaylists.Explore.tracks[1],
+    'music/explore.mp3',
+    'a file comes before what has no file'
+  )
+  local origins = {}
+  for _, problem in next, require('scripts.s3.music.loadProblems').all() do
+    origins[#origins + 1] = problem.file
+  end
+  assertEqual(table.concat(origins, ', '), 'a book, nothing', 'problems name where it is from')
+end
+
+---@return nil
+local function testEveryHourCounts()
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = Explore,
+      ['playlists/b.lua'] = [=[return { { id = 'Night', priority = 400,
+        tracks = { 'music/night.mp3' },
+        isValidCallback = function() return require('openmw.core').getGameTime() >= 20 * 3600 end } }]=],
+    },
+  }
+  game.clock.hour = 19
+  game.start()
+  game.tick(10)
+  assertEqual(game.music.track, 'music/explore.mp3', 'not yet')
+  game.clock.hour = 20
+  game.tick(10)
+  assertEqual(game.music.track, 'music/night.mp3', 'also at an hour that ends no part of the day')
+end
+
+---@return nil
+local function testStateWatchers()
+  local switches = { near = false }
+  package.loaded['test.switches'] = switches
+  local flag
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = Explore,
+      ['playlists/b.lua'] = [[local switches = require 'test.switches'
+        return { { id = 'Near', priority = 400, tracks = { 'music/near.mp3' },
+          isValidCallback = function() return switches.near end } }]],
+    },
+    modules = {
+      ['scripts.s3.music.stateWatchers'] = {
+        {
+          update = function()
+            local result = flag
+            flag = nil
+            return result
+          end,
+        },
+      },
+    },
+  }
+  game.start()
+  switches.near = true
+  game.tick(10)
+  assertEqual(game.music.track, 'music/explore.mp3', 'nothing said that something changed')
+  flag = 16
+  game.tick(10)
+  assertEqual(game.music.track, 'music/near.mp3', 'the playlists are asked again')
+end
+
 ---@return nil
 local function testBannerNamesEverything()
   local banner = { layout = { props = {}, content = { { props = {} } } }, update = function() end }
@@ -443,6 +612,11 @@ testWithoutRepeating()
 testShuffleNeverRepeats()
 testSkipGoesOverSilence()
 testBorrowing()
+testBorrowedSongIsLeftAlone()
+testMissingLenderIsReported()
+testPlaylistsWithoutAFile()
+testEveryHourCounts()
+testStateWatchers()
 testBannerNamesEverything()
 testMusicFolderIsImplied()
 testMusicFilesOnly()

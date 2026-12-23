@@ -1,0 +1,8 @@
+---@module 'doc.s3maphoreTypes'
+---@omw-context player
+
+---What a rule has to know before it is asked for the first time, such as which objects to look for.
+---Each is called with the arguments of its rule whenever a condition that has it is compiled.
+
+---@type table<string, fun(...: any)>
+return {}

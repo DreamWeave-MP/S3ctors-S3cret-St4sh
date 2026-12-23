@@ -45,11 +45,12 @@ S3maphorePlaybackChangeEventData = {
     playbackEpoch?: integer,
     playlistId: string,
     reason: S3maphoreStateChangeReason,
+    sourcePlaylistId?: string,
     trackName: string,
 }
 ```
 
-Emitted when S3maphore accepts a normal or special track change. `trackName` is the VFS path. `playlistId` identifies the playlist that supplied the track. `fadeOut` is the requested transition duration.
+Emitted when S3maphore accepts a normal or special track change. `trackName` is the VFS path. `playlistId` identifies the playlist that plays. For normal changes, `sourcePlaylistId` identifies the playlist the track is from: another one when the playlist borrowed it through its `fallback`. `fadeOut` is the requested transition duration.
 
 For normal changes, `cellId` and `playbackEpoch` describe the request generation. Treat them as read-only metadata; consumers that defer work can use them to reject stale events. Special-track events do not necessarily carry normal playback sequencing fields.
 
@@ -138,7 +139,7 @@ The payload is an integer bitmask. It requests playlist reevaluation after one o
 
 | Flag | Value |
 | --- | ---: |
-| `S3maphore.const.STATE_FLAGS.TOD` | `1` |
+| `S3maphore.const.STATE_FLAGS.TOD`, every hour of the game | `1` |
 | `S3maphore.const.STATE_FLAGS.MOVEMENT` | `2` |
 | `S3maphore.const.STATE_FLAGS.SPELL_SCHOOL` | `4` |
 | `S3maphore.const.STATE_FLAGS.STANCE` | `8` |

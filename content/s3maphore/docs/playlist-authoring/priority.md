@@ -17,8 +17,10 @@ You do not need to memorize the numbers. Start with a named `PlaylistPriority` v
 | Value | Number | Typical use |
 | --- | ---: | --- |
 | `PlaylistPriority.Special` | `50` | One-shot, quest, boss, or other deliberate special music. |
+| `PlaylistPriority.BattleMarker` | `150` | Combat music of a place with a music marker. |
 | `PlaylistPriority.BattleMod` | `190` | Modded or more specific combat music. |
 | `PlaylistPriority.BattleVanilla` | `200` | Vanilla-style combat music. |
+| `PlaylistPriority.Marker` | `250` | Music of a place with a music marker. |
 | `PlaylistPriority.TimeOfDay` | `300` | Music selected by time of day. |
 | `PlaylistPriority.MerchantType` | `350` | Music tied to nearby merchant services. |
 | `PlaylistPriority.Class` | `375` | Music tied to an actor class or similar category. |

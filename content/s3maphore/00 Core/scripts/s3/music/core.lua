@@ -32,9 +32,9 @@ local Keys = require 'scripts.s3.music.keys'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
+local Placements = require 'scripts.s3.music.placements'
 local PlaylistLoading = require 'scripts.s3.music.playlistLoader'
 local PlaylistModule = require 'scripts.s3.music.playlistRules'
-local PlaylistPriority = require 'doc.playlistPriority'
 local PlaylistState, updateCellMetadata, refreshObjectPresenceScope =
   require 'scripts.s3.music.playlistState'
 local Player = require 'scripts.s3.music.player'
@@ -42,6 +42,7 @@ local PlaylistCatalog = require 'scripts.s3.music.playlistCatalog'
 local PlaylistEditor = require 'scripts.s3.music.playlistEditor'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
+local StateWatchers = require 'scripts.s3.music.stateWatchers'
 local Text = require 'scripts.s3.music.text'
 local TrackSelection = require 'scripts.s3.music.trackSelection'
 local musicUtil = require 'scripts.s3.music.util'
@@ -84,6 +85,7 @@ local CollisionEnabled, IsDead, IsSoundEnabled, IsMusicPlaying, IsSwimming, Send
   types.Actor.getSelectedSpell,
   types.Actor.getStance
 
+local Floor = math.floor
 local ActiveEffects, LevitateEffect =
   types.Actor.activeEffects(self), core.magic.EFFECT_TYPE.Levitate
 local GetMagicEffect = ActiveEffects.getEffect
@@ -91,9 +93,13 @@ local GetMagicEffect = ActiveEffects.getEffect
 local lastSelectedSpell, lastStance = GetSelectedSpell(self), GetStance(self)
 local lastSpellSchool = lastSelectedSpell and Magic:getSpellSchool(lastSelectedSpell)
 
+---@type integer?
+local lastHour
 local resolverDirty, didTransition, waitingOnPresence, wasExterior = false, false, true, false
 local journalDirty = false
 local presenceGeneration, playbackEpoch = 0, 0
+---@type string?
+local previousCellId
 
 ---@type QueuedEvent
 local queuedEvent = {
@@ -130,11 +136,17 @@ local function clearQueuedData()
   queuedEvent.name = ''
 end
 
+---@param oldCellId string?
+---@return nil
 local function requestPresence(oldCellId)
+  previousCellId = oldCellId
   presenceGeneration = presenceGeneration + 1
   playbackEpoch = playbackEpoch + 1
   waitingOnPresence = true
-  SendGlobalEvent('S3maphoreUpdatePresence', { self.object, oldCellId, presenceGeneration })
+  SendGlobalEvent(
+    'S3maphoreUpdatePresence',
+    { self.object, oldCellId, presenceGeneration, Placements.takeRequest() }
+  )
 end
 
 -- The engine still starts a song that waits for another to fade out after the music was stopped. Only
@@ -157,6 +169,7 @@ local function announceTrack(playlist)
   TrackChangeData.cellId = self.cell.id
   TrackChangeData.playbackEpoch = playbackEpoch
   TrackChangeData.playlistId = playlist.id
+  TrackChangeData.sourcePlaylistId = MusicManager.currentPlaylist.id
   TrackChangeData.trackName = MusicManager.currentTrack
   TrackChangeData.reason = MusicManager.STATE.TrackChanged
 
@@ -181,7 +194,8 @@ Player.connect {
     playbackEpoch = playbackEpoch + 1
     SilenceManager.time = 0
     MusicManager.forceSkip = false
-    MusicManager.currentPlaylist, MusicManager.currentTrack = playlist, song.trackName
+    MusicManager.chosenPlaylist, MusicManager.currentPlaylist = playlist, playlist
+    MusicManager.currentTrack = song.trackName
     PlaybackParams.fadeOut = playlist.fadeOut or MusicSettings.FadeOutDuration
     announceTrack(playlist)
     StateMachine:transition 'update_playlist_state'
@@ -205,8 +219,12 @@ StateMachine:state('update_playlist_state', function(dt)
   if dt == 0 then return StateMachine:jump 'handle_playback' end
 
   local oldTod, newTod = PlaylistState.playlistTimeOfDay, MusicManager.playlistTimeOfDay()
-  local TODChanged = oldTod and oldTod ~= newTod
   PlaylistState.playlistTimeOfDay = newTod
+
+  -- Rules can ask for any hour, not only for the part of the day.
+  local hour = Floor(core.getGameTime() / 3600)
+  local TODChanged = lastHour and lastHour ~= hour or oldTod and oldTod ~= newTod
+  lastHour = hour
 
   local wasMoving, controls = PlaylistState.movementMode, self.controls
   if
@@ -246,9 +264,16 @@ StateMachine:state('update_playlist_state', function(dt)
   local stanceChanged = lastStance ~= currentStance
   lastStance = currentStance
 
-  if TODChanged or movementChanged or spellSchoolChanged or stanceChanged then
+  -- A condition that was edited can ask for objects that nobody looked for yet.
+  if Placements.isStale() and not waitingOnPresence then requestPresence(previousCellId) end
+
+  local flags = 0
+  for index = 1, #StateWatchers do
+    flags = flags + (StateWatchers[index].update(dt) or 0)
+  end
+
+  if TODChanged or movementChanged or spellSchoolChanged or stanceChanged or flags > 0 then
     queuedEvent.name = 'S3maphoreStateChanged'
-    local flags = 0
     if TODChanged then flags = flags + MusicManager.STATE_FLAGS.TOD end
     if movementChanged then flags = flags + MusicManager.STATE_FLAGS.MOVEMENT end
     if spellSchoolChanged then flags = flags + MusicManager.STATE_FLAGS.SPELL_SCHOOL end
@@ -272,29 +297,24 @@ local function realResolvePlaylist()
   resolverDirty = true
 end
 
---- Validate all registered playlists' fallback references after loading completes.
---- Strips unregistered fallback playlist IDs and logs each removal so mod authors
---- can detect configuration errors immediately rather than at track-selection time.
-local function validatePlaylistReferences()
-  local dirty = false
-  for playlistId, playlist in next, MusicManager.registeredPlaylists do
-    local fallback = playlist.fallback
-    if fallback and fallback.playlists then
-      for i = #fallback.playlists, 1, -1 do
-        local fallbackId = fallback.playlists[i]
-        if not MusicManager.registeredPlaylists[fallbackId] then
-          musicUtil.debugLog(
-            'Removed unregistered fallback playlist "%s" from "%s"\'s fallback list.',
-            fallbackId,
-            playlistId
-          )
-          Remove(fallback.playlists, i)
-          dirty = true
+---Drop every playlist to borrow from that is not there, and report it to whoever wrote the file.
+---@return nil
+local function dropMissingLenders()
+  local ids = PlaylistCatalog.ids()
+  for idIndex = 1, #ids do
+    local id = ids[idIndex]
+    local playlist, source = MusicManager.registeredPlaylists[id], PlaylistCatalog.source(id)
+    local lenders = playlist and playlist.fallback and playlist.fallback.playlists or {}
+    for index = #lenders, 1, -1 do
+      local lender = lenders[index]
+      if not MusicManager.registeredPlaylists[lender] then
+        Remove(lenders, index)
+        if source then
+          LoadProblems.add(source.owner, Text('LenderMissing', { lender = lender, playlist = id }))
         end
       end
     end
   end
-  if dirty then musicUtil.debugLog 'Fallback reference cleanup completed.' end
 end
 
 ---Tell the player that a playlist file has a mistake in it, and what to press for more.
@@ -350,8 +370,7 @@ StateMachine:state('init_player', function()
           SendEvent(self, 'S3maphoreMusicStopped', queuedEvent.data)
         end
 
-        MusicManager.currentPlaylist = nil
-        MusicManager.currentTrack = nil
+        MusicManager.forgetPlayback()
         MusicManager.desiredPlaylist, resolverDirty = nil, false
         playbackEpoch = playbackEpoch + 1
       end
@@ -371,11 +390,14 @@ StateMachine:state('init_player', function()
 
   presenceGeneration = presenceGeneration + 1
   playbackEpoch = playbackEpoch + 1
-  SendGlobalEvent('S3maphoreInitializationComplete', { self.object, nil, presenceGeneration })
+  SendGlobalEvent(
+    'S3maphoreInitializationComplete',
+    { self.object, nil, presenceGeneration, Placements.takeRequest() }
+  )
 
   updateCellMetadata()
 
-  validatePlaylistReferences()
+  dropMissingLenders()
   announceProblems()
 
   musicUtil.debugLog 'Coroutine load complete, initializing cell presence'
@@ -407,8 +429,7 @@ StateMachine:state('handle_playback', function()
     if not MusicManager.desiredPlaylist then
       if musicPlaying then stopStream() end
 
-      MusicManager.currentPlaylist = nil
-      MusicManager.currentTrack = nil
+      MusicManager.forgetPlayback()
 
       clearQueuedData()
       queuedEvent.data.reason = MusicManager.STATE.NoPlaylist
@@ -416,23 +437,20 @@ StateMachine:state('handle_playback', function()
       return
     end
 
+    local chosen = MusicManager.chosenPlaylist
     if
-      MusicManager.desiredPlaylist ~= MusicManager.currentPlaylist
-      and TrackSelection.canSwitchPlaylist(
-        MusicManager.currentPlaylist,
-        MusicManager.desiredPlaylist
-      )
+      MusicManager.desiredPlaylist ~= chosen
+      and TrackSelection.canSwitchPlaylist(chosen, MusicManager.desiredPlaylist)
     then
       MusicManager.forceSkip = true
-    elseif MusicManager.desiredPlaylist ~= MusicManager.currentPlaylist and didTransition then
+    elseif MusicManager.desiredPlaylist ~= chosen and didTransition then
       local isExterior = PlaylistState.cellIsExterior
       local friendlyEnter = not PlaylistState.cellHasHostileActors
       local hostileEnter = PlaylistState.cellHasHostileActors
 
       local overworldCross = wasExterior
         and isExterior
-        and MusicManager.desiredPlaylist.priority
-          < (MusicManager.currentPlaylist and MusicManager.currentPlaylist.priority or 1000)
+        and MusicManager.desiredPlaylist.priority < (chosen and chosen.priority or 1000)
 
       if
         (MusicSettings.ForcePlaylistChangeOnFriendlyExteriorTransition and friendlyEnter)
@@ -458,15 +476,14 @@ StateMachine:state('handle_playback', function()
 
   MusicManager.forceSkip = false
 
-  local target = MusicManager.desiredPlaylist or MusicManager.currentPlaylist
+  local target = MusicManager.desiredPlaylist or MusicManager.chosenPlaylist
   if not target then return end
 
   if MusicManager.finishedPlaylists[target] then
     MusicManager.finishedPlaylists[target] = nil
     target.active = false
     MusicManager.desiredPlaylist = nil
-    MusicManager.currentPlaylist = nil
-    MusicManager.currentTrack = nil
+    MusicManager.forgetPlayback()
     return resolvePlaylist()
   end
 
@@ -597,13 +614,7 @@ local scriptInterface = {
 
       if PlaylistLoader then return end
 
-      if playlist.priority <= PlaylistPriority.Special then
-        TableSort(MusicManager.specialPlaylists, MusicManager.priorityThenRegistration)
-      elseif playlist.priority <= PlaylistPriority.BattleVanilla then
-        TableSort(MusicManager.battlePlaylists, MusicManager.priorityThenRegistration)
-      else
-        TableSort(MusicManager.explorePlaylists, MusicManager.priorityThenRegistration)
-      end
+      TableSort(MusicManager.deckFor(playlist.priority), MusicManager.priorityThenRegistration)
     end,
 
     --- Death track

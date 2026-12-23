@@ -1,10 +1,10 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 local Manager = require 'scripts.s3.music.musicManager'
-local PlaylistPriority = require 'doc.playlistPriority'
 local Reconciler = require 'scripts.s3.music.playlistReconciler'
 local gameSelf = require 'openmw.self'
 local musicUtil = require 'scripts.s3.music.util'
+local tierOf = require 'scripts.s3.music.playlistTier'
 local playback = {
   rules = require('scripts.s3.music.playlistRules').rules,
   state = require 'scripts.s3.music.playlistState',
@@ -50,11 +50,7 @@ function catalog.equals(a, b) return equals(a, b) end
 ---@return integer
 function catalog.revision() return revision end
 
-function catalog.category(priority)
-  if priority <= PlaylistPriority.Special then return 'Special' end
-  if priority <= PlaylistPriority.BattleVanilla then return 'Battle' end
-  return 'Explore'
-end
+catalog.category = tierOf
 
 function catalog.categoryFor(id)
   local record = view(id)

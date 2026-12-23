@@ -4,6 +4,7 @@ local isOpenMW = require 'scripts.s3.isOpenMW'
 
 ---@type PlaylistPriority
 local PlaylistPriority = require 'doc.playlistPriority'
+local tierOf = require 'scripts.s3.music.playlistTier'
 
 local async, fileExists, musicSettings, pathsMatching, playlistsSection, signatureSection, storage, storageGet, vfs
 
@@ -283,13 +284,7 @@ local function initMissingPlaylistFields(playlist, INTERRUPT)
   end
 
   if playlist.interruptMode == nil then
-    if playlist.priority <= PlaylistPriority.Special then
-      playlist.interruptMode = INTERRUPT.Never
-    elseif playlist.priority <= PlaylistPriority.BattleVanilla then
-      playlist.interruptMode = INTERRUPT.Other
-    elseif playlist.priority <= PlaylistPriority.Explore then
-      playlist.interruptMode = INTERRUPT.Me
-    else
+    if playlist.priority == PlaylistPriority.Never then
       error(
         StrFormat(
           'Can not register playlist %s: PlaylistPriority.Never requires an explicit interruptMode',
@@ -297,6 +292,11 @@ local function initMissingPlaylistFields(playlist, INTERRUPT)
         )
       )
     end
+
+    local tier = tierOf(playlist.priority)
+    playlist.interruptMode = tier == 'Special' and INTERRUPT.Never
+      or tier == 'Battle' and INTERRUPT.Other
+      or INTERRUPT.Me
   end
 
   if

@@ -25,6 +25,7 @@ local musicUtil = require 'scripts.s3.music.util'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local PlaylistSources = require 'scripts.s3.music.playlistSources'
 local SharedDetails = require 'scripts.s3.music.sharedDetails'
 local Text = require 'scripts.s3.music.text'
 
@@ -118,6 +119,25 @@ local function nameOf(playlist, index)
   return Text('PlaylistNumber', { number = index })
 end
 
+---@param playlist S3maphorePlaylist
+---@param owner string What edits of the playlist are saved under.
+---@param origin string Where a problem with it is said to be.
+---@param index integer
+---@return nil
+local function register(playlist, owner, origin, index)
+  local ok, failure = pcall(Catalog.registerSource, playlist, owner)
+  if ok then
+    musicUtil.debugLog('Registered playlist: %s', playlist.id)
+    LoadProgress.playlistCount = LoadProgress.playlistCount + 1
+  else
+    LoadProblems.add(
+      origin,
+      Text('PlaylistUnusable', { playlist = nameOf(playlist, index) }),
+      failure
+    )
+  end
+end
+
 ---@param file string
 ---@return nil
 local function loadPlaylistFile(file)
@@ -143,17 +163,22 @@ local function loadPlaylistFile(file)
 
   local owner = StrLower((StrGsub(file, '\\', '/')))
   for index = 1, #result do
-    local playlist = result[index]
-    local ok, failure = pcall(Catalog.registerSource, playlist, owner)
-    if ok then
-      musicUtil.debugLog('Registered playlist: %s', playlist.id)
-      LoadProgress.playlistCount = LoadProgress.playlistCount + 1
-    else
-      LoadProblems.add(
-        file,
-        Text('PlaylistUnusable', { playlist = nameOf(playlist, index) }),
-        failure
-      )
+    register(result[index], owner, file, index)
+    coYield()
+  end
+end
+
+---@param source S3maphorePlaylistSource
+---@return nil
+local function loadPlaylistSource(source)
+  LoadProgress.currentFile = source.name
+  local ok, entries = pcall(source.playlists)
+  if not ok then return LoadProblems.add(source.name, Text 'FileNotRead', entries) end
+
+  for index = 1, #entries do
+    local entry = entries[index]
+    if not Catalog.source(entry.playlist.id) then
+      register(entry.playlist, entry.owner, entry.origin, index)
     end
     coYield()
   end
@@ -174,6 +199,10 @@ local function playlistCoroutineLoader()
     elseif StrMatch(file, '%.lua$') then
       loadPlaylistFile(file)
     end
+  end
+
+  for index = 1, #PlaylistSources do
+    loadPlaylistSource(PlaylistSources[index])
   end
 end
 

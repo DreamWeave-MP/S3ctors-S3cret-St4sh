@@ -38,12 +38,17 @@ local pendingAdditions, previousGridCenters, seenContentFiles, seenIds, exterior
   {}, {}, {}, {}, {}, {}
 local interiorDynamicIds = {}
 
+---The records whose objects are wanted with the place they are at, and not only counted.
+---@type table<string, true>
+local WatchedRecords = {}
+
 ---@type CellPresence
 local CellPresence = {
   byRecord = {},
   byType = {},
   byContentFile = {},
   staticContentFiles = {},
+  placements = {},
   currentExteriorCellObjects = nil,
   nearestRegion = nil,
   areaHasHostileActors = false,
@@ -173,6 +178,7 @@ local function clearCellPresence()
   clear(CellPresence.byType)
   clear(CellPresence.byContentFile)
   clear(CellPresence.staticContentFiles)
+  clear(CellPresence.placements)
   CellPresence.nearestRegion = nil
   CellPresence.cellHasHostileActors = false
   CellPresence.areaHasHostileActors = false
@@ -201,6 +207,7 @@ local function saveExteriorSnapshot()
   CellPresence.byType = {}
   CellPresence.byContentFile = {}
   CellPresence.staticContentFiles = {}
+  CellPresence.placements = {}
   exteriorCellData = {}
   seenIds = {}
   pendingAdditions = {}
@@ -221,15 +228,21 @@ local function restoreExteriorSnapshot()
   exteriorSnapshotValid = false
 end
 
---- Rebuilds staticContentFiles from exteriorCellData — the authoritative record of what's
---- in the current 3×3. Called after exterior diff/sweep to ensure
---- staticContentFiles reflects exactly the current grid, including kept cells' statics.
-local function rebuildStaticListFromExteriorCellData()
-  local outContentFiles = CellPresence.staticContentFiles
+--- Rebuilds staticContentFiles and placements from exteriorCellData — the authoritative record of
+--- what's in the current 3×3. Called after exterior diff/sweep to ensure
+--- they reflect exactly the current grid, including those of kept cells.
+local function rebuildListsFromExteriorCellData()
+  local outContentFiles, outPlacements = CellPresence.staticContentFiles, CellPresence.placements
   clear(outContentFiles)
+  clear(outPlacements)
   clear(seenContentFiles)
 
   for _, cellData in Next, exteriorCellData do
+    local placements = cellData.presence.placements
+    for i = 1, #placements do
+      outPlacements[#outPlacements + 1] = placements[i]
+    end
+
     local staticContentFiles = cellData.presence.staticContentFiles
     for i = 1, #staticContentFiles do
       local contentFile = staticContentFiles[i]
@@ -283,6 +296,21 @@ local function removeCellPresence(cellData)
   end
 end
 
+---Where an object of a watched record is. Plain numbers, so that nothing holds on to the object.
+---@param object openmw.GObject
+---@return S3maphorePlacement
+local function placementOf(object)
+  local position = object.position
+  return {
+    id = object.id,
+    recordId = object.recordId,
+    scale = object.scale,
+    x = position.x,
+    y = position.y,
+    z = position.z,
+  }
+end
+
 ---@param cell openmw.core.GCell
 ---@param cellKey string?
 ---@return boolean hasCombatTargets true if this cell contains a hostile actor
@@ -299,7 +327,9 @@ local function collectPresenceAndStatics(cell, cellKey)
     byType = {},
     byContentFile = {},
     staticContentFiles = {},
+    placements = {},
   }
+  local placements = cellPresence.placements
   local cellData = cellKey
     and { dynamicIds = {}, presence = cellPresence, hasHostileActors = false }
   local cellByRecord, cellByType, cellByContentFile, cellStaticContentFiles =
@@ -333,6 +363,10 @@ local function collectPresenceAndStatics(cell, cellKey)
 
     if typeName then
       if not contentFile then dynamicIds[#dynamicIds + 1] = id end
+
+      if WatchedRecords[recordId] and obj.enabled then
+        placements[#placements + 1] = placementOf(obj)
+      end
 
       cellByRecord[recordId] = (cellByRecord[recordId] or 0) + 1
       cellByType[typeName] = (cellByType[typeName] or 0) + 1
@@ -380,6 +414,7 @@ local function collectPresenceAndStatics(cell, cellKey)
   end
 
   if not cellKey then
+    CellPresence.placements = placements
     local staticContentFiles = cellStaticContentFiles
     for i = 1, #staticContentFiles do
       local contentFile = staticContentFiles[i]
@@ -436,6 +471,16 @@ local function flushPendingAdditions(budget)
 
         local typeCount = byType[typeName]
         byType[typeName] = (typeCount or 0) + 1
+
+        if WatchedRecords[recordId] and obj.enabled then
+          local placement = placementOf(obj)
+          local placements = CellPresence.placements
+          placements[#placements + 1] = placement
+          if cellData then
+            local cellPlacements = cellData.presence.placements
+            cellPlacements[#cellPlacements + 1] = placement
+          end
+        end
 
         if contentFile then
           local contentFileCount = byContentFile[contentFile]
@@ -554,7 +599,7 @@ local function cellTransitionCoroutineHandler()
     if not centerData then Error 'Current exterior cell is missing from exteriorCellData' end
 
     -- Derive all exterior-facing state from the authoritative retained cells.
-    rebuildStaticListFromExteriorCellData()
+    rebuildListsFromExteriorCellData()
     CellPresence.currentExteriorCellObjects = centerData.presence
     CellPresence.cellHasHostileActors = centerData.hasHostileActors
 
@@ -579,6 +624,7 @@ local function cellTransitionCoroutineHandler()
       clear(CellPresence.byType)
       clear(CellPresence.byContentFile)
       clear(CellPresence.staticContentFiles)
+      clear(CellPresence.placements)
       clear(seenIds)
     end
 
@@ -653,8 +699,28 @@ end
 
 updateFunction = normalUpdateHandler
 
+---Look for the objects of other records from now on, and forget what was seen without them.
+---@param recordIds string[]
+---@param playerId string
+---@return nil
+local function watchRecords(recordIds, playerId)
+  clear(WatchedRecords)
+  for i = 1, #recordIds do
+    WatchedRecords[recordIds[i]] = true
+  end
+
+  if exteriorSnapshotValid then restoreExteriorSnapshot() end
+  clearCellPresence()
+  clear(pendingAdditions)
+  clear(seenContentFiles)
+  previousGridCenters[playerId] = nil
+end
+
+---@param transitionInfo S3maphorePresenceRequest
+---@return nil
 local function updatePresenceInfo(transitionInfo)
   local player, oldCell, generation = transitionInfo[1], transitionInfo[2], transitionInfo[3]
+  if transitionInfo[4] then watchRecords(transitionInfo[4], player.id) end
 
   PreviousPlayerCells[player.id] = oldCell
 
@@ -721,7 +787,7 @@ return {
   eventHandlers = {
     S3maphoreUpdatePresence = updatePresenceInfo,
 
-    ---@param transitionInfo { [1]: openmw.GObject, [2]: string?, [3]: integer }
+    ---@param transitionInfo S3maphorePresenceRequest
     S3maphoreInitializationComplete = function(transitionInfo)
       local player = transitionInfo[1]
       PlayersInitialized[player.id] = true
