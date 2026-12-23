@@ -56,7 +56,7 @@ function Widgets.line(ui, options)
     name = options.name,
     props = {
       autoSize = false,
-      size = UtilVector2(options.width, LineHeight),
+      size = UtilVector2(options.width, options.height or LineHeight),
       align = options.centered and UiAlignment.Center or nil,
       arrange = UiAlignment.Center,
     },
@@ -185,8 +185,9 @@ function Widgets.sheet(ui, size)
   local cards = {}
   local bottom, started = 0, false
 
-  -- Where a line starts, how much of the page is left beside it, and the room between two.
-  local left, width, gap = 0, size.x - Widgets.ScrollBarSpace, Gap
+  -- Where a line starts, how much of the page is left beside it, and the room between two. Both sides
+  -- keep the room the scroll bar takes on one, so that what is between them is in the middle.
+  local left, width, gap = Widgets.ScrollBarSpace, size.x - 2 * Widgets.ScrollBarSpace, Gap
 
   ---Where the next thing goes: a gap below the last, or right at the top of a card.
   ---@return number
@@ -204,17 +205,20 @@ function Widgets.sheet(ui, size)
   ---@param name string
   ---@param children openmw.ui.LayoutOrElement[]
   ---@param centered? boolean
+  ---@param height? number For children that are taller than a line.
   ---@return nil
-  function sheet.line(name, children, centered)
+  function sheet.line(name, children, centered, height)
+    height = MathMax(height or 0, LineHeight)
     local layout = Widgets.line(ui, {
       name = name,
       width = centered and size.x or width,
+      height = height,
       centered = centered,
       children = children,
     })
     layout.props.position = UtilVector2(centered and 0 or left, nextTop())
     lines[#lines + 1] = layout
-    bottom = bottom + LineHeight
+    bottom = bottom + height
   end
 
   ---Text over as many lines as it needs.

@@ -282,13 +282,14 @@ tes3 = tes3
 ---@class S3maphorePlaylistEditorLineOptions
 ---@field centered boolean?
 ---@field children openmw.ui.LayoutOrElement[]
+---@field height number? For children that are taller than a line.
 ---@field name string
 ---@field width number
 
 ---@class S3maphorePlaylistEditorSheet
 ---@field build fun(options: S3maphorePlaylistEditorSheetOptions): openmw.ui.Layout
 ---@field close fun() Ends the card opened last.
----@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean)
+---@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean, height?: number)
 ---@field open fun(indent?: number, lineGap?: number) Starts a card around what comes next.
 ---@field paragraph fun(name: string, text: string, tone?: string) Text over as many lines as it needs.
 ---@field copyText fun(name: string, text: string) A line of text to select and copy.

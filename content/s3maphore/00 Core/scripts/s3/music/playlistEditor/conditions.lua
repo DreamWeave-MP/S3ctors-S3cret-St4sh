@@ -22,6 +22,8 @@ local Registry = PlaylistConditions.registry
 local TextFieldWidth = 200
 local LargestListField, RemoveWidth, SmallestListField = 260, 90, 120
 local LabelWidth = 130
+-- What a list item keeps around its text.
+local SummaryPadding = 2
 local ClearWidth, RowHeight, SearchHeight = 28, 20, 24
 
 ---@param items any[]
@@ -621,6 +623,10 @@ return function(context)
       local key = StrFormat('c%s', ConditionTree.key(row.path))
       local isOpen = openKey == ConditionTree.key(row.path)
 
+      local summaryWidth, textSize = sheet.width() - 2 * SummaryPadding, Widgets.textSize(ui)
+      local textHeight = Widgets.lineCount(row.summary, summaryWidth, textSize) * textSize
+      local height = textHeight + 2 * SummaryPadding
+
       ---@param scope H3UI.Scope
       ---@param summary string
       ---@return openmw.ui.Layout
@@ -628,6 +634,12 @@ return function(context)
         return scope.listItem {
           name = 'summary',
           label = summary,
+          labelProps = {
+            autoSize = false,
+            multiline = true,
+            size = UtilVector2(summaryWidth, textHeight),
+            wordWrap = true,
+          },
           selected = isOpen,
           ---@return boolean
           onActivate = function()
@@ -639,7 +651,7 @@ return function(context)
       end
 
       if not isOpen then
-        sheet.line(key, { summaryItem(ui, row.summary) })
+        sheet.line(key, { summaryItem(ui, row.summary) }, false, height)
         return
       end
 
@@ -653,7 +665,7 @@ return function(context)
           return holder
         end
       )
-      sheet.line(key, { element })
+      sheet.line(key, { element }, false, height)
 
       if row.node.kind == 'own' then
         sheet.paragraph(StrFormat('%s_own', key), Text 'OwnConditionHelp', 'muted')
