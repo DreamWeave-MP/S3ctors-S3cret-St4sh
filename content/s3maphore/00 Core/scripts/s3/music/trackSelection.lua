@@ -10,12 +10,10 @@ local randomGen = require 'scripts.s3.randomGen'
 local error, next, Remove, StrFormat = error, next, table.remove, string.format
 
 --- Maximum depth for recursive fallback resolution.
---- Fallback chains are validated eagerly at startup in core.lua, so the hot path
---- never needs to check registration — just pick one, check active, recurse or return.
 local MAX_FALLBACK_DEPTH = 10
 
 --- Resolve a playlist ID through its fallback chain.
---- Startup validation guarantees all fallback playlist IDs exist in registeredPlaylists.
+--- A fallback playlist that is missing, switched off or empty is passed over.
 ---@param newPlaylist S3maphorePlaylist
 ---@param depth integer? internal recursion depth counter
 local function getPlaylistIdForTrackSelection(newPlaylist, depth)
@@ -43,8 +41,14 @@ local function getPlaylistIdForTrackSelection(newPlaylist, depth)
   local selectedPlaylistId = fallbackData.playlists[selectedPlaylistIndex]
   local selectedPlaylist = MusicManager.registeredPlaylists[selectedPlaylistId]
 
-  -- Skip inactive fallback playlists
-  if not selectedPlaylist.active then return newPlaylist.id end
+  -- An edit can bring back a reference that was dropped at startup.
+  if
+    not selectedPlaylist
+    or not selectedPlaylist.active
+    or next(selectedPlaylist.tracks) == nil
+  then
+    return newPlaylist.id
+  end
 
   -- Recurse into nested fallback chains
   local fallback = selectedPlaylist.fallback
