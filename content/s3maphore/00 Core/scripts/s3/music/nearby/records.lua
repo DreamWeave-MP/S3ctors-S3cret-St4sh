@@ -62,14 +62,31 @@ local function readFixtureIds()
   return result
 end
 
+---The texts that say anything, in lower case. An empty one is in every ID.
+---@param parts? string[]
+---@return string[]
+local function filled(parts)
+  local result = {}
+  for index = 1, parts and #parts or 0 do
+    if StrFind(parts[index], '%S') then result[#result + 1] = StrLower(parts[index]) end
+  end
+  return result
+end
+
 ---@param text string
 ---@param parts string[]
+---@param found? table<string, true> Takes note of every part that is in it.
 ---@return boolean
-local function hasAny(text, parts)
+local function hasAny(text, parts, found)
+  local result = false
   for index = 1, #parts do
-    if StrFind(text, parts[index], 1, true) then return true end
+    local part = parts[index]
+    if StrFind(text, part, 1, true) then
+      if not found then return true end
+      found[part], result = true, true
+    end
   end
-  return false
+  return result
 end
 
 ---@param recordId string
@@ -98,25 +115,32 @@ function Records.nameOf(recordId)
 end
 
 ---The fixtures with any of some texts in their ID, and none of others.
----@param patterns CellMatchPatterns In lower case.
+---@param patterns CellMatchPatterns
 ---@return S3maphoreRecordMatches
 function Records.matching(patterns)
-  local allowed, disallowed = patterns.allowed or {}, patterns.disallowed or {}
+  local allowed, disallowed = filled(patterns.allowed), filled(patterns.disallowed)
   local key = TableConcat({ TableConcat(allowed, '\n'), TableConcat(disallowed, '\n') }, '\n\n')
   local result = matches[key]
   if result then return result end
 
   fixtureIds = fixtureIds or readFixtureIds()
+  ---@type table<string, true>
+  local found = {}
   local recordIds, count = {}, 0
   for index = 1, #fixtureIds do
     local recordId = fixtureIds[index]
-    if hasAny(recordId, allowed) and not hasAny(recordId, disallowed) then
+    if hasAny(recordId, allowed, found) and not hasAny(recordId, disallowed) then
       count = count + 1
       if count <= Records.MostMatches then recordIds[count] = recordId end
     end
   end
 
-  result = { count = count, recordIds = recordIds }
+  local missing = {}
+  for index = 1, #allowed do
+    if not found[allowed[index]] then missing[#missing + 1] = allowed[index] end
+  end
+
+  result = { asked = #allowed, count = count, missing = missing, recordIds = recordIds }
   matches[key] = result
   return result
 end

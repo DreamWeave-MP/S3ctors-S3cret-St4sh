@@ -8,7 +8,7 @@ local Records = require 'scripts.s3.music.nearby.records'
 local Text = require 'scripts.s3.music.text'
 local Tilesets = require 'doc.tilesets'
 
-local StrFind, TableConcat, next = string.find, table.concat, next
+local TableConcat, next = table.concat, next
 
 local ShownValues = 3
 
@@ -56,15 +56,12 @@ function Mistakes.pieces(objects) return missing(objects, Records.isPiece, 'Prob
 ---@param patterns CellMatchPatterns
 ---@return string? problem
 function Mistakes.patterns(patterns)
-  local allowed = patterns.allowed
-  local isBlank = true
-  for index = 1, #allowed do
-    if StrFind(allowed[index], '%S') then isBlank = false end
-  end
-  if isBlank then return Text 'ProblemNoObjectsNamed' end
+  local allowed, matches = patterns.allowed, Records.matching(patterns)
+  if matches.asked == 0 then return Text 'ProblemNoObjectsNamed' end
+  if matches.missing[1] then return Text('ProblemNoMatch', { values = shown(matches.missing) }) end
 
-  local count = Records.matching(patterns).count
-  if count == 0 then return Text('ProblemNoMatch', { values = shown(allowed) }) end
+  local count = matches.count
+  if count == 0 then return Text('ProblemNoneLeft', { values = shown(allowed) }) end
   if count > Records.MostMatches then
     return Text(
       'ProblemManyMatches',

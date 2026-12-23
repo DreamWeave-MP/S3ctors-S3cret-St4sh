@@ -290,6 +290,10 @@ local function testParts()
     'which is said'
   )
 
+  local blank = game.records.matching { allowed = { '', 'Azura' }, disallowed = { ' ' } }
+  assertEqual(#blank.recordIds, 2, 'an empty text is not in everything')
+  assertEqual(game.records.matching({ allowed = { '' }, disallowed = {} }).count, 0, 'on its own')
+
   local parts = { allowed = { 'azura' }, disallowed = {} }
   assertEqual(game.objects.nearMatch(parts, 500), false, 'not known yet')
   game.placements.set { placed('active_shrine_azura', 100) }
@@ -440,6 +444,18 @@ local function testMistakesAreNamed()
       [[When.nearObjectMatch({ allowed = { 'cheese' } }, 500)]],
       'match'
     ),
+    ['playlists/none.lua'] = playlist(
+      [=[When.nearObjectMatch({ allowed = { 'dwrv' }, disallowed = { 'in_' } }, 500)]=],
+      'none'
+    ),
+    ['playlists/nothing.lua'] = playlist(
+      [=[When.nearObjectMatch({ allowed = { '' } }, 500)]=],
+      'nothing'
+    ),
+    ['playlists/part.lua'] = playlist(
+      [=[When.nearObjectMatch({ allowed = { 'ex_dae', 'dwvr' } }, 500)]=],
+      'part'
+    ),
     ['playlists/nobody.lua'] = playlist([[When.peopleNearby(0, 500)]], 'nobody'),
     ['playlists/piece.lua'] = playlist([[When.tilesetShare({ 'in_dwrv_door' }, 0.5)]], 'piece'),
     ['playlists/typo.lua'] = playlist(
@@ -473,10 +489,13 @@ local function testMistakesAreNamed()
   names('ice', 'No Ice pieces are installed.')
   names('match', 'No object has an ID with cheese.')
   names('nobody', 'whole number from 1')
+  names('none', 'Every object with dwrv in its ID is left out again.')
+  names('nothing', 'does not say which')
+  names('part', 'No object has an ID with dwvr.')
   names('piece', 'No building part has the ID in_dwrv_door.')
   names('typo', 'No object has the ID ex_dae_azurra, a, b and 1 more.')
   names('unsaid', 'argument')
-  assertEqual(count, 9, 'and nothing is wrong with the rest')
+  assertEqual(count, 12, 'and nothing is wrong with the rest')
 
   -- A rule that is compiled while a playlist is edited is up to the editor.
   local before = #require('scripts.s3.music.loadProblems').all()

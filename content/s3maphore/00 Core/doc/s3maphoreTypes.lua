@@ -239,7 +239,9 @@ tes3 = tes3
 ---@field told boolean The answer playlists were last picked by.
 
 ---@class S3maphoreRecordMatches
+---@field asked integer How many texts were looked for.
 ---@field count integer How many there are, which can be more than are listed.
+---@field missing string[] The texts that are in no ID.
 ---@field recordIds string[]
 
 ---@class S3maphoreConditionColumn

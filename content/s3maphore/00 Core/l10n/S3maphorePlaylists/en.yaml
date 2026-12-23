@@ -306,6 +306,7 @@ ProblemNoObject: "No object has the ID {ids}."
 ProblemNoPiece: "No building part has the ID {ids}."
 ProblemNoTileset: "No {tileset} pieces are installed."
 ProblemNoMatch: "No object has an ID with {values}."
+ProblemNoneLeft: "Every object with {values} in its ID is left out again."
 ProblemManyMatches: "{count} kinds of object have an ID with {values}. Only {most} of them count."
 
 ProblemHour: "Enter a whole hour from 0 to 24."
