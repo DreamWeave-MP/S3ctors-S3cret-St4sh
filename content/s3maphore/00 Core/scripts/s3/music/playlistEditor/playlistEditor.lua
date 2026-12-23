@@ -160,8 +160,14 @@ function context.refocus(layout)
   if surface and surface.focused() then surface.focus(layout) end
 end
 
+-- What the playlists were when the window last took them in. A save here is announced like any other
+-- change, and has nothing new to say.
+---@type integer?
+local shownRevision
+
 ---@return nil
 local function rebuildAll()
+  shownRevision = Catalog.revision()
   context.rebuildList()
   context.rebuild()
 end
@@ -220,7 +226,8 @@ end
 local function openPlaylist(id)
   session.open(id)
   resetPages()
-  rebuildAll()
+  playlistList.markSelected()
+  context.rebuild()
 end
 
 ---@param id string
@@ -365,7 +372,11 @@ local function buildHeader(scope, size)
         ---@return nil
         onSelect = function(index)
           tab, mode, exported = index, nil, nil
-          context.rebuild()
+          session.clearInvalid()
+          pane.body.rebuild()
+          -- The tabs show by themselves which is open.
+          if failure then rebuildHeader() end
+          context.changed()
         end,
       },
     }),
@@ -674,8 +685,9 @@ function PlaylistEditor.isVisible() return element ~= nil end
 ---Take in a change to the playlists. Unsaved work stays as it is.
 ---@return nil
 function PlaylistEditor.refresh()
-  if not element then return end
+  if not element or shownRevision == Catalog.revision() then return end
 
+  shownRevision = Catalog.revision()
   context.rebuildList()
   if not session.dirty() and not mode then
     session.refresh()
@@ -693,6 +705,7 @@ function PlaylistEditor.show()
   core.sendGlobalEvent 'S3maphorePlaylistEditorOpened'
   enterMode()
 
+  shownRevision = Catalog.revision()
   session.refresh()
   if not session.id then
     local first = playlistList.first()

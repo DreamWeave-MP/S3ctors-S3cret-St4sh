@@ -238,7 +238,8 @@ function PlaylistReconciler.new(adapter)
   function reconciler.finishLoading()
     local ids = {}
     for id in pairs(entries) do
-      if type(id) == 'string' then ids[#ids + 1] = id end
+      -- Registering a source already reconciled its entry.
+      if type(id) == 'string' and not sources[id] then ids[#ids + 1] = id end
     end
     table.sort(ids)
     for i = 1, #ids do
@@ -360,7 +361,21 @@ function PlaylistReconciler.new(adapter)
     }
   end
 
-  function reconciler.list()
+  ---What `info` gives, without copying any of it. For reading only.
+  function reconciler.view(id)
+    local source, entry, transient = sources[id], entries[id], transients[id]
+    if not source and not entry and not transient then return end
+    return {
+      id = id,
+      source = source,
+      entry = entry,
+      diagnostic = diagnostics[id],
+      transient = transient ~= nil,
+      transientPlaylist = transient,
+    }
+  end
+
+  function reconciler.ids()
     local ids, seen = {}, {}
     for id in pairs(sources) do
       ids[#ids + 1], seen[id] = id, true
@@ -376,11 +391,7 @@ function PlaylistReconciler.new(adapter)
       end
     end
     table.sort(ids)
-    local result = {}
-    for i = 1, #ids do
-      result[i] = reconciler.info(ids[i])
-    end
-    return result
+    return ids
   end
   return reconciler
 end

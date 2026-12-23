@@ -8,8 +8,8 @@ local vfs = require 'openmw.vfs'
 
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
-local StrFormat, StrLower, StrMatch, TableInsert, TableRemove, TableSort =
-  string.format, string.lower, string.match, table.insert, table.remove, table.sort
+local StrFormat, StrLower, StrSub, TableInsert, TableRemove, TableSort =
+  string.format, string.lower, string.sub, table.insert, table.remove, table.sort
 
 local UtilVector2 = util.vector2
 
@@ -42,6 +42,10 @@ return function(context)
   local browsing = false
   -- The buttons of the tracks that are built, for focus to follow a track that moves.
   local moveButtons = {}
+  -- The list of files on screen. Its own callbacks must not hold it: that would keep every list
+  -- ever built.
+  ---@type H3.CollectionScroller?
+  local fileRows
   local browserOffset, offset, query = 0, 0, ''
 
   local page = {}
@@ -73,18 +77,60 @@ return function(context)
     local files = installedMusic()
 
     local used, items = {}, {}
-    for index = 1, #tracks do
-      used[StrLower(tracks[index])] = index
+    ---@return nil
+    local function findUsed()
+      used = {}
+      for index = 1, #tracks do
+        used[StrLower(tracks[index])] = index
+      end
     end
+
+    findUsed()
     for index = 1, #files do
       items[index] = {
         name = files[index],
-        label = files[index]:sub(#MusicFolder + 1),
+        label = StrSub(files[index], #MusicFolder + 1),
         secondary = used[StrLower(files[index])] and 'Added' or '',
       }
     end
 
     local listHeight = size.y - Widgets.LineHeight - SearchHeight - 2 * Widgets.Gap
+
+    local results = ui.searchableList {
+      name = 'files',
+      gap = Widgets.Gap,
+      items = items,
+      query = query,
+      scroll = true,
+      windowed = true,
+      itemHeight = RowHeight,
+      offset = browserOffset,
+      inputProps = { size = UtilVector2(size.x - ClearWidth, SearchHeight) },
+      listProps = { gap = Widgets.ListGap, size = UtilVector2(size.x, listHeight) },
+      ---@param value string
+      ---@return nil
+      onQueryChange = function(value) query = value end,
+      ---@param value number
+      ---@return nil
+      onScroll = function(value) browserOffset = value end,
+      ---@param _ H3UI.ListItemOptions
+      ---@param index integer
+      ---@return boolean
+      onActivate = function(_, index)
+        local at = used[StrLower(files[index])]
+        if at then
+          TableRemove(tracks, at)
+        else
+          TableInsert(tracks, files[index])
+        end
+        findUsed()
+        items[index].secondary = at and '' or 'Added'
+        if fileRows then fileRows.refresh() end
+        context.changed()
+        return true
+      end,
+    }
+    fileRows = ui.scroller(results)
 
     return {
       Widgets.line(ui, {
@@ -103,38 +149,7 @@ return function(context)
           },
         },
       }),
-      ui.searchableList {
-        name = 'files',
-        gap = Widgets.Gap,
-        items = items,
-        query = query,
-        scroll = true,
-        windowed = true,
-        itemHeight = RowHeight,
-        offset = browserOffset,
-        inputProps = { size = UtilVector2(size.x - ClearWidth, SearchHeight) },
-        listProps = { gap = Widgets.ListGap, size = UtilVector2(size.x, listHeight) },
-        ---@param value string
-        ---@return nil
-        onQueryChange = function(value) query = value end,
-        ---@param value number
-        ---@return nil
-        onScroll = function(value) browserOffset = value end,
-        ---@param _ H3UI.ListItemOptions
-        ---@param index integer
-        ---@return boolean
-        onActivate = function(_, index)
-          local at = used[StrLower(files[index])]
-          if at then
-            TableRemove(tracks, at)
-          else
-            TableInsert(tracks, files[index])
-          end
-          context.changed()
-          context.rebuild()
-          return true
-        end,
-      },
+      results,
     }
   end
 
@@ -145,15 +160,21 @@ return function(context)
     local tracks = session.working.properties.tracks
     local width = size.x - Widgets.ScrollBarSpace
 
+    ---@type table<integer, S3maphorePlaylistEditorTrackRow>
+    local rows = {}
+    ---@type fun(index: integer)
+    local refill
+
     ---@param index integer
     ---@param by integer
     ---@return nil
     local function move(index, by)
-      tracks[index], tracks[index + by] = tracks[index + by], tracks[index]
-      context.changed()
-      context.rebuild()
-      -- Keyboard focus goes with the track, so the same button can be pressed again.
       local at = index + by
+      tracks[index], tracks[at] = tracks[at], tracks[index]
+      context.changed()
+      refill(index)
+      refill(at)
+      -- Keyboard focus goes with the track, so the same button can be pressed again.
       local buttons = moveButtons[at]
       if buttons then
         local up = by < 0 and at > 1 or at == #tracks
@@ -161,19 +182,20 @@ return function(context)
       end
     end
 
+    ---@param scope H3UI.Scope
     ---@param index integer
-    ---@return openmw.ui.Layout
-    local function renderTrack(index)
+    ---@return openmw.ui.LayoutOrElement[]
+    local function trackChildren(scope, index)
       local path = tracks[index]
       local missing = not vfs.fileExists(path)
       local label = StrFormat(missing and '%d. %s (missing)' or '%d. %s', index, path)
-      local up = Widgets.action(ui, {
+      local up = Widgets.action(scope, {
         name = 'up',
         label = 'Up',
         enabled = index > 1,
         onActivate = function() move(index, -1) end,
       })
-      local down = Widgets.action(ui, {
+      local down = Widgets.action(scope, {
         name = 'down',
         label = 'Down',
         enabled = index < #tracks,
@@ -181,27 +203,75 @@ return function(context)
       })
       moveButtons[index] = { up = up, down = down }
 
-      return Widgets.line(ui, {
-        name = StrFormat('track_%d', index),
-        width = width,
-        children = {
-          Widgets.clipped(ui, label, width - ButtonsWidth, missing and 'negative' or nil),
-          up,
-          down,
-          Widgets.action(ui, {
-            name = 'remove',
-            label = 'Remove',
-            onActivate = function()
-              TableRemove(tracks, index)
-              context.changed()
-              context.rebuild()
-            end,
-          }),
-        },
-      })
+      return {
+        Widgets.clipped(scope, label, width - ButtonsWidth, missing and 'negative' or nil),
+        up,
+        down,
+        Widgets.action(scope, {
+          name = 'remove',
+          label = 'Remove',
+          onActivate = function()
+            TableRemove(tracks, index)
+            context.changed()
+            context.rebuild()
+          end,
+        }),
+      }
+    end
+
+    function refill(index)
+      local row = rows[index]
+      if row then row.scope.setChildren(row.layout, trackChildren(row.scope, index)) end
+    end
+
+    ---A row has an Element of its own, so the pointer on one of its buttons redraws that row alone,
+    ---and a scroll moves the rows without redrawing them.
+    ---@param index integer
+    ---@return openmw.ui.Element
+    local function renderTrack(index)
+      local row = rows[index]
+      if row then return row.element end
+
+      local layout
+      local rowElement, rowScope = ui.isolate(
+        ---@param scope H3UI.Scope
+        ---@return openmw.ui.Layout
+        function(scope)
+          layout = Widgets.line(scope, {
+            name = StrFormat('track_%d', index),
+            width = width,
+            children = trackChildren(scope, index),
+          })
+          return layout
+        end
+      )
+      rows[index] = { element = rowElement, layout = layout, scope = rowScope }
+      return rowElement
     end
 
     moveButtons = {}
+
+    local trackList = ui.isolate(
+      ---@param scope H3UI.Scope
+      ---@return openmw.ui.Layout
+      function(scope)
+        return scope.list {
+          name = 'tracks',
+          scroll = true,
+          itemHeight = Widgets.LineHeight,
+          itemCount = #tracks,
+          renderItem = renderTrack,
+          offset = offset,
+          ---@param value number
+          ---@return nil
+          onScroll = function(value) offset = value end,
+          props = {
+            gap = Widgets.ListGap,
+            size = UtilVector2(size.x, size.y - Widgets.LineHeight - Widgets.Gap),
+          },
+        }
+      end
+    )
 
     local summary = 'No tracks yet. An empty playlist never plays.'
     if #tracks > 0 then summary = StrFormat(#tracks == 1 and '%d track' or '%d tracks', #tracks) end
@@ -220,21 +290,7 @@ return function(context)
           ui.text { text = summary },
         },
       }),
-      ui.list {
-        name = 'tracks',
-        scroll = true,
-        itemHeight = Widgets.LineHeight,
-        itemCount = #tracks,
-        renderItem = renderTrack,
-        offset = offset,
-        ---@param value number
-        ---@return nil
-        onScroll = function(value) offset = value end,
-        props = {
-          gap = Widgets.ListGap,
-          size = UtilVector2(size.x, size.y - Widgets.LineHeight - Widgets.Gap),
-        },
-      },
+      trackList,
     }
   end
 

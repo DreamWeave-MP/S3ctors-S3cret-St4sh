@@ -58,8 +58,8 @@ local elements = {}
 ---An Element is userdata in the engine, which is how H3UI tells one from a layout.
 local function create(layout)
   local element = newproxy(true)
-  local fields = { layout = layout, destroyed = false }
-  fields.update = noop
+  local fields = { layout = layout, destroyed = false, updates = 0 }
+  function fields.update() fields.updates = fields.updates + 1 end
   function fields.destroy() fields.destroyed = true end
   local metatable = getmetatable(element)
   metatable.__index = fields
@@ -341,7 +341,7 @@ end
 ---@param category 'Explore'|'Battle'|'Special'|'Missing'
 ---@return string ids
 local function listed(category)
-  local rows, ids = Catalog.rows(category), {}
+  local rows, ids = Catalog.sections()[category], {}
   for index = 1, #rows do
     ids[index] = rows[index].id
   end
@@ -561,6 +561,64 @@ local function testSearchingAfterScrolling()
   frame()
 end
 
+---What an action drew: Elements it made, and those it updated, by the name of their layout.
+---@param action fun()
+---@return integer made
+---@return string redrawn
+local function drawn(action)
+  local before, updates = #elements, {}
+  for index = 1, before do
+    updates[index] = elements[index].updates
+  end
+  action()
+  frame()
+  local names = {}
+  for index = 1, before do
+    local element = elements[index]
+    if not element.destroyed and element.updates > updates[index] then
+      names[#names + 1] = element.layout.name or '?'
+    end
+  end
+  table.sort(names)
+  return #elements - before, table.concat(names, ' ')
+end
+
+---The pointer, the wheel and a track that moves redraw what changed, not the page around it.
+---@return nil
+local function testRedrawsAreSmall()
+  local tracks = { 'music/explore/one.mp3', 'music/explore/two.mp3', 'music/battle/three.mp3' }
+  Catalog.registerSource({
+    id = 'Order',
+    priority = 1000,
+    tracks = tracks,
+    isValidCallback = function() return true end,
+  }, 'playlists/order.lua')
+  Editor.refresh()
+  frame()
+
+  local list = find 'list'
+  local made, redrawn = drawn(function() click 'h3ui_scroll_content/Order' end)
+  assertEqual(find 'list', list, 'the list is not built again for a playlist picked in it')
+  click 'tabs/tab_2'
+
+  made, redrawn = drawn(function() click 'track_1/down' end)
+  assertEqual(made, 0, 'a track that moves builds no Element')
+  assertEqual(redrawn, 'header track_1 track_2', 'it redraws the two rows that changed')
+
+  local up = assert(find 'track_2/up')
+  made, redrawn = drawn(function() up.events.focusGain(nil, up) end)
+  assertEqual(made, 0, 'a button under the pointer builds nothing')
+  assertEqual(redrawn, 'track_2', 'and redraws its own row')
+  up.events.focusLoss(nil, up)
+
+  click 'actions/revert'
+  click 'Dialog/confirm'
+  click 'h3ui_scroll_content/Fields'
+  Catalog.removeSource 'Order'
+  Editor.refresh()
+  frame()
+end
+
 ---@return nil
 local function testListIsInOrderOfName()
   -- By priority and ID these would be the other way round.
@@ -643,7 +701,7 @@ local function testMakingAPlaylist()
   click 'actions/create'
   assert(shows 'Export', 'a new playlist is not opaque')
   click 'actions/save'
-  assertEqual(listed 'Explore', 'Caverns Fields Halls', 'it is listed ahead of the others')
+  assertEqual(listed 'Explore', 'Caverns Fields Halls', 'it is listed with the others')
   assertEqual(listed 'Missing', '', 'and is not missing a file it never had')
   assert(find 'h3ui_scroll_content/Caverns', 'the window shows it')
 
@@ -702,6 +760,7 @@ testProperties()
 testReverting()
 testInterruptModes()
 testSearchingAfterScrolling()
+testRedrawsAreSmall()
 testListIsInOrderOfName()
 testLongNamesWrap()
 testCardsNest()

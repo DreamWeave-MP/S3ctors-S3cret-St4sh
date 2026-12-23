@@ -30,18 +30,18 @@ local function displayName(id)
   return metadata and metadata.title or id
 end
 
----The playlists of a category by the name shown, and by ID where two share one.
----@param category string
----@return table[]
-local function sortedRows(category)
-  local rows, names = Catalog.rows(category), {}
+---Put playlists in order of the name shown, and of ID where two share one.
+---@param rows S3maphorePlaylistRow[]
+---@return S3maphorePlaylistRow[]
+local function sorted(rows)
+  local names = {}
   for index = 1, #rows do
     names[rows[index]] = StrLower(displayName(rows[index].id))
   end
   TableSort(
     rows,
-    ---@param left table
-    ---@param right table
+    ---@param left S3maphorePlaylistRow
+    ---@param right S3maphorePlaylistRow
     ---@return boolean
     function(left, right)
       if names[left] == names[right] then return left.id < right.id end
@@ -51,24 +51,27 @@ local function sortedRows(category)
   return rows
 end
 
----@param row table
----@return string
-local function statusOf(row)
-  if row.status then return row.status end
-
-  local entry = Catalog.entry(row.id)
-  local active = entry and entry.properties.active
-  if active == nil then active = row.playlist.active end
-  if active == false then return 'Off' end
-  return entry and Catalog.source(row.id) and 'Edited' or ''
-end
-
 ---@param context S3maphorePlaylistEditorContext
 ---@return S3maphorePlaylistEditorList
 return function(context)
   local category, offset, query = 1, 0, ''
 
+  -- The list on screen. Its own callbacks must not hold it: that would keep every list ever built.
+  ---@type { items: H3UI.ListItemOptions[], rows: S3maphorePlaylistRow[], scroller: H3.CollectionScroller }?
+  local shown
+
   local list = { displayName = displayName }
+
+  ---Mark the playlist that is open.
+  ---@return nil
+  function list.markSelected()
+    if not shown then return end
+
+    for index = 1, #shown.rows do
+      shown.items[index].selected = shown.rows[index].id == context.session.id
+    end
+    shown.scroller.refresh()
+  end
 
   ---Show the category a playlist is in.
   ---@param id string
@@ -84,7 +87,7 @@ return function(context)
 
   ---@return string?
   function list.first()
-    local rows = sortedRows(Categories[category])
+    local rows = sorted(Catalog.sections()[Categories[category]])
     return rows[1] and rows[1].id
   end
 
@@ -92,10 +95,10 @@ return function(context)
   ---@param size openmw.util.Vector2
   ---@return openmw.ui.LayoutOrElement[]
   function list.build(ui, size)
-    local labels = {}
+    local sections, labels = Catalog.sections(), {}
     for index = 1, #Categories do
       local name = Categories[index]
-      if name ~= Missing or index == category or #Catalog.rows(name) > 0 then
+      if name ~= Missing or index == category or #sections[name] > 0 then
         labels[#labels + 1] = name
       end
     end
@@ -103,10 +106,10 @@ return function(context)
     local textSize = Widgets.textSize(ui)
     local rowWidth = size.x - Widgets.ScrollBarSpace
 
-    local rows, items, heights = sortedRows(Categories[category]), {}, {}
+    local rows, items, heights = sorted(sections[Categories[category]]), {}, {}
     for index = 1, #rows do
       local row = rows[index]
-      local label, status = displayName(row.id), statusOf(row)
+      local label, status = displayName(row.id), row.status
       local labelWidth = rowWidth - 2 * ItemPadding - (status ~= '' and StatusWidth or 0)
       local textHeight = Widgets.lineCount(label, labelWidth, textSize) * textSize
       heights[index] = textHeight + 2 * ItemPadding
@@ -127,6 +130,39 @@ return function(context)
 
     local listHeight = size.y - 2 * Widgets.LineHeight - SearchHeight - 3 * Widgets.Gap
 
+    local results = ui.searchableList {
+      name = 'playlists',
+      gap = Widgets.Gap,
+      items = items,
+      query = query,
+      scroll = true,
+      windowed = true,
+      ---@param index integer
+      ---@return number
+      itemHeight = function(index) return heights[index] end,
+      offset = offset,
+      inputProps = { size = UtilVector2(size.x - ClearWidth, SearchHeight) },
+      listProps = { gap = Widgets.ListGap, size = UtilVector2(size.x, listHeight) },
+      ---@param item H3UI.ListItemOptions
+      ---@param index integer
+      ---@return string
+      text = function(item, index) return StrFormat('%s %s', item.label, rows[index].id) end,
+      ---@param value string
+      ---@return nil
+      onQueryChange = function(value) query = value end,
+      ---@param value number
+      ---@return nil
+      onScroll = function(value) offset = value end,
+      ---@param _ H3UI.ListItemOptions
+      ---@param index integer
+      ---@return boolean
+      onActivate = function(_, index)
+        context.select(rows[index].id)
+        return true
+      end,
+    }
+    shown = { items = items, rows = rows, scroller = ui.scroller(results) }
+
     return {
       ui.tabs {
         name = 'category',
@@ -141,37 +177,7 @@ return function(context)
           context.rebuildList()
         end,
       },
-      ui.searchableList {
-        name = 'playlists',
-        gap = Widgets.Gap,
-        items = items,
-        query = query,
-        scroll = true,
-        windowed = true,
-        ---@param index integer
-        ---@return number
-        itemHeight = function(index) return heights[index] end,
-        offset = offset,
-        inputProps = { size = UtilVector2(size.x - ClearWidth, SearchHeight) },
-        listProps = { gap = Widgets.ListGap, size = UtilVector2(size.x, listHeight) },
-        ---@param item H3UI.ListItemOptions
-        ---@param index integer
-        ---@return string
-        text = function(item, index) return StrFormat('%s %s', item.label, rows[index].id) end,
-        ---@param value string
-        ---@return nil
-        onQueryChange = function(value) query = value end,
-        ---@param value number
-        ---@return nil
-        onScroll = function(value) offset = value end,
-        ---@param _ H3UI.ListItemOptions
-        ---@param index integer
-        ---@return boolean
-        onActivate = function(_, index)
-          context.select(rows[index].id)
-          return true
-        end,
-      },
+      results,
       Widgets.line(ui, {
         name = 'new',
         width = size.x,

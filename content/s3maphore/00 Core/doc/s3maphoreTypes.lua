@@ -93,7 +93,13 @@ tes3 = tes3
 ---@field entry fun(id: string): S3maphorePlaylistEditorWorking?
 ---@field equals fun(a: any, b: any): boolean
 ---@field info fun(id: string): table?
+---@field revision fun(): integer A number that is another one after every change to the playlists.
+---@field sections fun(): table<string, S3maphorePlaylistRow[]>
 ---@field source fun(id: string): { owner: string, playlist: S3maphorePlaylist }?
+
+---@class S3maphorePlaylistRow
+---@field id string
+---@field status string What the list says beside its name, if anything.
 
 ---@class S3maphoreConditionNode
 ---@field kind 'and'|'or'|'not'|'rule'|'state'
@@ -146,7 +152,13 @@ tes3 = tes3
 ---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
 ---@field displayName fun(id: string): string
 ---@field first fun(): string? The first playlist of the category on show.
+---@field markSelected fun() Marks the playlist that is open.
 ---@field reveal fun(id: string) Shows the category a playlist is in.
+
+---@class S3maphorePlaylistEditorTrackRow
+---@field element openmw.ui.Element
+---@field layout openmw.ui.Layout
+---@field scope H3UI.Scope
 
 ---@class S3maphorePlaylistEditorContext
 ---@field session S3maphorePlaylistEditorSession
@@ -233,7 +245,10 @@ tes3 = tes3
 ---@field STATE_FLAGS StateChangedFlags
 ---@field currentPlaylist S3maphorePlaylist?
 ---@field currentTrack string?
+---@field finishedPlaylists table<S3maphorePlaylist, boolean> Playlists that played their one track and are off until the next load.
 ---@field forceSkip boolean
+---@field getNowPlaying fun(): S3maphoreNowPlaying
+---@field setNowPlaying fun(eventData: S3maphorePlaybackChangeEventData)
 ---@field playlistMetadata S3maphoreMusicMetadataRegistry
 ---@field playlistTracksOrder table<string, string[]>
 ---@field registrationOrder integer
