@@ -211,7 +211,8 @@ local registry = newRegistry {
     },
   },
   listItem = {
-    builder = function() return {} end,
+    selectable = true,
+    builder = function(options) return { content = { { props = options.labelProps } } } end,
     slots = {
       root = { props = 'props' },
       label = { props = 'labelProps' },
@@ -368,6 +369,28 @@ local function testTextRuleSlots()
       assert(rules[index].selector.slot == 'root')
     end
   end
+end
+
+local function testSelectedRowsLookSelectedInAnyTone()
+  local theme = themeModule.new(require 'scripts.h3.ui.themes.morrowind', registry)
+
+  ---@param tone string?
+  ---@param selected boolean
+  ---@param token string
+  ---@return nil
+  local function shows(tone, selected, token)
+    local row =
+      build(theme, { component = 'listItem', label = 'Row', selected = selected, tone = tone })
+    local color, expected = labelProps(row).textColor, theme.token(token)
+    for index = 1, 3 do
+      assert(color[index] == expected[index], token)
+    end
+  end
+
+  shows(nil, false, 'color.text')
+  shows('positive', false, 'color.positive')
+  shows('positive', true, 'color.active')
+  shows('negative', true, 'color.active')
 end
 
 local function testBookFrameBackground()
@@ -1678,6 +1701,7 @@ end
 
 testTextRuleSlots()
 testThemeTokens()
+testSelectedRowsLookSelectedInAnyTone()
 testBookFrameBackground()
 testBuiltinPinChromePaths()
 testWindowInnerBorder()
