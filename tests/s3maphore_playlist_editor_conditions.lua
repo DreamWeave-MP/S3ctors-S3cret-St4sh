@@ -264,7 +264,7 @@ says(
   isNot(When.globalVariable { a = { min = 2 }, b = { max = 5, min = 3 } }),
   'It is not so that the global variable a is 2 or more or b is 3 to 5'
 )
-says(When.globalVariable { a = {} }, 'The global variable a is any')
+says(When.globalVariable { a = {} }, 'The global variable a is any number')
 says(
   When.killCount { mudcrab = { min = 10 }, TotalKills = { min = 50 } },
   'Dead so far: Anyone or anything (50 or more) or Mudcrab (10 or more)'

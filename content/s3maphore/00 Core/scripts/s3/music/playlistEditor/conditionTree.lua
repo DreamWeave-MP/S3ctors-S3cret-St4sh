@@ -336,7 +336,7 @@ local Fillers = {
       local name, range = Choices.name(spec.options, entry.name), rangeText(entry)
       local message = spec.options == 'Quest' and 'RangeEntryQuest' or 'RangeEntry'
       if spec.exact then
-        message, range = 'RangeEntryVariable', range or Text 'RangeAny'
+        message, range = 'RangeEntryVariable', range or Text 'RangeAnyNumber'
       end
       entries[index] = range and Text(message, { name = name, range = range }) or name
     end
