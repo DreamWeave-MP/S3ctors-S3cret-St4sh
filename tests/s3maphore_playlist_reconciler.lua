@@ -260,6 +260,12 @@ cue.properties.trigger, cue.properties.stinger.mode = 'levelUp', 'replace'
 catalog.commit('mod/cue', catalog.delta('mod/cue', cue))
 assert(registered['mod/cue'].trigger == 'levelUp', 'the edited trigger was lost')
 assert(registered['mod/cue'].stinger.mode == 'replace', 'the edited mode was lost')
+catalog.delete 'mod/cue'
+cue = catalog.draft 'mod/cue'
+cue.properties.stinger.mode = 'replace'
+catalog.commit('mod/cue', catalog.delta('mod/cue', cue))
+assert(registered['mod/cue'].stinger.mode == 'replace', 'the mode alone could not be edited')
+assert(registered['mod/cue'].trigger == 'discovery', 'and its trigger is still that of the file')
 for id, properties in
   next,
   {

@@ -108,7 +108,8 @@ local function validateProperties(p)
     elseif k == 'trigger' then
       assert(type(v) == 'string' and v ~= '', 'Trigger must be a name')
     elseif k == 'stinger' then
-      assert(type(v) == 'table' and p.trigger ~= nil, 'Only a playlist with a trigger is a stinger')
+      -- An edit of nothing else leaves the trigger to the playlist file.
+      assert(type(v) == 'table', 'Stinger must be a table')
     else
       assert(type(v) == 'boolean', k .. ' must be boolean')
     end
