@@ -106,6 +106,7 @@ local function testSources()
       'music/my band/b.ogg',
       'music/my band/cover.jpg',
       'music/world/ex_gramophone/wax.mp3',
+      'music/world/readme.txt',
       'music/world/s3m_speaker_own/own.mp3',
     },
     playlists = {
@@ -182,6 +183,8 @@ local function testMistakes()
     { id = 's3m_speaker_empty', name = 'Empty' },
     { id = 's3m_speaker_pictures', name = 'pictures' },
     { id = 's3m_speaker_right', name = 'mod/tavern songs' },
+    { id = 's3m_speaker', name = 'Mod/Tavern Songs' },
+    { id = 'S3M_SpeakerTavern', name = 'Mod/Tavern Songs' },
   }
   local game = start {
     activators = activators,
@@ -196,10 +199,12 @@ local function testMistakes()
     'music/world/: Songs right in this folder are not played. Put them in a folder named after the ID of what plays them.',
     'music/world/typo_id/: Nothing in the game has the ID "typo_id".',
     'music/world/unheard/: There are no songs in "music/world/unheard/".',
+    's3m_speaker: Only a copy of the speaker plays. Its ID has to start with "s3m_speaker_".',
     's3m_speaker_empty: There are no songs in "Empty".',
     's3m_speaker_lost: There is no playlist and no folder in music called "no such thing".',
     's3m_speaker_nameless: It has no name. Name it after a playlist, or a folder in music.',
     's3m_speaker_pictures: There are no songs in "music/pictures/".',
+    's3m_speakertavern: Only a copy of the speaker plays. Its ID has to start with "s3m_speaker_".',
   }
   assertEqual(table.concat(problems(), '\n'), table.concat(expected, '\n'), 'each mistake is named')
   assertEqual(#game.messages, 1, 'and the player is told')
@@ -216,7 +221,7 @@ local function testMistakes()
     'S3maphoreWorldMusicFailed',
     { recordId = 's3m_speaker_right', track = 'music/ale.mp3' }
   )
-  assertEqual(#problems(), 8, 'songs that do not play are a mistake too, once')
+  assertEqual(#problems(), 10, 'songs that do not play are a mistake too, once')
   assertEqual(#game.messages, 2, 'which the player is told')
 end
 

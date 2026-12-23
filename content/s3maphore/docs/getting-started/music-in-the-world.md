@@ -86,6 +86,7 @@ S3maphore says on screen when something is wrong. Press `F6` and open **Add-ons*
 | What it says | What to do |
 | --- | --- |
 | It has no name | Fill in the **Name** of the speaker. |
+| Only a copy plays | Clone `s3m_speaker` rather than changing it, and begin the new ID with `s3m_speaker_`. |
 | There is no playlist and no folder called that | Check the spelling. The folder has to be right inside `Music`, or be written with the folders before it: `my mod/tavern band`. |
 | There are no songs in it | Put `.mp3`, `.ogg`, `.flac`, `.opus` or `.wav` files in it. |
 | Nothing in the game has the ID | A folder in `Music/world` has a typo in its name, or its plugin is not loaded. |

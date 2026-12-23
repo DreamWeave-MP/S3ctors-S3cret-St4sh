@@ -509,6 +509,7 @@ LoadingStopped: "S3maphore stopped here, and read no more playlist files."
 
 # What is wrong with an object that plays music
 WorldMusicNoName: "It has no name. Name it after a playlist, or a folder in music."
+WorldMusicWrongId: "Only a copy of the speaker plays. Its ID has to start with \"{prefix}\"."
 WorldMusicNoMatch: "There is no playlist and no folder in music called \"{name}\"."
 WorldMusicNoSongs: "There are no songs in \"{name}\"."
 WorldMusicNoRecord: "Nothing in the game has the ID \"{id}\"."

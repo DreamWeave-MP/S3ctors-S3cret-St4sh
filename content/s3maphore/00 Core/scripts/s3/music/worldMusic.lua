@@ -31,7 +31,7 @@ local StrFormat, StrGsub, StrLower, StrMatch, StrSub, TableSort, next =
 local IsMusicPlaying = ambient.isMusicPlaying
 
 local WorldFolder = 'music/world/'
-local SpeakerPrefix = 's3m_speaker_'
+local BaseSpeaker, SpeakerPrefix = 's3m_speaker', 's3m_speaker_'
 
 -- Every kind of object that can stand in a cell.
 local PlacedTypes = {
@@ -89,7 +89,7 @@ local function readWorldFolder()
   for path in vfs.pathsWithPrefix(WorldFolder) do
     local recordId = StrMatch(StrSub(path, #WorldFolder + 1), '^([^/]+)/')
     if not recordId then
-      strays = strays + 1
+      if musicUtil.isTrack(path) then strays = strays + 1 end
     else
       recordId = StrLower(recordId)
       songs[recordId] = songs[recordId] or {}
@@ -155,6 +155,11 @@ local function findSpeakers(songs)
       local choice, problem = choiceNamed(record.name or '')
       if problem then LoadProblems.add(recordId, problem) end
       found[recordId] = choice
+    elseif StrSub(recordId, 1, #BaseSpeaker) == BaseSpeaker and not songs[recordId] then
+      -- The one to copy, given a name instead of a copy, or a copy whose ID is not quite right.
+      if recordId ~= BaseSpeaker or choiceNamed(record.name or '') then
+        LoadProblems.add(recordId, Text('WorldMusicWrongId', { prefix = SpeakerPrefix }))
+      end
     end
   end
   return found
