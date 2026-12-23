@@ -225,7 +225,7 @@ return function(context)
         ---@return nil
         onSelect = function(index)
           category, offset, query = index, 0, ''
-          context.rebuildList()
+          context.browse(list.first())
         end,
       },
       results,

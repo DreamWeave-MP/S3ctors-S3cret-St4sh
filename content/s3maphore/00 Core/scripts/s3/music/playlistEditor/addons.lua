@@ -33,18 +33,14 @@ local function titles(sets)
   return Text('ListAnd', { items = TableConcat(names, Text 'ListSeparator'), last = last })
 end
 
----Whether a set plays, and with what, in a sentence.
+---What a set has to play.
 ---@param on boolean
 ---@param songs integer
 ---@return string text
 ---@return string? tone
 local function describe(on, songs)
-  if songs == 0 then
-    if on then return Text 'SetOnWithoutMusic', 'negative' end
-    return Text 'SetOffWithoutMusic', 'muted'
-  end
-  if on then return Text('SetOn', { count = songs }) end
-  return Text('SetOff', { count = songs }), 'muted'
+  if songs == 0 then return Text 'WhyNoMusic', on and 'negative' or 'muted' end
+  return Text('SongsFound', { count = songs }), not on and 'muted' or nil
 end
 
 ---@param context S3maphorePlaylistEditorContext
@@ -191,12 +187,7 @@ return function(context)
     end
 
     local title = line('title', { ui.text { role = 'title', text = addon.title } })
-    if addon.key == Problems then
-      return {
-        title,
-        line('note', { ui.text { text = Text 'ProblemsNote' } }),
-      }
-    end
+    if addon.key == Problems then return { title } end
 
     ---@param on boolean
     ---@return nil
@@ -267,15 +258,7 @@ return function(context)
     end
 
     local under, over = PlaylistSets.rivals(set.id)
-    if #under > 0 then
-      sheet.paragraph(
-        'under',
-        Text(
-          PlaylistSets.isOn(set.id) and 'SetReplaces' or 'SetWouldReplace',
-          { sets = titles(under) }
-        )
-      )
-    end
+    if #under > 0 then sheet.paragraph('under', Text('SetReplaces', { sets = titles(under) })) end
     if #over > 0 then
       sheet.paragraph('over', Text('SetReplacedBy', { count = #over, sets = titles(over) }))
     end
@@ -290,7 +273,6 @@ return function(context)
   local function addPlaylists(ui, sheet, set, playlists)
     if #playlists == 0 then return end
 
-    sheet.paragraph(StrFormat('heading_%s', set.id), Text 'SetPlaylists', 'muted')
     sheet.open(0, 0)
     for index = 1, #playlists do
       local id = playlists[index].id

@@ -34,13 +34,13 @@ With the window closed, `F7` goes back a song and `F8` skips one. Both keys can 
 
 ## Making a playlist
 
-**New playlist** asks for a name, a description you can leave empty, when it plays, and where, or against whom. It offers the place and region you are standing in. **Create, and pick songs** then lists the files in your `Music` folders: pick the ones you want, press **Done**, and **Save**.
+**New playlist** asks for a name, a description you can leave empty, when it plays, and where, or against whom. It offers the place and region you are standing in. **Create** then lists the files in your `Music` folders, those without a name of their own first: pick the ones you want, press **Done**, and **Save**.
 
 A new playlist plays instead of the ones that came with S3maphore wherever it matches. If nothing limits where it plays, saving it asks whether you meant that.
 
 ## On and off
 
-The **Playlist** button under a playlist's name switches it on or off. A playlist that is off never plays by itself, but you can still listen to it.
+The **Enabled** button under a playlist's name switches it off, and then says **Disabled**. A disabled playlist never plays by itself, but you can still listen to it.
 
 ## When it plays
 
@@ -95,7 +95,7 @@ If S3maphore could not use a playlist file, **Problems** is at the top of that l
 
 Edits, names and credits, new playlists and the on/off switch are part of your saved game. Save the game to keep them. Another character's saves are not affected, and playlist files are never changed.
 
-**Undo all edits** throws away every edit to an installed playlist. A playlist made in the window has no file to go back to, so there the button says **Delete**.
+**Restore original** throws away every edit to an installed playlist. A playlist made in the window has no file to go back to, so there the button says **Delete**.
 
 ## Sharing a playlist
 

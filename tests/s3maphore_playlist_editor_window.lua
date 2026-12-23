@@ -728,6 +728,11 @@ local function testListIsInOrderOfName()
 
   click 'category/tab_2'
   assert(not find 'h3ui_scroll_content/Halls', 'each category has its own list')
+  local named = 0
+  walk(function(layout)
+    if layout.props and layout.props.text == 'Fight' then named = named + 1 end
+  end)
+  assertEqual(named, 2, 'and opens the first of it')
   click 'category/tab_1'
   assert(find 'h3ui_scroll_content/Halls', 'and it goes back')
 end
@@ -862,12 +867,12 @@ local function testAddons()
   link.events.textChanged('typed over', link)
   frame()
   assertEqual((find 'link1/text').props.text, HallLink, 'which typing does not change')
-  assert(shows 'On. 2 songs found.', 'and what it has')
+  assert(shows '2 songs found.', 'and what it has')
   assert(not shows 'instead of', 'a set that is off is not in its way')
 
   click 'h3ui_scroll_content/addon3'
   assert(shows '1 of 2 on. 2 songs found.', 'a group counts its sets')
-  assert(shows 'On, but none of its music is installed.', 'a set without its music says so')
+  assert(shows 'None of its music is installed.', 'a set without its music says so')
   click 'set_fields/switch'
   Editor.refresh()
   frame()
@@ -876,7 +881,7 @@ local function testAddons()
   assert(shows 'Great Halls plays instead of it', 'a set that is in its way is named')
 
   click 'h3ui_scroll_content/addon2'
-  assert(shows 'it plays instead of Wide Fields', 'from the other side too')
+  assert(shows 'Plays instead of Wide Fields', 'from the other side too')
   click 'actions/switch'
   Editor.refresh()
   frame()

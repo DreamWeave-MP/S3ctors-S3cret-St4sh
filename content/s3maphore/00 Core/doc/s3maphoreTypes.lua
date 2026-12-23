@@ -278,6 +278,7 @@ tes3 = tes3
 
 ---@class S3maphorePlaylistEditorContext
 ---@field session S3maphorePlaylistEditorSession
+---@field browse fun(id?: string) Opens the first playlist of a category, unless there is work to lose.
 ---@field changed fun() The working copy changed; the header may have something new to say.
 ---@field leavePage fun() Leaves the page that covers the playlist's own.
 ---@field rebuild fun() Draws the page and the header again.

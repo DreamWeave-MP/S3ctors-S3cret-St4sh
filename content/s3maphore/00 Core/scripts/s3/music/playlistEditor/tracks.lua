@@ -30,15 +30,31 @@ local ClearWidth, PickWidth, RowHeight, SearchHeight = 28, 130, 20, 24
 ---@type string[]?
 local musicFiles
 
+---Every song in the music folders, those that nothing gives a name to first: the player's own are
+---among them.
 ---@return string[]
 local function installedMusic()
   if musicFiles then return musicFiles end
 
+  local isNamed = {}
   musicFiles = {}
   for path in vfs.pathsWithPrefix(MusicFolder) do
-    if IsTrack(path) then musicFiles[#musicFiles + 1] = path end
+    if IsTrack(path) then
+      musicFiles[#musicFiles + 1] = path
+      isNamed[path] = Registry.getTrackMetadata(path) ~= nil
+        and not Registry.isEdited('tracks', path)
+    end
   end
-  TableSort(musicFiles)
+  TableSort(
+    musicFiles,
+    ---@param left string
+    ---@param right string
+    ---@return boolean
+    function(left, right)
+      if isNamed[left] == isNamed[right] then return left < right end
+      return isNamed[right]
+    end
+  )
   return musicFiles
 end
 

@@ -107,6 +107,7 @@ local context = {
   rebuild = function() end,
   rebuildList = function() end,
   refocus = function() end,
+  browse = function() end,
   select = function() end,
   show = function() end,
   startNew = function() end,
@@ -336,6 +337,13 @@ function context.select(id)
   leaving(function() openPlaylist(id) end)
 end
 
+---@param id? string
+---@return nil
+function context.browse(id)
+  if id and mode ~= 'new' and not session.dirty() then openPlaylist(id) end
+  context.rebuildList()
+end
+
 ---@param index integer
 ---@return nil
 local function setView(index)
@@ -516,9 +524,7 @@ local function buildHeader(scope, size)
     revertLabel,
     Text 'Share',
     Text 'Listen',
-    Text 'SwitchPlaylist',
-    ': ',
-    Text 'Status_Off',
+    Text 'Disabled',
     setLabel,
   }
   local hasRoom = Widgets.fits(scope, labels, size.x - 6 * ButtonPadding - 5 * Gap)
@@ -577,9 +583,11 @@ local function buildHeader(scope, size)
         enabled = MusicSettings.MusicEnabled and #tracks > 0,
         onActivate = listenToOpen,
       }),
-      Widgets.switch(scope, {
+      scope.toggle {
         name = 'active',
-        label = Text 'SwitchPlaylist',
+        onLabel = Text 'Enabled',
+        offLabel = Text 'Disabled',
+        labelProps = Widgets.widestLabel(scope, { Text 'Enabled', Text 'Disabled' }),
         value = working.properties.active ~= false,
         ---@param value boolean
         ---@return nil
@@ -588,7 +596,7 @@ local function buildHeader(scope, size)
           context.changed()
           if mode == 'export' then export() end
         end,
-      }),
+      },
       hasRoom and setLink or nil,
     }),
     line('pages', {
@@ -904,8 +912,12 @@ function PlaylistEditor.show()
   shownRevision = Catalog.revision()
   session.refresh()
   if not session.id then
-    local first = playlistList.first()
-    if first then session.open(first) end
+    local _, playing = Player.current()
+    local first = playing and Catalog.source(playing) and playing or playlistList.first()
+    if first then
+      session.open(first)
+      playlistList.reveal(first)
+    end
   end
   mount()
 end
