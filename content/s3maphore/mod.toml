@@ -6,7 +6,7 @@ versioning = "decimal"
 documentation = "@/s3maphore/docs/_index.md"
 
 [runtimes]
-openmw = ">=0.51"
+openmw = ">=0.52"
 
 [openmw]
 data_directories = ["00 Core", "01 Starwind", "02 Songbook of the North"]
@@ -98,8 +98,8 @@ date = 2026-09-08
 
 [[releases]]
 version = "1.0"
-date = 2026-12-25
-summary = "One folder to install, a window to see and change what plays where, and no more quitting over a broken playlist file."
+date = 2026-12-23
+summary = "Stand somewhere, press F6, pick a song: it plays there from now on. One folder to install, a window to see and change what plays where, and no more quitting over a broken playlist file."
 added = [
   "All playlists are in 00 Core now, instead of in fifteen numbered folders. If you installed by hand, delete every S3maphore data= line from openmw.cfg except the one for 00 Core. 07 Starwind Playlists is now 01 Starwind, and 06 Songbook of the North is now 02 Songbook of the North.",
   "An Add-ons page, opened with F6: see which music mods S3maphore supports, whether their music was found, and switch each set of playlists on or off.",
@@ -126,6 +126,7 @@ added = [
   "The version is the first thing S3maphore writes to the log.",
 ]
 changed = [
+  "S3maphore needs H3lp Yours3lf 0.9 or newer, and with it OpenMW 0.52 or newer.",
   "A playlist that starts at once also ends the silence between two songs.",
   "A playlist file with a mistake in it is skipped with a message, instead of quitting the game.",
   "Sets that play in the same places as the most used ones are off until you switch them on.",
