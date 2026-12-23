@@ -174,6 +174,7 @@ tes3 = tes3
 ---@field cellContainsTagged fun(tags: string[]): S3maphoreConditionNode
 ---@field contentTag fun(tags: string[]): S3maphoreConditionNode
 ---@field cellIsExterior fun(is?: boolean): S3maphoreConditionNode
+---@field cellIsWilderness fun(is?: boolean): S3maphoreConditionNode
 ---@field cellHasHostileActors fun(is?: boolean): S3maphoreConditionNode
 ---@field areaHasHostileActors fun(is?: boolean): S3maphoreConditionNode
 ---@field cellHasWater fun(is?: boolean): S3maphoreConditionNode
@@ -429,6 +430,7 @@ tes3 = tes3
 ---@class PlaylistState
 ---@field cellHasWater boolean
 ---@field cellIsExterior boolean
+---@field cellIsWilderness boolean Outdoors, where the place has no name of its own.
 ---@field cellName string
 ---@field cellId string
 ---@field cellWaterLevel number?

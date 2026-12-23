@@ -31,6 +31,7 @@ end
 | `cellName` | `string` | Lowercased cell name. For an unnamed cell, this is the lowercased cell ID. |
 | `cellId` | `string` | Engine cell identifier. Use it for cache/debug keys; prefer `cellName` for portable playlist rules. |
 | `cellIsExterior` | `boolean` | Whether the cell is exterior-like. Cells tagged `QuasiExterior` also return `true`. |
+| `cellIsWilderness` | `boolean` | Whether the player is outdoors where the cell has no name of its own, away from towns and camps. |
 | `currentGrid` | `{ x: integer, y: integer }?` | The current actual exterior grid coordinate. `nil` indoors and in quasi-exteriors. |
 | `nearestRegion` | `string?` | The current region, lowercased by the engine data. For interiors without a region, a teleport door destination may provide it. |
 | `weather` | `string?` | Current weather record ID. It may be unavailable during initial setup. |

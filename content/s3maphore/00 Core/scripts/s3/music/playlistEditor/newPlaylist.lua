@@ -79,6 +79,7 @@ return function(context, created)
       add(Text('InRegion', { region = Choices.name('Region', region) }), rule('region', { region }))
     end
     add(Text 'Outdoors', state('cellIsExterior', 'eq', true))
+    add(Text 'Wilderness', state('cellIsWilderness', 'eq', true))
     add(Text 'Indoors', state('cellIsExterior', 'eq', false))
     return result
   end

@@ -58,6 +58,7 @@ add('Where', 'rule', {
 })
 add('Where', 'state', {
   { id = 'cellIsExterior', valueType = 'boolean' },
+  { id = 'cellIsWilderness', valueType = 'boolean' },
   { id = 'cellHasHostileActors', valueType = 'boolean' },
   { id = 'areaHasHostileActors', valueType = 'boolean' },
   { id = 'cellHasWater', valueType = 'boolean' },
