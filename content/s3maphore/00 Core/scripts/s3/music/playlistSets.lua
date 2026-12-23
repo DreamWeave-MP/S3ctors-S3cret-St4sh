@@ -64,8 +64,8 @@ function PlaylistSets.playlists()
   for id, playlist in next, MusicManager.registeredPlaylists do
     local setId = Registry.getPlaylistSet(id)
     if setId then
-      bySet[setId] = bySet[setId] or {}
-      bySet[setId][#bySet[setId] + 1] = playlist
+      local playlists = bySet[setId] or {}
+      playlists[#playlists + 1], bySet[setId] = playlist, playlists
     end
   end
   for _, playlists in next, bySet do
@@ -123,19 +123,32 @@ function PlaylistSets.all()
   return sets
 end
 
----The sets whose music another one takes the place of, where both are on and have some.
+---The sets that are on and have music which a set plays over, and those that play over it.
 ---@param setId string
----@return S3maphorePlaylistSet[]
-function PlaylistSets.replacedBy(setId)
-  local set, bySet, replaced = Registry.getSet(setId), PlaylistSets.playlists(), {}
-  local ids = set and set.replaces
-  for index = 1, ids and #ids or 0 do
-    local other = Registry.getSet(ids[index])
-    if other and PlaylistSets.isOn(other.id) and PlaylistSets.countSongs(bySet[other.id]) > 0 then
-      replaced[#replaced + 1] = other
+---@return S3maphorePlaylistSet[] under
+---@return S3maphorePlaylistSet[] over
+function PlaylistSets.rivals(setId)
+  local sets, bySet, under, over = PlaylistSets.all(), PlaylistSets.playlists(), {}, {}
+  local set = Registry.getSet(setId)
+
+  ---@param replaces? string[]
+  ---@param id string
+  ---@return boolean
+  local function names(replaces, id)
+    for index = 1, replaces and #replaces or 0 do
+      if replaces[index] == id then return true end
+    end
+    return false
+  end
+
+  for index = 1, #sets do
+    local other = sets[index]
+    if PlaylistSets.isOn(other.id) and PlaylistSets.countSongs(bySet[other.id]) > 0 then
+      if set and names(set.replaces, other.id) then under[#under + 1] = other end
+      if names(other.replaces, setId) then over[#over + 1] = other end
     end
   end
-  return replaced
+  return under, over
 end
 
 ---The sets that are off with their music installed, each only the first time it is asked for.

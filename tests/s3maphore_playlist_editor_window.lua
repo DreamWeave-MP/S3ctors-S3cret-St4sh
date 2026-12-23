@@ -211,15 +211,36 @@ modules['scripts.s3.music.musicManager'] = {
   battlePlaylists = {},
   explorePlaylists = {},
   specialPlaylists = {},
-  playlistMetadata = { getPlaylistMetadata = noop },
   priorityThenRegistration = noop,
-  registerPlaylist = noop,
+  registeredPlaylists = {},
   unregisterPlaylist = noop,
 }
+modules['scripts.s3.music.musicManager'].registerPlaylist = function(playlist)
+  modules['scripts.s3.music.musicManager'].registeredPlaylists[playlist.id] = playlist
+end
+
+-- The sets that ship, one alone and two in a group.
+local Yaml = {
+  ['halls.yaml'] = {
+    set = { id = 'halls', title = 'Great Halls', needs = 'A hall', replaces = { 'fields' } },
+    playlists = { Halls = 'Halls' },
+  },
+  ['fields.yaml'] = {
+    set = { id = 'fields', title = 'Wide Fields', group = 'Outdoors', enabled = false },
+    playlists = { Fields = 'Fields' },
+  },
+  ['woods.yaml'] = {
+    set = { id = 'woods', title = 'Deep Woods', group = 'Outdoors' },
+  },
+}
+modules['openmw.markup'] = { loadYaml = function(path) return Yaml[path] end }
 
 for name, module in next, modules do
   package.loaded[name] = module
 end
+
+local Registry = require 'scripts.s3.music.musicMetadata'
+modules['scripts.s3.music.musicManager'].playlistMetadata = Registry
 
 Interfaces.H3UI = require 'scripts.h3.ui'
 
@@ -432,6 +453,10 @@ local function testLeavingAsks()
 end
 
 local function testSwitchingOff()
+  local rows = Catalog.sections().Explore
+  for index = 1, #rows do
+    assert(rows[index].status ~= 'Off', 'a playlist nobody switched off is not listed as off')
+  end
   click 'actions/active'
   click 'actions/save'
   assertEqual(Catalog.entry('Fields').properties.active, false, 'the switch is saved')
@@ -453,10 +478,6 @@ local function testTracks()
 end
 
 local function testProperties()
-  local rows = Catalog.sections().Explore
-  for index = 1, #rows do
-    assert(rows[index].status ~= 'Off', 'a playlist nobody switched off is not listed as off')
-  end
   click 'tabs/tab_3'
   click 'priorityTier/open'
   assert(not find 'tier_BattleMod/choice', 'a playlist cannot change its kind')
@@ -726,6 +747,48 @@ local function testMissingPlaylists()
   assertEqual(listed 'Missing', '', 'until the file is back')
 end
 
+local function testAddons()
+  local Sets = require 'scripts.s3.music.playlistSets'
+  for path in next, Yaml do
+    Registry.loadYamlFile(path)
+  end
+  require('scripts.s3.music.loadProblems').add('playlists/odd.lua', 'It is odd.', 'an error')
+
+  click 'views/tab_2'
+  assert(shows 'It is odd.', 'what went wrong comes first')
+  assert(shows 'playlists/odd.lua', 'with the file it is in')
+
+  click 'h3ui_scroll_content/addon2'
+  assert(shows 'Needs: A hall', 'a set says what it needs')
+  assert(shows 'On. 2 songs found.', 'and what it has')
+  assert(not shows 'instead of', 'a set that is off is not in its way')
+
+  click 'h3ui_scroll_content/addon3'
+  assert(shows '1 of 2 on. 2 songs found.', 'a group counts its sets')
+  assert(shows 'On, but none of its music is installed.', 'a set without its music says so')
+  click 'set_fields/switch'
+  Editor.refresh()
+  frame()
+  assertEqual(Sets.isOn 'fields', true, 'each has a switch of its own')
+  assert(shows '2 of 2 on.', 'and the group follows')
+  assert(shows 'Great Halls plays instead of it', 'a set that is in its way is named')
+
+  click 'h3ui_scroll_content/addon2'
+  assert(shows 'it plays instead of Wide Fields', 'from the other side too')
+  click 'actions/switch'
+  Editor.refresh()
+  frame()
+  assertEqual(Sets.isOn 'halls', false, 'a set alone is switched at the top')
+
+  click 'playlist1/open'
+  assert(find 'category/tab_1', 'its playlists open in the other view')
+  assert(shows 'Off with Great Halls', 'and say which set keeps them quiet')
+  click 'note/addon'
+  assert(shows 'Needs: A hall', 'which leads back to it')
+  click 'actions/switch'
+  click 'views/tab_1'
+end
+
 local function testMovingWithoutAPointer()
   assert(Focus.top(), 'the window takes intents')
   for _ = 1, 12 do
@@ -770,6 +833,7 @@ testLongNamesWrap()
 testCardsNest()
 testMakingAPlaylist()
 testMissingPlaylists()
+testAddons()
 testMovingWithoutAPointer()
 testClosing()
 

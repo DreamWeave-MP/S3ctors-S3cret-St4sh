@@ -11,8 +11,11 @@ local util = require 'openmw.util'
 
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local Dialog = require 'scripts.s3.music.playlistEditor.dialog'
+local MusicManager = require 'scripts.s3.music.musicManager'
+local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local Tooltip = require 'scripts.s3.music.playlistEditor.tooltip'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
+local makeAddons = require 'scripts.s3.music.playlistEditor.addons'
 local makeConditions = require 'scripts.s3.music.playlistEditor.conditions'
 local makePlaylistList = require 'scripts.s3.music.playlistEditor.playlistList'
 local makeProperties = require 'scripts.s3.music.playlistEditor.properties'
@@ -35,6 +38,8 @@ local NameFieldWidth = 220
 
 local NewCategories = { 'Explore', 'Battle', 'Special' }
 local TabNames = { 'Conditions', 'Tracks', 'Properties' }
+local ViewNames = { 'Playlists', 'Add-ons' }
+local AddonsView = 2
 
 local PlaylistEditor = {}
 
@@ -59,7 +64,7 @@ local windowPosition
 ---@type openmw.util.Vector2?
 local windowSize
 
-local tab = 1
+local tab, view = 1, 1
 ---@type 'new'|'export'?
 local mode
 ---@type string?
@@ -76,9 +81,11 @@ local context = {
   rebuildList = function() end,
   refocus = function() end,
   select = function() end,
+  show = function() end,
   startNew = function() end,
 }
 
+local addons = makeAddons(context)
 local playlistList = makePlaylistList(context)
 ---@type S3maphorePlaylistEditorPage[]
 local pages = { makeConditions(context), makeTracks(context), makeProperties(context) }
@@ -151,6 +158,7 @@ local shownDirty, shownProblem
 ---@return nil
 function context.changed()
   failure = nil
+  if view == AddonsView then return end
   if session.dirty() ~= shownDirty or session.problem() ~= shownProblem then rebuildHeader() end
 end
 
@@ -237,6 +245,25 @@ function context.select(id)
   leaving(function() openPlaylist(id) end)
 end
 
+---@param index integer
+---@return nil
+local function setView(index)
+  if view == index then return end
+  view, mode, exported, failure = index, nil, nil, nil
+  rebuildAll()
+end
+
+---@param id string
+---@return nil
+function context.show(id)
+  leaving(function()
+    session.open(id)
+    resetPages()
+    playlistList.reveal(id)
+    setView(1)
+  end)
+end
+
 ---@return nil
 function context.startNew()
   leaving(function()
@@ -287,10 +314,43 @@ local function export()
   end
 end
 
+---@param id string
+---@return S3maphorePlaylistSet?
+local function playlistSet(id)
+  local registry = MusicManager.playlistMetadata
+  local setId = registry.getPlaylistSet(id)
+  return setId and registry.getSet(setId)
+end
+
+---@param scope H3UI.Scope
+---@param size openmw.util.Vector2
+---@return openmw.ui.LayoutOrElement[]
+local function buildList(scope, size)
+  local listSize = UtilVector2(size.x, size.y - LineHeight - Gap)
+  local children = {
+    scope.tabs {
+      name = 'views',
+      items = ViewNames,
+      selected = view,
+      joined = true,
+      props = { size = UtilVector2(size.x, LineHeight) },
+      onSelect = setView,
+    },
+  }
+
+  local rest = (view == AddonsView and addons.buildList or playlistList.build)(scope, listSize)
+  for index = 1, #rest do
+    children[index + 1] = rest[index]
+  end
+  return children
+end
+
 ---@param scope H3UI.Scope
 ---@param size openmw.util.Vector2
 ---@return openmw.ui.LayoutOrElement[]
 local function buildHeader(scope, size)
+  if view == AddonsView then return addons.buildHeader(scope, size) end
+
   local working = session.working
   shownDirty, shownProblem = session.dirty(), session.problem()
 
@@ -319,6 +379,7 @@ local function buildHeader(scope, size)
   local deletes = session.revertDeletes()
   local problem = failure or shownProblem
   local note = shownDirty and 'Not saved' or 'No unsaved changes'
+  local set = not PlaylistSets.allows(session.id) and playlistSet(session.id) or nil
 
   return {
     title,
@@ -360,6 +421,14 @@ local function buildHeader(scope, size)
         text = problem or note,
         tone = problem and 'negative' or not shownDirty and 'muted' or nil,
       },
+      set and Widgets.action(scope, {
+        name = 'addon',
+        label = StrFormat('Off with %s', set.title),
+        onActivate = function()
+          addons.reveal(set.id)
+          setView(AddonsView)
+        end,
+      }) or nil,
     }),
     line('pages', {
       scope.tabs {
@@ -506,6 +575,7 @@ end
 ---@param size openmw.util.Vector2
 ---@return openmw.ui.LayoutOrElement[]
 local function buildBody(scope, size)
+  if view == AddonsView then return addons.buildBody(scope, size) end
   if mode == 'new' then return buildNew(scope, size) end
   if mode == 'export' then return buildExport(scope, size) end
 
@@ -550,7 +620,7 @@ local function buildPanes(scope, size)
   local pageWidth = width - listWidth - 2 * Gap - 1
 
   pane = {}
-  pane.list = makePane(scope, 'list', UtilVector2(listWidth, height), playlistList.build)
+  pane.list = makePane(scope, 'list', UtilVector2(listWidth, height), buildList)
   pane.header = makePane(scope, 'header', UtilVector2(pageWidth, HeaderHeight), buildHeader)
   pane.body =
     makePane(scope, 'body', UtilVector2(pageWidth, height - HeaderHeight - 2 * Gap - 1), buildBody)
@@ -597,7 +667,7 @@ local function stepBack()
     context.rebuild()
     return true
   end
-  return session.working ~= nil and pages[tab].cancel()
+  return view ~= AddonsView and session.working ~= nil and pages[tab].cancel()
 end
 
 ---@return nil
@@ -689,7 +759,7 @@ function PlaylistEditor.refresh()
 
   shownRevision = Catalog.revision()
   context.rebuildList()
-  if not session.dirty() and not mode then
+  if view == AddonsView or not session.dirty() and not mode then
     session.refresh()
     context.rebuild()
   end

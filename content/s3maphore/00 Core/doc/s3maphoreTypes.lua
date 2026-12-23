@@ -167,7 +167,20 @@ tes3 = tes3
 ---@field rebuildList fun()
 ---@field refocus fun(layout: openmw.ui.Layout) Moves keyboard focus, when the player is using it.
 ---@field select fun(id: string)
+---@field show fun(id: string) Opens a playlist from another view.
 ---@field startNew fun()
+
+---@class S3maphorePlaylistEditorAddon
+---@field grouped boolean?
+---@field key string|table
+---@field sets S3maphorePlaylistSet[]
+---@field title string
+
+---@class S3maphorePlaylistEditorAddons
+---@field buildBody fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field buildHeader fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field buildList fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field reveal fun(setId: string) Opens a set, or the group it is in.
 
 ---@class S3maphorePlaylistEditorSelectorOptions
 ---@field events table<string, openmw.async.Callback>?
@@ -187,6 +200,7 @@ tes3 = tes3
 ---@field close fun() Ends the card opened last.
 ---@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean)
 ---@field open fun(indent?: number, lineGap?: number) Starts a card around what comes next.
+---@field paragraph fun(name: string, text: string, tone?: string) Text over as many lines as it needs.
 ---@field width fun(): number The width a line has inside the cards that are open.
 
 ---@class S3maphorePlaylistEditorOpenCard

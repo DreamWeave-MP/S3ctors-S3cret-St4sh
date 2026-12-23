@@ -7,6 +7,7 @@ local util = require 'openmw.util'
 
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
 local StrFormat, StrLower, TableSort = string.format, string.lower, table.sort
@@ -110,6 +111,7 @@ return function(context)
     for index = 1, #rows do
       local row = rows[index]
       local label, status = displayName(row.id), row.status
+      if not PlaylistSets.allows(row.id) then status = 'Off' end
       local labelWidth = rowWidth - 2 * ItemPadding - (status ~= '' and StatusWidth or 0)
       local textHeight = Widgets.lineCount(label, labelWidth, textSize) * textSize
       heights[index] = textHeight + 2 * ItemPadding

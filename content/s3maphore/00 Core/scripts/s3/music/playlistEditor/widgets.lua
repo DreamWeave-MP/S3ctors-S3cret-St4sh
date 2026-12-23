@@ -176,6 +176,29 @@ function Widgets.sheet(ui, size)
     bottom = bottom + LineHeight
   end
 
+  ---Text over as many lines as it needs.
+  ---@param name string
+  ---@param text string
+  ---@param tone? string
+  ---@return nil
+  function sheet.paragraph(name, text, tone)
+    local textSize = Widgets.textSize(ui)
+    local height = Widgets.lineCount(text, width, textSize) * textSize
+    lines[#lines + 1] = ui.text {
+      name = name,
+      text = text,
+      tone = tone,
+      props = {
+        autoSize = false,
+        multiline = true,
+        position = UtilVector2(left, nextTop()),
+        size = UtilVector2(width, height),
+        wordWrap = true,
+      },
+    }
+    bottom = bottom + height
+  end
+
   ---@param indent? number How far the card is set in from the lines around it.
   ---@param lineGap? number The room between its lines.
   ---@return nil
