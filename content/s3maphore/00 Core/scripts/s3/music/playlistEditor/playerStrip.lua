@@ -87,7 +87,9 @@ return function(context)
           name = 'playlist',
           label = Text 'GoToPlaylist',
           enabled = canGo,
-          onActivate = function() context.show(playlistId) end,
+          onActivate = function()
+            if playlistId then context.show(playlistId) end
+          end,
         }),
         Widgets.action(scope, {
           name = 'previous',
