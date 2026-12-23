@@ -43,24 +43,10 @@ local HlaaluCatacombNames = {
   ['narsis, catacombs: chamber of narsara'] = true,
 }
 
----@type ValidPlaylistCallback
-local function hlaaluCellRule()
-  return not Playback.state.isInCombat
-    and (
-      Playback.rules.cellNameExact(HlaaluCatacombNames)
-      or Playback.rules.cellNameMatch(HlaaluCellNames)
-    )
-end
-
 ---@type NumericPresenceMap
 local hlaaluFactionData = {
   hlaalu = { min = 1 },
 }
-
----@type ValidPlaylistCallback
-local function hlaaluFactionRule()
-  return Playback.state.isInCombat and Playback.rules.combatTargetFaction(hlaaluFactionData)
-end
 
 ---@type S3maphorePlaylist[]
 return {
@@ -70,7 +56,13 @@ return {
     priority = PlaylistPriority.Faction,
     randomize = true,
 
-    isValidCallback = hlaaluCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.any {
+        When.cellNameExact(HlaaluCatacombNames),
+        When.cellNameMatch(HlaaluCellNames),
+      },
+    },
   },
   {
     -- 'MUSE - Hlaalu Enemies',
@@ -78,6 +70,9 @@ return {
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = hlaaluFactionRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetFaction(hlaaluFactionData),
+    },
   },
 }

@@ -82,11 +82,11 @@ return {
       },
     },
 
-    isValidCallback = function()
-      return not Playback.state.cellIsExterior
-        and Playback.rules.staticContentFile(CyrContentFiles)
-        and Playback.rules.objectExact(Tilesets.Crypt)
-    end,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.staticContentFile(CyrContentFiles),
+      When.objectExact(Tilesets.Crypt),
+    },
   },
   {
     -- 'Project Cyrodiil - Abecean Shores/Brennan Bluffs',
@@ -101,7 +101,7 @@ return {
       },
     },
 
-    isValidCallback = function() return Playback.state.nearestRegion == 'gilded hills region' end,
+    condition = When.region { 'gilded hills region' },
   },
   {
     -- 'Project Cyrodiil - Abecean Shores/Colovian Barrows',
@@ -116,11 +116,11 @@ return {
       },
     },
 
-    isValidCallback = function()
-      return not Playback.state.cellIsExterior
-        and Playback.rules.staticContentFile(CyrContentFiles)
-        and Playback.rules.objectExact(Tilesets.Barrows)
-    end,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.staticContentFile(CyrContentFiles),
+      When.objectExact(Tilesets.Barrows),
+    },
   },
   {
     -- 'Project Cyrodiil - Abecean Shores/Caves',
@@ -135,11 +135,11 @@ return {
       },
     },
 
-    isValidCallback = function()
-      return not Playback.state.cellIsExterior
-        and Playback.rules.staticContentFile(CyrContentFiles)
-        and Playback.rules.objectExact(Tilesets.Cave)
-    end,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.staticContentFile(CyrContentFiles),
+      When.objectExact(Tilesets.Cave),
+    },
   },
   {
     -- 'Project Cyrodiil - Abecean Shores/Ayleid',
@@ -154,11 +154,11 @@ return {
       },
     },
 
-    isValidCallback = function()
-      return not Playback.state.cellIsExterior
-        and Playback.rules.staticContentFile(CyrContentFiles)
-        and Playback.rules.objectExact(Tilesets.Ayleid)
-    end,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.staticContentFile(CyrContentFiles),
+      When.objectExact(Tilesets.Ayleid),
+    },
   },
   {
     -- 'Project Cyrodiil - Abecean Shores/Divine Temples',
@@ -173,9 +173,10 @@ return {
       },
     },
 
-    isValidCallback = function()
-      return not Playback.state.cellIsExterior and Playback.rules.cellNameMatch(TemplePatterns)
-    end,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.cellNameMatch(TemplePatterns),
+    },
   },
   {
     -- 'Project Cyrodiil - Abecean Shores/Kingdom of Sutch',
@@ -190,7 +191,7 @@ return {
       },
     },
 
-    isValidCallback = function() return Playback.rules.cellNameMatch(SutchPatterns) end,
+    condition = When.cellNameMatch(SutchPatterns),
   },
   {
     -- 'Project Cyrodiil - Abecean Shores/Kingdom of Anvil',
@@ -205,7 +206,7 @@ return {
       },
     },
 
-    isValidCallback = function() return Playback.rules.cellNameMatch(AnvilPatterns) end,
+    condition = When.cellNameMatch(AnvilPatterns),
   },
   {
     -- 'Project Cyrodiil - Abecean Shores/Strident Coast',
@@ -220,7 +221,7 @@ return {
       },
     },
 
-    isValidCallback = function() return Playback.rules.region(goldCoastRegions) end,
+    condition = When.region(goldCoastRegions),
   },
   {
     -- 'Project Cyrodiil - Abecean Shores/Stirk Isle',
@@ -235,6 +236,6 @@ return {
       },
     },
 
-    isValidCallback = function() return Playback.rules.region(StirkRegions) end,
+    condition = When.region(StirkRegions),
   },
 }

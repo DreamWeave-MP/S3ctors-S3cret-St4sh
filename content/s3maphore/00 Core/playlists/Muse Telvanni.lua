@@ -71,17 +71,19 @@ return {
     priority = PlaylistPriority.Faction,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(TelvanniMatches)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(TelvanniMatches),
+    },
   },
   {
     id = 'ms/combat/telvanni',
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = function()
-      return Playback.state.isInCombat and Playback.rules.combatTargetExact(TelvanniCombatTargets)
-    end,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetExact(TelvanniCombatTargets),
+    },
   },
 }

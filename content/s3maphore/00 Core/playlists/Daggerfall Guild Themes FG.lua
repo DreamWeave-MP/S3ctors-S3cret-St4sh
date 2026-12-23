@@ -8,13 +8,6 @@ local fgMatches = {
   disallowed = {},
 }
 
----@type ValidPlaylistCallback
-local function fgOrCellRule(playback)
-  return not Playback.state.isInCombat
-    and not Playback.state.cellIsExterior
-    and (Playback.rules.cellNameMatch(fgMatches))
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -28,6 +21,10 @@ return {
     priority = PlaylistPriority.Faction - 2,
     randomize = true,
 
-    isValidCallback = fgOrCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(false),
+      When.cellNameMatch(fgMatches),
+    },
   },
 }

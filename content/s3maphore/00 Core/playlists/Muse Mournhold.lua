@@ -12,8 +12,9 @@ return {
     id = 'ms/cell/mournhold',
     priority = PlaylistPriority.City,
     randomize = true,
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(MournholdMatches)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(MournholdMatches),
+    },
   },
 }

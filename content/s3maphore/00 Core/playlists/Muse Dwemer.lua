@@ -19,14 +19,6 @@ local DwemerEnemyNames = {
   ['luminarium spider'] = true,
 }
 
----@type ValidPlaylistCallback
-local function dwarvenEnemyRule() return Playback.rules.combatTargetExact(DwemerEnemyNames) end
-
----@type ValidPlaylistCallback
-local function dwemerStaticRule()
-  return not Playback.state.isInCombat and Playback.rules.objectExact(Tilesets.Dwemer)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -35,7 +27,10 @@ return {
     priority = PlaylistPriority.Tileset,
     randomize = true,
 
-    isValidCallback = dwemerStaticRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.objectExact(Tilesets.Dwemer),
+    },
   },
   {
     -- 'MUSE - Dwemer Enemies',
@@ -43,6 +38,6 @@ return {
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = dwarvenEnemyRule,
+    condition = When.combatTargetExact(DwemerEnemyNames),
   },
 }

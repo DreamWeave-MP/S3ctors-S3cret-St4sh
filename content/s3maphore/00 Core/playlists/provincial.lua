@@ -60,71 +60,79 @@ return {
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and cyrodiilRegions[Playback.state.nearestRegion]
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.region(cyrodiilRegions),
+    },
   },
   {
     id = 's3/explore/skyrim',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and skyrimRegions[Playback.state.nearestRegion]
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.region(skyrimRegions),
+    },
   },
   {
     id = 's3/explore/mainland',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and mainlandRegions[Playback.state.nearestRegion]
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.region(mainlandRegions),
+    },
   },
   {
     id = 's3/explore/solstheim',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and solstheimRegions[Playback.state.nearestRegion]
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.region(solstheimRegions),
+    },
   },
   {
     id = 's3/battle/cyrodiil',
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = function()
-      return Playback.state.isInCombat and cyrodiilRegions[Playback.state.nearestRegion]
-    end,
+    condition = When.all {
+      When.isInCombat(true),
+      When.region(cyrodiilRegions),
+    },
   },
   {
     id = 's3/battle/skyrim',
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = function()
-      return Playback.state.isInCombat and skyrimRegions[Playback.state.nearestRegion]
-    end,
+    condition = When.all {
+      When.isInCombat(true),
+      When.region(skyrimRegions),
+    },
   },
   {
     id = 's3/battle/mainland',
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = function()
-      return Playback.state.isInCombat and mainlandRegions[Playback.state.nearestRegion]
-    end,
+    condition = When.all {
+      When.isInCombat(true),
+      When.region(mainlandRegions),
+    },
   },
   {
     id = 's3/battle/solstheim',
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = function()
-      return Playback.state.isInCombat and solstheimRegions[Playback.state.nearestRegion]
-    end,
+    condition = When.all {
+      When.isInCombat(true),
+      When.region(solstheimRegions),
+    },
   },
 }

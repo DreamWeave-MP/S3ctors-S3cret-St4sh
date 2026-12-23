@@ -147,20 +147,6 @@ local TombCellMatches = {
   disallowed = {},
 }
 
----@type ValidPlaylistCallback
-local function caveTRRule()
-  return not Playback.state.cellIsExterior
-    and Playback.rules.staticContentFile(TContentFiles)
-    and Playback.rules.objectExact(Tilesets.Cave)
-end
-
----@type ValidPlaylistCallback
-local function tombTRRule()
-  return not Playback.state.cellIsExterior
-    and Playback.rules.staticContentFile(TContentFiles)
-    and Playback.rules.cellNameMatch(TombCellMatches)
-end
-
 ---@type PlaylistFallback
 local TRFallbackData = {
   tracks = {
@@ -187,7 +173,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.state.nearestRegion == 'aanthirin region' end,
+    condition = When.region { 'aanthirin region' },
   },
   {
     id = 'Tamriel Rebuilt - Thirr',
@@ -202,7 +188,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.rules.region(ThirrRegions) end,
+    condition = When.region(ThirrRegions),
   },
   {
     id = 'ms/region/armun ashlands region',
@@ -211,7 +197,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.state.nearestRegion == 'armun ashlands region' end,
+    condition = When.region { 'armun ashlands region' },
   },
   {
     id = 'ms/region/grey meadows region',
@@ -220,7 +206,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.state.nearestRegion == 'grey meadows region' end,
+    condition = When.region { 'grey meadows region' },
   },
   {
     id = 'ms/region/alt orethan region',
@@ -228,7 +214,7 @@ return {
     interruptMode = INTERRUPT.Me,
     randomize = true,
 
-    isValidCallback = function() return false end,
+    condition = When.any {},
   },
   {
     id = 'ms/region/lan orethan',
@@ -246,7 +232,7 @@ return {
       playlistChance = 0.60,
     },
 
-    isValidCallback = function() return Playback.rules.region(OrethanRegions) end,
+    condition = When.region(OrethanRegions),
   },
   {
     id = 'ms/interior/tr dwemer',
@@ -255,11 +241,11 @@ return {
 
     fallback = TRDungeonFallback,
 
-    isValidCallback = function()
-      return not Playback.state.cellIsExterior
-        and Playback.rules.staticContentFile(TContentFiles)
-        and Playback.rules.objectExact(Tilesets.Dwemer)
-    end,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.staticContentFile(TContentFiles),
+      When.objectExact(Tilesets.Dwemer),
+    },
   },
   {
     id = 'ms/interior/tr cave',
@@ -268,7 +254,11 @@ return {
 
     fallback = TRDungeonFallback,
 
-    isValidCallback = caveTRRule,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.staticContentFile(TContentFiles),
+      When.objectExact(Tilesets.Cave),
+    },
   },
   {
     id = 'ms/interior/tr tomb',
@@ -277,7 +267,11 @@ return {
 
     fallback = TRDungeonFallback,
 
-    isValidCallback = tombTRRule,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.staticContentFile(TContentFiles),
+      When.cellNameMatch(TombCellMatches),
+    },
   },
   {
     id = 'ms/region/mournhold hills',
@@ -286,7 +280,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.rules.region(MournholdRegions) end,
+    condition = When.region(MournholdRegions),
   },
   {
     id = 'ms/cell/imperialcity',
@@ -295,7 +289,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.rules.cellNameMatch(ImperialPatterns) end,
+    condition = When.cellNameMatch(ImperialPatterns),
   },
   {
     id = 'ms/cell/mourncity',
@@ -304,7 +298,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.rules.cellNameMatch(IndorilPatterns) end,
+    condition = When.cellNameMatch(IndorilPatterns),
   },
   {
     id = 'ms/region/telvanni isles',
@@ -313,7 +307,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.rules.cellNameMatch(PortTelvannisPatterns) end,
+    condition = When.cellNameMatch(PortTelvannisPatterns),
   },
   {
     id = 'ms/cell/telcity',
@@ -322,7 +316,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.rules.cellNameMatch(TelvanniSettlementMatches) end,
+    condition = When.cellNameMatch(TelvanniSettlementMatches),
   },
   {
     id = 'ms/region/sacred lands region',
@@ -331,7 +325,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.rules.cellNameMatch(TempleSettlementMatches) end,
+    condition = When.cellNameMatch(TempleSettlementMatches),
   },
   {
     id = 'sacred lands region fallback',
@@ -346,14 +340,14 @@ return {
       'ms/region/sacred lands region/sacred lands 4.mp3',
     },
 
-    isValidCallback = function() return Playback.state.nearestRegion == 'sacred lands region' end,
+    condition = When.region { 'sacred lands region' },
   },
   {
     id = 'ms/region/seas',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function() return Playback.rules.region(SeaRegions) end,
+    condition = When.region(SeaRegions),
   },
   {
     id = 'ms/region/telvannis',
@@ -362,7 +356,7 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.rules.region(TelvannisRegions) end,
+    condition = When.region(TelvannisRegions),
   },
   {
     id = 'ms/region/velothis upper',
@@ -371,6 +365,6 @@ return {
 
     fallback = TRFallbackData,
 
-    isValidCallback = function() return Playback.rules.region(UpperVelothisRegions) end,
+    condition = When.region(UpperVelothisRegions),
   },
 }

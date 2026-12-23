@@ -7,13 +7,13 @@ return {
     priority = PlaylistPriority.Explore,
     randomize = true,
 
-    isValidCallback = function() return Playback.state.isExploring end,
+    condition = When.isExploring(true),
   },
   {
     id = 'Battle',
     priority = PlaylistPriority.BattleVanilla,
     randomize = true,
 
-    isValidCallback = function() return Playback.state.isInCombat end,
+    condition = When.isInCombat(true),
   },
 }

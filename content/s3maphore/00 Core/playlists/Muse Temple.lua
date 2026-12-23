@@ -44,11 +44,6 @@ local TempleCombatTargets = {
   ['ratagos'] = true,
 }
 
----@type ValidPlaylistCallback
-local function templeCellRule()
-  return not Playback.state.isInCombat and Playback.rules.cellNameMatch(TempleCellNames)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -56,15 +51,19 @@ return {
     priority = PlaylistPriority.Faction,
     randomize = true,
 
-    isValidCallback = templeCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(TempleCellNames),
+    },
   },
   {
     id = 'ms/combat/temple',
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = function()
-      return Playback.state.isInCombat and Playback.rules.combatTargetExact(TempleCombatTargets)
-    end,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetExact(TempleCombatTargets),
+    },
   },
 }

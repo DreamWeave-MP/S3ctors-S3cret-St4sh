@@ -34,8 +34,6 @@ local CrystalCityCells = {
   ['massama, uxith-kei garrison'] = true,
 }
 
-local function crystalCityRule() return Playback.rules.cellNameExact(CrystalCityCells) end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -46,6 +44,6 @@ return {
       'aa22/tew_aa_3.mp3',
     },
 
-    isValidCallback = crystalCityRule,
+    condition = When.cellNameExact(CrystalCityCells),
   },
 }

@@ -27,30 +27,6 @@ local TownMatches = {
   disallowed = {},
 }
 
----@type ValidPlaylistCallback
-local function felsaadRegionRule() return Playback.rules.region(FelsaadRegions) end
-
----@type ValidPlaylistCallback
-local function hirstaangRegionRule()
-  return Playback.state.nearestRegion == 'hirstaang forest region'
-end
-
----@type ValidPlaylistCallback
-local function isinfierRegionRule() return Playback.state.nearestRegion == 'isinfier plains region' end
-
----@type ValidPlaylistCallback
-local function lakeCellRule(playback)
-  return not Playback.state.isInCombat and Playback.rules.cellNameMatch(LakeMatches)
-end
-
----@type ValidPlaylistCallback
-local function moesringRegionRule(playback)
-  return Playback.state.nearestRegion == 'moesring mountains region'
-end
-
----@type ValidPlaylistCallback
-local function solstheimTownRule() return Playback.rules.cellNameMatch(TownMatches) end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -62,7 +38,10 @@ return {
       'Vindsvept/Celtic Folk Music - Vindsvept - Lake of Light.mp3',
     },
 
-    isValidCallback = lakeCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(LakeMatches),
+    },
   },
   {
     -- Make a nighttime variant of this playlist
@@ -77,7 +56,7 @@ return {
       'Vindsvept/Emotional Folk Music - Vindsvept - Munins Return.mp3',
     },
 
-    isValidCallback = solstheimTownRule,
+    condition = When.cellNameMatch(TownMatches),
   },
   {
     id = 'Vindsvept Soltheim - Moesring',
@@ -92,7 +71,7 @@ return {
       'Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
     },
 
-    isValidCallback = moesringRegionRule,
+    condition = When.region { 'moesring mountains region' },
   },
   {
     id = 'Vindsvept Solstheim/Hirstaang',
@@ -107,7 +86,7 @@ return {
       'Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
     },
 
-    isValidCallback = hirstaangRegionRule,
+    condition = When.region { 'hirstaang forest region' },
   },
   {
     id = 'Vindsvept Solstheim/Isinfier Plains',
@@ -122,7 +101,7 @@ return {
       'Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
     },
 
-    isValidCallback = isinfierRegionRule,
+    condition = When.region { 'isinfier plains region' },
   },
   {
     id = 'Vindsvept Solstheim/Felsaad Coast',
@@ -137,6 +116,6 @@ return {
       'Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
     },
 
-    isValidCallback = felsaadRegionRule,
+    condition = When.region(FelsaadRegions),
   },
 }

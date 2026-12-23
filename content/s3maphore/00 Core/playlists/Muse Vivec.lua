@@ -23,8 +23,9 @@ return {
       },
     },
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(VivecMatches)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(VivecMatches),
+    },
   },
 }

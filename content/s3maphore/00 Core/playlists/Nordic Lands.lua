@@ -57,9 +57,10 @@ return {
       'ms/cell/nordtown/secity4.mp3',
     },
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(NordTownPatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(NordTownPatterns),
+    },
   },
   {
     id = 'Nordic Lands - Skyrim Regions',
@@ -78,9 +79,10 @@ return {
       'ms/region/nd10_himinbjörg.mp3',
     },
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.region(NLSkyrimRegionNames)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.region(NLSkyrimRegionNames),
+    },
   },
   {
     id = 'Nordic Lands - Solstheim Regions',
@@ -99,8 +101,9 @@ return {
       'ms/region/nd10_himinbjörg.mp3',
     },
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.region(NLSolstheimRegionNames)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.region(NLSolstheimRegionNames),
+    },
   },
 }

@@ -125,25 +125,6 @@ local SixthHouseCells = {
   ['yakin, shrine'] = true,
 }
 
----@type ValidPlaylistCallback
-local function sixthHouseCellRule(playback)
-  return not Playback.state.isInCombat and Playback.rules.cellNameExact(SixthHouseCells)
-end
-
----@type ValidPlaylistCallback
-local function sixthHouseEnemyRule(playback)
-  return Playback.state.isInCombat
-    and (
-      Playback.rules.combatTargetExact(SixthHouseEnemies)
-      or Playback.rules.combatTargetMatch(GenericDagoth)
-    )
-end
-
----@type ValidPlaylistCallback
-local function theManHimselfRule(playback)
-  return Playback.state.isInCombat and Playback.rules.combatTargetExact(DagothUr)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -152,7 +133,10 @@ return {
     priority = PlaylistPriority.Faction,
     randomize = true,
 
-    isValidCallback = sixthHouseCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameExact(SixthHouseCells),
+    },
   },
   {
     -- 'MUSE - Sixth House Enemies',
@@ -160,7 +144,13 @@ return {
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = sixthHouseEnemyRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.any {
+        When.combatTargetExact(SixthHouseEnemies),
+        When.combatTargetMatch(GenericDagoth),
+      },
+    },
   },
   -- NOTE: Due to having higher registration order, Dagoth Ur playlist will beat out regular-dagoth playlist
   {
@@ -169,6 +159,9 @@ return {
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = theManHimselfRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetExact(DagothUr),
+    },
   },
 }

@@ -15,87 +15,87 @@ return {
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat
-        and Playback.state.cellIsExterior
-        and Playback.rules.region(AshlandsRegions)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(true),
+      When.region(AshlandsRegions),
+    },
   },
   {
     id = 'ms/region/ascadian isles region',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat
-        and Playback.state.cellIsExterior
-        and Playback.state.nearestRegion == 'ascadian isles region'
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(true),
+      When.region { 'ascadian isles region' },
+    },
   },
   {
     id = 'ms/region/azura\'s coast region',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat
-        and Playback.state.cellIsExterior
-        and Playback.state.nearestRegion == 'azura\'s coast region'
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(true),
+      When.region { 'azura\'s coast region' },
+    },
   },
   {
     id = 'ms/region/bitter coast region',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat
-        and Playback.state.cellIsExterior
-        and Playback.state.nearestRegion == 'bitter coast region'
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(true),
+      When.region { 'bitter coast region' },
+    },
   },
   {
     id = 'ms/region/grazelands region',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat
-        and Playback.state.cellIsExterior
-        and Playback.state.nearestRegion == 'grazelands region'
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(true),
+      When.region { 'grazelands region' },
+    },
   },
   {
     id = 'ms/region/red mountain region',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat
-        and Playback.state.cellIsExterior
-        and Playback.state.nearestRegion == 'red mountain region'
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(true),
+      When.region { 'red mountain region' },
+    },
   },
   {
     id = 'ms/region/sheogorad region',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat
-        and Playback.state.cellIsExterior
-        and Playback.state.nearestRegion == 'sheogorad'
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(true),
+      When.region { 'sheogorad' },
+    },
   },
   {
     id = 'ms/region/west gash region',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat
-        and Playback.state.cellIsExterior
-        and Playback.state.nearestRegion == 'west gash region'
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(true),
+      When.region { 'west gash region' },
+    },
   },
 }

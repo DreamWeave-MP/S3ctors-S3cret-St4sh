@@ -10,16 +10,6 @@ local AlmalexiaCombatTargets = {
   ['almalexia'] = true,
 }
 
----@type ValidPlaylistCallback
-local function almalexiaCellRule()
-  return not Playback.state.cellIsExterior and Playback.rules.cellNameExact(AlmalexiaCells)
-end
-
----@type ValidPlaylistCallback
-local function almalexiaCombatRule()
-  return Playback.state.isInCombat and Playback.rules.combatTargetExact(AlmalexiaCombatTargets)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -27,13 +17,19 @@ return {
     priority = PlaylistPriority.City,
     randomize = true,
 
-    isValidCallback = almalexiaCellRule,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.cellNameExact(AlmalexiaCells),
+    },
   },
   {
     id = 'ms/combat/almalexia',
     priority = PlaylistPriority.BattleMod - 1,
     randomize = true,
 
-    isValidCallback = almalexiaCombatRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetExact(AlmalexiaCombatTargets),
+    },
   },
 }

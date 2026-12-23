@@ -53,11 +53,6 @@ local TombEnemyNames = {
   ['revered bonewalker'] = true,
 }
 
----@type ValidPlaylistCallback
-local function tombEnemyRule()
-  return Playback.state.isInCombat and Playback.rules.combatTargetExact(TombEnemyNames)
-end
-
 ---@type CellMatchPatterns
 local TombCellMatches = {
   allowed = {
@@ -78,13 +73,6 @@ local TombCellExclusions = {
   ['narsis, catacombs: chamber of narsara'] = true,
 }
 
----@type ValidPlaylistCallback
-local function tombCellRule()
-  return not Playback.state.isInCombat
-    and not Playback.rules.cellNameExact(TombCellExclusions)
-    and Playback.rules.cellNameMatch(TombCellMatches)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -93,7 +81,11 @@ return {
     priority = PlaylistPriority.CellMatch,
     randomize = true,
 
-    isValidCallback = tombCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.isNot(When.cellNameExact(TombCellExclusions)),
+      When.cellNameMatch(TombCellMatches),
+    },
   },
   {
     -- 'MUSE - Tomb Enemies',
@@ -101,6 +93,9 @@ return {
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = tombEnemyRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetExact(TombEnemyNames),
+    },
   },
 }

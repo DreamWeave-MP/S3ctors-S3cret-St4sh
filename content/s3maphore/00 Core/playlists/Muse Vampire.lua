@@ -13,11 +13,6 @@ local VampireBossNames = {
   ['armennu'] = true,
 }
 
----@type ValidPlaylistCallback
-local function vampireBossRule(playback)
-  return Playback.state.isInCombat and Playback.rules.combatTargetExact(VampireBossNames)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -26,6 +21,9 @@ return {
     randomize = true,
     fadeOut = 0,
 
-    isValidCallback = vampireBossRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetExact(VampireBossNames),
+    },
   },
 }

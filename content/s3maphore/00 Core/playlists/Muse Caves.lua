@@ -7,18 +7,16 @@ local NoTRPlugins = {
   ['tr_mainland.esm'] = true,
 }
 
-local function museCaveRule()
-  return not Playback.state.cellIsExterior
-    and not Playback.rules.staticContentFile(NoTRPlugins)
-    and Playback.rules.objectExact(Tilesets.Cave)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
     id = 'ms/interior/cave',
     priority = PlaylistPriority.Tileset,
     randomize = true,
-    isValidCallback = museCaveRule,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.isNot(When.staticContentFile(NoTRPlugins)),
+      When.objectExact(Tilesets.Cave),
+    },
   },
 }

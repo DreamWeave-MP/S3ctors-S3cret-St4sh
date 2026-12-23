@@ -27,16 +27,6 @@ local DaedricEnemyNames = {
   ['molag grunda'] = true,
 }
 
----@type ValidPlaylistCallback
-local function daedricEnemyRule()
-  return Playback.state.isInCombat and Playback.rules.combatTargetExact(DaedricEnemyNames)
-end
-
----@type ValidPlaylistCallback
-local function daedricTilesetRule()
-  return not Playback.state.isInCombat and Playback.rules.objectExact(Tilesets.Daedric)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -45,7 +35,10 @@ return {
     priority = PlaylistPriority.Tileset,
     randomize = true,
 
-    isValidCallback = daedricTilesetRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.objectExact(Tilesets.Daedric),
+    },
   },
   {
     -- 'MUSE - Daedric Enemies',
@@ -53,6 +46,9 @@ return {
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = daedricEnemyRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetExact(DaedricEnemyNames),
+    },
   },
 }

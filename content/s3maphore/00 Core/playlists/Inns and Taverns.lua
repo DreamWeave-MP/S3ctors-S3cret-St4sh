@@ -173,18 +173,6 @@ local TRTavernCells = {
   ['aimrah, communal tradehouse'] = true,
 }
 
----@type ValidPlaylistCallback
-local function tavernOrCellRule()
-  return not Playback.state.isInCombat
-    and not Playback.state.cellIsExterior
-    and (
-      (
-        Playback.rules.cellNameExact(TavernNamesVanilla)
-        or Playback.rules.cellNameExact(TRTavernCells)
-      ) or (Playback.rules.cellNameMatch(TavernMatches))
-    )
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -194,7 +182,17 @@ return {
     priority = PlaylistPriority.Faction - 2,
     randomize = true,
 
-    isValidCallback = tavernOrCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(false),
+      When.any {
+        When.any {
+          When.cellNameExact(TavernNamesVanilla),
+          When.cellNameExact(TRTavernCells),
+        },
+        When.cellNameMatch(TavernMatches),
+      },
+    },
   },
   -- The original CaptainCreepy pack uses `tavern`, but the DM compatibility pack uses `tavern`
   {
@@ -204,7 +202,17 @@ return {
     priority = PlaylistPriority.Faction - 2,
     randomize = true,
 
-    isValidCallback = tavernOrCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(false),
+      When.any {
+        When.any {
+          When.cellNameExact(TavernNamesVanilla),
+          When.cellNameExact(TRTavernCells),
+        },
+        When.cellNameMatch(TavernMatches),
+      },
+    },
   },
   --- Todd save us: Soule sounds uses a THIRD directory for inns ans taverns
   {
@@ -213,6 +221,16 @@ return {
     priority = PlaylistPriority.Faction - 2,
     randomize = true,
 
-    isValidCallback = tavernOrCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellIsExterior(false),
+      When.any {
+        When.any {
+          When.cellNameExact(TavernNamesVanilla),
+          When.cellNameExact(TRTavernCells),
+        },
+        When.cellNameMatch(TavernMatches),
+      },
+    },
   },
 }

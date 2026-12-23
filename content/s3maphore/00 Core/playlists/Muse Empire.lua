@@ -54,9 +54,6 @@ local EmpireEnemyNames = {
   ['cassynderia lys'] = true,
 }
 
----@type ValidPlaylistCallback
-local function empireEnemyRule() return Playback.rules.combatTargetExact(EmpireEnemyNames) end
-
 ---@type CellMatchPatterns
 local EmpireCellMatches = {
   allowed = {
@@ -110,12 +107,6 @@ local ImperialCellMatches = {
   },
 }
 
----@type ValidPlaylistCallback
-local function empireCellRule() return Playback.rules.cellNameMatch(EmpireCellMatches) end
-
----@type ValidPlaylistCallback
-local function imperialCellRule() return Playback.rules.cellNameMatch(ImperialCellMatches) end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -124,7 +115,7 @@ return {
     priority = PlaylistPriority.Faction,
     randomize = true,
 
-    isValidCallback = empireCellRule,
+    condition = When.cellNameMatch(EmpireCellMatches),
   },
   {
     -- 'MUSE - Empire Settlement',
@@ -132,7 +123,7 @@ return {
     priority = PlaylistPriority.Faction - 1,
     randomize = true,
 
-    isValidCallback = imperialCellRule,
+    condition = When.cellNameMatch(ImperialCellMatches),
   },
   {
     -- 'MUSE - Empire Enemies',
@@ -140,6 +131,6 @@ return {
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = empireEnemyRule,
+    condition = When.combatTargetExact(EmpireEnemyNames),
   },
 }

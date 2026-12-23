@@ -12,13 +12,13 @@ return {
     id = 'Rickoff/The Outer Rim',
     priority = 490,
     randomize = true,
-    isValidCallback = function() return Playback.rules.cellNameExact(OuterRimCells) end,
+    condition = When.cellNameExact(OuterRimCells),
   },
   {
     id = 'Rickoff/Club Arkngthand',
     priority = 489,
     randomize = true,
 
-    isValidCallback = function() return Playback.state.cellId == 'nar shaddaa, club arkngthand' end,
+    condition = When.cellNameExact { 'nar shaddaa, club arkngthand' },
   },
 }

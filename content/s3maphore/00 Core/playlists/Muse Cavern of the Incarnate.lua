@@ -3,11 +3,6 @@ local IncarnateCells = {
   ['cavern of the incarnate'] = true,
 }
 
----@type ValidPlaylistCallback
-local function incarnateCellRule(playback)
-  return not Playback.state.cellIsExterior and Playback.rules.cellNameExact(IncarnateCells)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -17,6 +12,9 @@ return {
     noInterrupt = true,
     randomize = true,
 
-    isValidCallback = incarnateCellRule,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.cellNameExact(IncarnateCells),
+    },
   },
 }

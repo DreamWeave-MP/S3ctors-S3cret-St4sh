@@ -43,9 +43,10 @@ return {
       'redguardmusic/03. Theme 2.mp3',
     },
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.region(RedguardRegions)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.region(RedguardRegions),
+    },
   },
   {
     id = 'Elder Scrolls Adventures - Redguard: Combat',
@@ -57,9 +58,10 @@ return {
       'redguardmusic/05. Theme 4.mp3',
     },
 
-    isValidCallback = function()
-      return Playback.state.isInCombat and Playback.rules.region(RedguardRegions)
-    end,
+    condition = When.all {
+      When.isInCombat(true),
+      When.region(RedguardRegions),
+    },
   },
   {
     id = 'Elder Scrolls Advnetures - Redguard: Cities',
@@ -71,8 +73,9 @@ return {
       'redguardmusic/03. Theme 2.mp3',
     },
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(RGCityPatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(RGCityPatterns),
+    },
   },
 }

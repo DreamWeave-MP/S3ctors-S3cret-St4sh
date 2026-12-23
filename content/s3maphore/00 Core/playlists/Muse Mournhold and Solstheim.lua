@@ -18,8 +18,9 @@ return {
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.region(SolstheimRegions)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.region(SolstheimRegions),
+    },
   },
 }

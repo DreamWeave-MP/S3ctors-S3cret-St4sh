@@ -5,11 +5,6 @@ local redoranFactionRule = {
   redoran = { min = 1 },
 }
 
----@type ValidPlaylistCallback
-local function redoranEnemyRule()
-  return Playback.state.isInCombat and Playback.rules.combatTargetFaction(redoranFactionRule)
-end
-
 ---@type CellMatchPatterns
 local RedoranCellNames = {
   allowed = {
@@ -27,11 +22,6 @@ local RedoranCellNames = {
   },
 }
 
----@type ValidPlaylistCallback
-local function redoranCellRule()
-  return not Playback.state.isInCombat and Playback.rules.cellNameMatch(RedoranCellNames)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -40,13 +30,19 @@ return {
     priority = PlaylistPriority.Faction,
     randomize = true,
 
-    isValidCallback = redoranCellRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(RedoranCellNames),
+    },
   },
   {
     -- 'MUSE - Redoran Enemies',
     id = 'ms/combat/redoran',
     priority = PlaylistPriority.BattleMod,
 
-    isValidCallback = redoranEnemyRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetFaction(redoranFactionRule),
+    },
   },
 }

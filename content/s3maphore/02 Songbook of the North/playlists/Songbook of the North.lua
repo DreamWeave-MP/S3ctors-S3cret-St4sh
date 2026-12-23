@@ -32,16 +32,6 @@ local ShotnCityPatterns = {
   },
 }
 
----@type ValidPlaylistCallback
-local function shotnCityRule()
-  return not Playback.state.isInCombat and Playback.rules.cellNameMatch(ShotnCityPatterns)
-end
-
----@type ValidPlaylistCallback
-local function shotnCombatCityRule()
-  return Playback.state.isInCombat and Playback.rules.cellNameMatch(ShotnCityPatterns)
-end
-
 ---@type IDPresenceMap
 local ShotnRegions = {
   ['druadach highlands region'] = true,
@@ -55,43 +45,45 @@ local ShotnRegions = {
   ['kilkreath mountains region'] = true,
 }
 
----@type ValidPlaylistCallback
-local function shotnRegionRule()
-  return not Playback.state.isInCombat and Playback.rules.region(ShotnRegions)
-end
-
----@type ValidPlaylistCallback
-local function shotnCombatRegionRule()
-  return Playback.state.isInCombat and Playback.rules.region(ShotnRegions)
-end
-
 return {
   {
     id = 'shotn/city',
     priority = PlaylistPriority.City,
     randomize = true,
 
-    isValidCallback = shotnCityRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(ShotnCityPatterns),
+    },
   },
   {
     id = 'shotn/wilds',
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    isValidCallback = shotnRegionRule,
+    condition = When.all {
+      When.isInCombat(false),
+      When.region(ShotnRegions),
+    },
   },
   {
     id = 'shotn/combat-city',
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = shotnCombatCityRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.cellNameMatch(ShotnCityPatterns),
+    },
   },
   {
     id = 'shotn/combat-wilds',
     priority = PlaylistPriority.BattleMod,
     randomize = true,
 
-    isValidCallback = shotnCombatRegionRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.region(ShotnRegions),
+    },
   },
 }

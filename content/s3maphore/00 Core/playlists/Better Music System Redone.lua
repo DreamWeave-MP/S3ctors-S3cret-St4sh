@@ -98,7 +98,7 @@ return {
     priority = PlaylistPriority.CellMatch,
     randomize = true,
 
-    isValidCallback = function() return Playback.rules.cellNameMatch(eggMineMatches) end,
+    condition = When.cellNameMatch(eggMineMatches),
   },
   {
     id = 'ms/cell/traders',
@@ -107,89 +107,99 @@ return {
     priority = PlaylistPriority.MerchantType + 1,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.localMerchantType(traderTypes)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.localMerchantType(traderTypes),
+    },
   },
   {
     id = 'ms/cell/temples',
     priority = PlaylistPriority.CellMatch,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(templePatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(templePatterns),
+    },
   },
   {
     id = 'ms/cell/camps',
     priority = PlaylistPriority.CellMatch,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(campPatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(campPatterns),
+    },
   },
   {
     id = 'ms/cell/mages',
     priority = PlaylistPriority.CellMatch,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(magesPatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(magesPatterns),
+    },
   },
   {
     id = 'ms/cell/ghostgate',
     priority = PlaylistPriority.CellMatch,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(ghostgatePatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(ghostgatePatterns),
+    },
   },
   {
     id = 'ms/cell/smiths',
     priority = PlaylistPriority.MerchantType,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.localMerchantType(smithServices)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.localMerchantType(smithServices),
+    },
   },
   {
     id = 'ms/cell/ebonheart',
     priority = PlaylistPriority.MerchantType,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(ebonPatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(ebonPatterns),
+    },
   },
   {
     id = 'ms/cell/fighters',
     priority = PlaylistPriority.CellMatch,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(fightersPatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(fightersPatterns),
+    },
   },
   {
     id = 'ms/cell/morag tong',
     priority = PlaylistPriority.Faction,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(tongPatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(tongPatterns),
+    },
   },
   {
     id = 'ms/cell/pelagiad',
     priority = PlaylistPriority.CellMatch,
     randomize = true,
 
-    isValidCallback = function()
-      return not Playback.state.isInCombat and Playback.rules.cellNameMatch(pelagiadPatterns)
-    end,
+    condition = When.all {
+      When.isInCombat(false),
+      When.cellNameMatch(pelagiadPatterns),
+    },
   },
 }

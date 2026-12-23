@@ -8,16 +8,6 @@ local VivecCombatTargets = {
   ['vivec'] = true,
 }
 
----@type ValidPlaylistCallback
-local function vivecCellRule(playback)
-  return not Playback.state.cellIsExterior and Playback.rules.cellNameExact(VivecCells)
-end
-
----@type ValidPlaylistCallback
-local function vivecCombatRule(playback)
-  return Playback.state.isInCombat and Playback.rules.combatTargetExact(VivecCombatTargets)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -28,13 +18,19 @@ return {
     },
     randomize = true,
 
-    isValidCallback = vivecCellRule,
+    condition = When.all {
+      When.cellIsExterior(false),
+      When.cellNameExact(VivecCells),
+    },
   },
   {
     id = 'ms/combat/vivec',
     priority = PlaylistPriority.BattleMod - 1,
     randomize = true,
 
-    isValidCallback = vivecCombatRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetExact(VivecCombatTargets),
+    },
   },
 }

@@ -405,7 +405,7 @@ return {
       'Undercity/Undercity 2.mp3',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(UndercityCellNames) end,
+    condition = When.cellNameExact(UndercityCellNames),
   },
   {
     id = 'Sounds of Starwind - Nar Shaddaa Market',
@@ -415,7 +415,7 @@ return {
       'Nar Shaddaa Ambience.mp3',
     },
 
-    isValidCallback = function() return Playback.state.cellName == 'nar shaddaa, makacheesa market' end,
+    condition = When.cellNameExact { 'nar shaddaa, makacheesa market' },
   },
   {
     id = 'sounds of starwind/kashyyk',
@@ -428,7 +428,7 @@ return {
       'Kashyyk3.wav',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(KashyykCellNames) end,
+    condition = When.cellNameExact(KashyykCellNames),
   },
   {
     id = 'Sounds of Starwind - Tatooine Settlement',
@@ -440,7 +440,7 @@ return {
       'Sandriver2.mp3',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(TatooineCivilizedCellNames) end,
+    condition = When.cellNameExact(TatooineCivilizedCellNames),
   },
   {
     id = 'Sounds of Starwind - Tatooine Desert',
@@ -453,7 +453,7 @@ return {
       'Tatooine3.wav',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(TatooineDangerousCellNames) end,
+    condition = When.cellNameExact(TatooineDangerousCellNames),
   },
   {
     id = 'Sounds of Starwind - Dantooine',
@@ -466,7 +466,7 @@ return {
       'Dantooine3.wav',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(DantooineCellNames) end,
+    condition = When.cellNameExact(DantooineCellNames),
   },
   {
     id = 'Sounds of Starwind - Korriban',
@@ -478,7 +478,7 @@ return {
       'Korriban2.mp3',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(KorribanCellNames) end,
+    condition = When.cellNameExact(KorribanCellNames),
   },
   {
     id = 'Sounds of Starwind - Manaan',
@@ -490,7 +490,7 @@ return {
       'Manaan3.wav',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(ManaanCellNames) end,
+    condition = When.cellNameExact(ManaanCellNames),
   },
   {
     id = 'Sounds of Starwind - Taris',
@@ -501,7 +501,7 @@ return {
       'Taris3.mp3',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(TarisCellNames) end,
+    condition = When.cellNameExact(TarisCellNames),
   },
   {
     id = 'Sounds of Starwind - Taris Ruined Plaza',
@@ -511,7 +511,7 @@ return {
       'Shadetheme.mp3',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(TarisRuinedPlazaCells) end,
+    condition = When.cellNameExact(TarisRuinedPlazaCells),
   },
   {
     id = 'sounds of starwind/cantina',
@@ -521,7 +521,7 @@ return {
       'SSW/Cantinabackground.mp3',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(CantinaCellNames) end,
+    condition = When.cellNameExact(CantinaCellNames),
   },
   {
     id = 'sounds of starwind/endar spire',
@@ -531,6 +531,6 @@ return {
       'Endar Spire.mp3',
     },
 
-    isValidCallback = function() return Playback.rules.cellNameExact(EndarSpireCellNames) end,
+    condition = When.cellNameExact(EndarSpireCellNames),
   },
 }

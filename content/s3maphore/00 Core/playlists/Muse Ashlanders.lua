@@ -10,9 +10,6 @@ local AshlanderCellNames = {
   disallowed = {},
 }
 
----@type ValidPlaylistCallback
-local function ashlanderCellRule() return Playback.rules.cellNameMatch(AshlanderCellNames) end
-
 ---@type IDPresenceMap
 local MuseAshlanderEnemyNames = {
   ['assantus hansar'] = true,
@@ -135,11 +132,6 @@ local MuseAshlanderEnemyNames = {
   ['patus assumanallit'] = true,
 }
 
----@type ValidPlaylistCallback
-local function ashlanderEnemyRule(playback)
-  return Playback.state.isInCombat and Playback.rules.combatTargetExact(MuseAshlanderEnemyNames)
-end
-
 ---@type S3maphorePlaylist[]
 return {
   {
@@ -148,13 +140,16 @@ return {
     priority = PlaylistPriority.Faction,
     randomize = true,
 
-    isValidCallback = ashlanderCellRule,
+    condition = When.cellNameMatch(AshlanderCellNames),
   },
   {
     -- 'MUSE - Ashlander Enemies',
     id = 'ms/combat/ashlander',
     priority = PlaylistPriority.BattleMod,
 
-    isValidCallback = ashlanderEnemyRule,
+    condition = When.all {
+      When.isInCombat(true),
+      When.combatTargetExact(MuseAshlanderEnemyNames),
+    },
   },
 }
