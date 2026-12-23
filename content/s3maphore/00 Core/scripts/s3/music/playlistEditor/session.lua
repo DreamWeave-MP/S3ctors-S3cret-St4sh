@@ -216,9 +216,11 @@ local function new(catalog)
   end
 
   ---@param text string
-  ---@return number? seconds
+  ---@return number? seconds Nil without a problem leaves it to the setting.
   ---@return string? problem
   function session.parseFadeOut(text)
+    if text == '' then return end
+
     local seconds = ToNumber(text)
     if not seconds or seconds ~= seconds or seconds == MathHuge then
       return nil, 'Enter a number of seconds.'

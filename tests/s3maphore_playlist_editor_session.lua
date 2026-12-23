@@ -91,6 +91,7 @@ assert(not session.dirty(), 'a corrected field still counts')
 
 assert(session.lockedCategory() == 'Explore', 'a playlist file\'s edits may change its category')
 assert(select(2, session.parseFadeOut '-1') and session.parseFadeOut '1.5' == 1.5)
+assert(session.parseFadeOut '' == nil and select(2, session.parseFadeOut '') == nil)
 
 -- A new playlist: names, saving, deleting.
 assert(session.idProblem '' and session.idProblem 'Special' and session.idProblem 'mod/a')

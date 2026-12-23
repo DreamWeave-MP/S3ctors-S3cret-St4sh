@@ -77,7 +77,8 @@ local function validateProperties(p)
     elseif k == 'priority' then
       assert((finite(v) and v <= 1000) or v == math.huge, 'Priority must be <= 1000, or Never')
     elseif k == 'fadeOut' then
-      assert(finite(v) and v >= 0, 'Fade out must be finite and nonnegative')
+      -- False leaves out what the playlist file sets.
+      assert(v == false or finite(v) and v >= 0, 'Fade out must be finite and nonnegative')
     elseif k == 'interruptMode' then
       assert(v == 0 or v == 1 or v == 2 or v == 3, 'Invalid interrupt mode')
     else
@@ -140,6 +141,7 @@ function PlaylistReconciler.new(adapter)
     for k, v in pairs(entry.properties) do
       playlist[k] = copy(v)
     end
+    if playlist.fadeOut == false then playlist.fadeOut = nil end
     if source then
       assert(
         deck(playlist.priority) == deck(source.playlist.priority),
@@ -328,6 +330,9 @@ function PlaylistReconciler.new(adapter)
     if source then
       for k, v in pairs(result.properties) do
         if equal(v, source.playlist[k]) then result.properties[k] = nil end
+      end
+      if draft.properties.fadeOut == nil and source.playlist.fadeOut ~= nil then
+        result.properties.fadeOut = false
       end
       if next(result.properties) == nil and result.condition == nil then return end
     end

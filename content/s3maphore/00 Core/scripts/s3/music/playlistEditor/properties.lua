@@ -123,7 +123,7 @@ return function(context)
         ---@return string?
         onChange = function(text)
           local value, reason = parse(text)
-          if value then properties[key] = value end
+          if not reason then properties[key] = value end
           session.setInvalid(key, reason)
           context.changed()
           return reason
