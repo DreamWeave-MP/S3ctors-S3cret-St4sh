@@ -12,7 +12,12 @@ local events = {}
 local musicSettings = { ScanAdjacentExteriorCells = true }
 local presenceSection = {}
 
-function presenceSection:get() return storedPresence end
+local storedKillCounts = { rat = 2, TotalKills = 2 }
+
+function presenceSection:get(key)
+  if key == 'GlobalKillCounts' then return storedKillCounts end
+  return storedPresence
+end
 function presenceSection:subscribe(callback) presenceCallback = callback end
 
 local gameSelf = {
@@ -144,6 +149,11 @@ local eventCount = #events
 presenceCallback(nil, 'player')
 assert(PlaylistState.objectsByRecord == aggregate.byRecord, 'stale presence must be ignored')
 assert(#events == eventCount, 'stale presence must not emit an update event')
+
+assert(PlaylistState.killCounts.rat == 2, 'the counts of a save are there without another kill')
+storedKillCounts = { rat = 3, TotalKills = 3 }
+presenceCallback(nil, 'GlobalKillCounts')
+assert(PlaylistState.killCounts.rat == 3, 'and the next one counts')
 
 local Placements = require 'scripts.s3.music.placements'
 assert(#Placements.of 'marker' == 2, 'placements by record')
