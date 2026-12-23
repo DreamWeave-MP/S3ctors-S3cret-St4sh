@@ -229,9 +229,10 @@ local function testPeople()
   assertEqual(game.people.nearby(3, 299), false, 'one is a step too far')
   assertEqual(game.moveTo(0), Nearby, 'there is a crowd')
 
-  actors[3].position = at(320)
+  actors[3].position = at(331)
   game.now = 0.5
   assertEqual(game.moveTo(0), nil, 'they are not counted at every turn')
+  actors[3].position = at(320)
   game.now = 1.5
   assertEqual(game.moveTo(0), nil, 'a step away is still among them')
   actors[3].position = at(331)
@@ -298,6 +299,70 @@ local function testParts()
   assertEqual(game.objects.nearMatch(parts, 500), false, 'not known yet')
   game.placements.set { placed('active_shrine_azura', 100) }
   assertEqual(game.objects.nearMatch(parts, 500), true, 'near one of them')
+end
+
+---What `When` says, asked of the rules a playlist gets, from the cells it has looked through on.
+---@return nil
+local function testConditions()
+  local game = world {
+    Static = { 'ex_dae_azura', 'ex_dwrv_wall', 'in_dwrv_wall00', 'rock' },
+  }
+  local types, core = package.loaded['openmw.types'], package.loaded['openmw.core']
+  types.NPC.stats, types.Actor.stats = {}, {}
+  core.magic = { EFFECT_TYPE = {} }
+  package.loaded['openmw.interfaces'] = {}
+  package.loaded['openmw.self'] = {
+    type = { quests = function() end, stats = { level = function() end } },
+  }
+  local playback = { rules = require('scripts.s3.music.playlistRules').rules }
+
+  local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
+  local Tilesets = require 'doc.tilesets'
+  local When = require 'scripts.s3.music.playlistConditions.when'
+
+  ---@param condition S3maphoreConditionNode
+  ---@return fun(): boolean
+  ---@return table<string, true> watched What is looked for from now on.
+  local function compile(condition)
+    local check = PlaylistConditions.compile(
+      condition,
+      playback,
+      function(code, env) return setfenv(assert(loadstring(code)), env) end
+    )
+    local watched = {}
+    for _, recordId in ipairs(game.placements.takeRequest() or {}) do
+      watched[recordId] = true
+    end
+    return check, watched
+  end
+
+  local ofTileset, watched = compile(When.nearObject(Tilesets.Dwemer, 500))
+  assert(watched.in_dwrv_wall00, 'the pieces of a tileset are looked for at once')
+  local ofPart
+  ofPart, watched = compile(When.nearObjectMatch({ allowed = { 'Dae' } }, 500))
+  assert(watched.ex_dae_azura, 'and so is what a part of an ID stands for')
+  assert(not watched.rock, 'and nothing else')
+
+  game.placements.set { placed('in_dwrv_wall00', 1000), placed('ex_dae_azura', 5000) }
+  assertEqual(ofTileset(), false, 'too far from the wall')
+  game.position = at(900)
+  assertEqual(ofTileset(), true, 'near the wall')
+  assertEqual(ofPart(), false, 'too far from the statue')
+  game.position = at(4900)
+  assertEqual(ofTileset(), false, 'gone from the wall')
+  assertEqual(ofPart(), true, 'near the statue')
+
+  local share = compile(When.tilesetShare(Tilesets.Dwemer, 0.3))
+  game.state.objectsByType = { Static = 10 }
+  game.state.objectsByRecord = { in_dwrv_wall00 = 4, rock = 6 }
+  assertEqual(share(), true, 'four in ten')
+
+  local crowd = compile(When.peopleNearby(2, 500))
+  game.actors[1] = { id = 1, isPerson = true, position = at(4900) }
+  assertEqual(crowd(), false, 'one is no crowd')
+  game.actors[2] = { id = 2, isPerson = true, position = at(4800) }
+  game.now = 2
+  assertEqual(crowd(), true, 'two are')
 end
 
 ---@return nil
@@ -510,6 +575,7 @@ testNothingAskedNothingDone()
 testPeople()
 testShareOfPieces()
 testParts()
+testConditions()
 testLookingAt()
 testMusicFollows()
 testMistakesAreNamed()
