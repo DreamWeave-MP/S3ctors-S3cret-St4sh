@@ -10,16 +10,18 @@ local MusicSettings = require 'scripts.s3.music.musicSettings'
 local Player = require 'scripts.s3.music.player'
 local Text = require 'scripts.s3.music.text'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
+local addDetailFields = require 'scripts.s3.music.playlistEditor.detailFields'
+local Registry = require('scripts.s3.music.musicManager').playlistMetadata
 
-local StrFormat, StrLower, StrSub, TableInsert, TableRemove, TableSort =
-  string.format, string.lower, string.sub, table.insert, table.remove, table.sort
+local MathMin, StrFormat, StrLower, StrSub, TableInsert, TableRemove, TableSort =
+  math.min, string.format, string.lower, string.sub, table.insert, table.remove, table.sort
 
 local UtilVector2 = util.vector2
 
 local MusicFolder = 'music/'
 local IsTrack = require('scripts.s3.music.util').isTrack
 
-local ButtonsWidth = 300
+local DetailFields = { 'title', 'artist', 'composer', 'album', 'year' }
 -- What picking a song in the browser does.
 local PickModes = { Text 'PickAdds', Text 'PickPlays' }
 local ListenMode = 2
@@ -40,17 +42,56 @@ local function installedMusic()
   return musicFiles
 end
 
+---What a song is called, and by whom.
+---@param path string
+---@param details S3maphoreDetails|S3maphoreTrackMetadata
+---@return string
+local function nameOf(path, details)
+  local song = details.title or Registry.getTrackDisplayName(path)
+  return details.artist and Text('SongBy', { artist = details.artist, song = song }) or song
+end
+
+-- What the browser calls each file, and what its search looks through. Good for one revision of the
+-- metadata: there can be a thousand.
+---@type { names: string[], revision: integer, texts: string[] }?
+local described
+
+---@param files string[]
+---@return string[] names
+---@return string[] texts
+local function describeFiles(files)
+  local revision = Registry.revision()
+  if described and described.revision == revision then return described.names, described.texts end
+
+  local names, texts = {}, {}
+  for index = 1, #files do
+    local path = StrSub(files[index], #MusicFolder + 1)
+    local details = Registry.getTrackMetadata(files[index])
+    names[index] = details and nameOf(files[index], details) or path
+    texts[index] = StrFormat('%s %s %s', names[index], path, details and details.album or '')
+  end
+  described = { names = names, revision = revision, texts = texts }
+  return names, texts
+end
+
 ---@param context S3maphorePlaylistEditorContext
 ---@return S3maphorePlaylistEditorPage
 return function(context)
   local session = context.session
 
   local browsing, pickMode = false, 1
+  -- The song whose details are open.
+  ---@type string?
+  local openSong
+  local detailsOffset = 0
   -- Marks the song that plays in the list on screen. Replaced with every list.
   ---@type fun()?
   local markPlaying
-  -- The buttons of the tracks that are built, for focus to follow a track that moves.
-  local moveButtons = {}
+  -- The song the buttons are for, by its place in the playlist. None is 0.
+  local picked = 0
+  -- The list of songs on screen, which its own callbacks must not hold either.
+  ---@type H3.CollectionScroller?
+  local songRows
   -- The list of files on screen. Its own callbacks must not hold it: that would keep every list
   -- ever built.
   ---@type H3.CollectionScroller?
@@ -62,6 +103,7 @@ return function(context)
   ---@return nil
   function page.reset()
     browsing, browserOffset, offset, query, pickMode = false, 0, 0, '', 1
+    openSong, picked = nil, 0
   end
 
   ---Show which song plays now.
@@ -81,11 +123,64 @@ return function(context)
   ---@return nil
   function page.start() browsing = true end
 
+  ---@param path? string
+  ---@return nil
+  local function openDetails(path)
+    openSong, detailsOffset = path, 0
+    context.rebuild()
+  end
+
   ---@return boolean
   function page.cancel()
-    if not browsing then return false end
-    browse(false)
+    if openSong then
+      openDetails()
+    elseif browsing then
+      browse(false)
+    else
+      return false
+    end
     return true
+  end
+
+  ---@param ui H3UI.Scope
+  ---@param size openmw.util.Vector2
+  ---@return openmw.ui.LayoutOrElement[]
+  local function buildDetails(ui, size)
+    ---@cast openSong -nil
+    local sheet = Widgets.sheet(ui, size)
+    sheet.line('actions', {
+      Widgets.action(ui, {
+        name = 'done',
+        label = Text 'Done',
+        onActivate = function() openDetails() end,
+      }),
+      Widgets.action(ui, {
+        name = 'restore',
+        label = Text 'RestoreDetails',
+        enabled = session.songDiffers(openSong),
+        onActivate = function()
+          session.restoreSong(openSong)
+          context.changed()
+          context.rebuild()
+        end,
+      }),
+    }, true)
+    sheet.paragraph('file', openSong, 'muted')
+    addDetailFields(ui, sheet, {
+      context = context,
+      details = session.song(openSong),
+      fields = DetailFields,
+    })
+
+    return {
+      sheet.build {
+        name = 'songDetails',
+        offset = detailsOffset,
+        ---@param value number
+        ---@return nil
+        onScroll = function(value) detailsOffset = value end,
+      },
+    }
   end
 
   ---@param ui H3UI.Scope
@@ -115,10 +210,11 @@ return function(context)
     end
 
     findUsed()
+    local names, texts = describeFiles(files)
     for index = 1, #files do
       items[index] = {
         name = files[index],
-        label = StrSub(files[index], #MusicFolder + 1),
+        label = names[index],
         secondary = mark(index),
       }
     end
@@ -141,6 +237,10 @@ return function(context)
       windowed = true,
       itemHeight = RowHeight,
       offset = browserOffset,
+      ---@param _ H3UI.ListItemOptions
+      ---@param index integer
+      ---@return string
+      text = function(_, index) return texts[index] end,
       inputProps = { size = UtilVector2(size.x - ClearWidth, SearchHeight) },
       listProps = { gap = Widgets.ListGap, size = UtilVector2(size.x, listHeight) },
       ---@param value string
@@ -197,165 +297,175 @@ return function(context)
               context.rebuild()
             end,
           },
-          ui.text {
-            text = Text(
-              #files == 0 and 'NoMusicInstalled'
-                or pickMode == ListenMode and 'PromptListen'
-                or 'PromptChooseMusic'
-            ),
-          },
+          #files == 0 and ui.text { text = Text 'NoMusicInstalled' } or nil,
         },
       }),
       results,
     }
   end
 
+  ---Listen to the song that is picked, or stop if it is what plays.
+  ---@return nil
+  local function listenToPicked()
+    local playing, playlistId = Player.current()
+    local tracks = session.working.properties.tracks
+    if Player.isListening() and playlistId == session.id and playing == tracks[picked] then
+      Player.stop()
+    else
+      Player.listen(tracks, picked, session.id)
+    end
+  end
+
+  ---@return nil
+  local function removePicked()
+    TableRemove(session.working.properties.tracks, picked)
+    context.changed()
+    context.rebuild()
+  end
+
+  ---What the Use and Remove buttons of the player's keyboard or controller do.
+  ---@param intent 'use'|'remove'
+  ---@return boolean handled
+  function page.intent(intent)
+    local tracks = session.working.properties.tracks
+    if intent == 'use' and picked == 0 then picked = 1 end
+    if openSong or browsing or not tracks[picked] then return false end
+    if intent == 'use' then
+      listenToPicked()
+    else
+      removePicked()
+    end
+    return true
+  end
+
+  ---One row of buttons, for the song that is picked in the list below it.
   ---@param ui H3UI.Scope
   ---@param size openmw.util.Vector2
   ---@return openmw.ui.LayoutOrElement[]
   local function buildTracks(ui, size)
     local tracks = session.working.properties.tracks
-    local width = size.x - Widgets.ScrollBarSpace
+    picked = MathMin(picked, #tracks)
 
-    ---@type table<integer, S3maphorePlaylistEditorTrackRow>
-    local rows = {}
-    ---@type fun(index: integer)
-    local refill
-    -- The song that is marked as the one that plays.
-    ---@type integer?
-    local shownPlaying
+    ---@type fun()
+    local redrawButtons
 
-    ---@param index integer
+    ---@return nil
+    local function redraw()
+      redrawButtons()
+      if songRows then songRows.refresh() end
+    end
+
     ---@param by integer
     ---@return nil
-    local function move(index, by)
-      local at = index + by
-      tracks[index], tracks[at] = tracks[at], tracks[index]
+    local function move(by)
+      local at = picked + by
+      tracks[picked], tracks[at] = tracks[at], tracks[picked]
+      picked = at
       context.changed()
-      refill(index)
-      refill(at)
-      -- Keyboard focus goes with the track, so the same button can be pressed again.
-      local buttons = moveButtons[at]
-      if buttons then
-        local up = by < 0 and at > 1 or at == #tracks
-        context.refocus(up and buttons.up or buttons.down)
-      end
+      redraw()
+      if songRows then songRows.reveal(at) end
     end
 
     ---@param scope H3UI.Scope
-    ---@param index integer
-    ---@return openmw.ui.LayoutOrElement[]
-    local function trackChildren(scope, index)
-      local path = tracks[index]
-      local missing = not vfs.fileExists(path)
-      local label = StrFormat('%d. %s', index, path)
-      if missing then label = Text('TrackMissing', { track = label }) end
+    ---@return openmw.ui.Layout[]
+    local function buttons(scope)
+      local path = tracks[picked]
       local playing, playlistId = Player.current()
-      local isPlaying = playing == path and playlistId == session.id
-      local isListening = isPlaying and Player.isListening()
-      if isPlaying then shownPlaying = index end
-      local tone = missing and 'negative' or isPlaying and 'link' or nil
-      local up = Widgets.action(scope, {
-        name = 'up',
-        label = Text 'MoveUp',
-        enabled = index > 1,
-        onActivate = function() move(index, -1) end,
-      })
-      local down = Widgets.action(scope, {
-        name = 'down',
-        label = Text 'MoveDown',
-        enabled = index < #tracks,
-        onActivate = function() move(index, 1) end,
-      })
-      moveButtons[index] = { up = up, down = down }
-
       return {
-        Widgets.clipped(scope, label, width - ButtonsWidth, tone),
-        Widgets.listen(scope, {
-          listening = isListening,
-          enabled = not missing and MusicSettings.MusicEnabled,
-          onActivate = function()
-            if isListening then
-              Player.stop()
-            else
-              Player.listen(tracks, index, session.id)
-            end
-          end,
+        Widgets.action(scope, {
+          name = 'addTracks',
+          label = Text 'AddSongs',
+          onActivate = function() browse(true) end,
         }),
-        up,
-        down,
+        Widgets.listen(scope, {
+          listening = path ~= nil
+            and Player.isListening()
+            and playing == path
+            and playlistId == session.id,
+          enabled = path ~= nil and MusicSettings.MusicEnabled and vfs.fileExists(path),
+          onActivate = listenToPicked,
+        }),
+        Widgets.action(scope, {
+          name = 'up',
+          label = Text 'MoveUp',
+          enabled = path ~= nil and picked > 1,
+          onActivate = function() move(-1) end,
+        }),
+        Widgets.action(scope, {
+          name = 'down',
+          label = Text 'MoveDown',
+          enabled = path ~= nil and picked < #tracks,
+          onActivate = function() move(1) end,
+        }),
+        Widgets.action(scope, {
+          name = 'details',
+          label = Text 'Details',
+          enabled = path ~= nil,
+          onActivate = function() openDetails(path) end,
+        }),
         Widgets.action(scope, {
           name = 'remove',
           label = Text 'Remove',
-          onActivate = function()
-            TableRemove(tracks, index)
-            context.changed()
-            context.rebuild()
-          end,
+          enabled = path ~= nil,
+          onActivate = removePicked,
         }),
       }
     end
 
-    function refill(index)
-      local row = rows[index]
-      if row then row.scope.setChildren(row.layout, trackChildren(row.scope, index)) end
-    end
-
-    ---A row has an Element of its own, so the pointer on one of its buttons redraws that row alone,
-    ---and a scroll moves the rows without redrawing them.
-    ---@param index integer
-    ---@return openmw.ui.Element
-    local function renderTrack(index)
-      local row = rows[index]
-      if row then return row.element end
-
-      local layout
-      local rowElement, rowScope = ui.isolate(
-        ---@param scope H3UI.Scope
-        ---@return openmw.ui.Layout
-        function(scope)
-          layout = Widgets.line(scope, {
-            name = StrFormat('track_%d', index),
-            width = width,
-            children = trackChildren(scope, index),
-          })
-          return layout
-        end
-      )
-      rows[index] = { element = rowElement, layout = layout, scope = rowScope }
-      return rowElement
-    end
-
-    moveButtons = {}
-    local wasEnabled = MusicSettings.MusicEnabled
-
-    function markPlaying()
-      local before = shownPlaying
-      shownPlaying = nil
-      if wasEnabled ~= MusicSettings.MusicEnabled then
-        wasEnabled = MusicSettings.MusicEnabled
-        for index = 1, #tracks do
-          refill(index)
-        end
-        return
-      end
-
-      if before then refill(before) end
-      local playing, playlistId = Player.current()
-      if playlistId ~= session.id then return end
-      for index = 1, #tracks do
-        if tracks[index] == playing and index ~= before then refill(index) end
-      end
-    end
-
-    local trackList = ui.isolate(
+    local row
+    local buttonsElement, buttonsUi = ui.isolate(
       ---@param scope H3UI.Scope
       ---@return openmw.ui.Layout
       function(scope)
-        return scope.list {
+        row = Widgets.line(scope, {
+          name = 'song',
+          width = size.x,
+          centered = true,
+          children = buttons(scope),
+        })
+        return row
+      end
+    )
+    function redrawButtons() buttonsUi.setChildren(row, buttons(buttonsUi)) end
+
+    if #tracks == 0 then return { buttonsElement } end
+
+    local list
+    local trackList, listUi = ui.isolate(
+      ---@param scope H3UI.Scope
+      ---@return openmw.ui.Layout
+      function(scope)
+        ---@param index integer
+        ---@return openmw.ui.Layout
+        local function renderTrack(index)
+          local path = tracks[index]
+          local playing, playlistId = Player.current()
+          local isPlaying = playing == path and playlistId == session.id
+          return scope.listItem {
+            name = StrFormat('track_%d', index),
+            label = StrFormat('%d. %s', index, nameOf(path, session.song(path))),
+            secondary = isPlaying and Text 'SongPlaying'
+              or not vfs.fileExists(path) and Text 'Status_Missing'
+              or '',
+            selected = index == picked,
+            ---Picking the song that is picked already plays it.
+            ---@return boolean
+            onActivate = function()
+              if index == picked then
+                Player.listen(tracks, index, session.id)
+              else
+                picked = index
+              end
+              redraw()
+              return true
+            end,
+          }
+        end
+
+        list = scope.list {
           name = 'tracks',
           scroll = true,
-          itemHeight = Widgets.LineHeight,
+          itemHeight = RowHeight,
           itemCount = #tracks,
           renderItem = renderTrack,
           offset = offset,
@@ -367,32 +477,21 @@ return function(context)
             size = UtilVector2(size.x, size.y - Widgets.LineHeight - Widgets.Gap),
           },
         }
+        return list
       end
     )
+    songRows = listUi.scroller(list)
+    markPlaying = redraw
 
-    return {
-      Widgets.line(ui, {
-        name = 'summary',
-        width = size.x,
-        centered = true,
-        children = {
-          Widgets.action(ui, {
-            name = 'addTracks',
-            label = Text 'AddSongs',
-            onActivate = function() browse(true) end,
-          }),
-          ui.text { text = Text(#tracks == 0 and 'NoSongsYet' or 'SongCount', { count = #tracks }) },
-        },
-      }),
-      trackList,
-    }
+    return { buttonsElement, trackList }
   end
 
   ---@param ui H3UI.Scope
   ---@param size openmw.util.Vector2
   ---@return openmw.ui.LayoutOrElement[]
   function page.build(ui, size)
-    markPlaying = nil
+    markPlaying, songRows = nil, nil
+    if openSong then return buildDetails(ui, size) end
     if browsing then return buildBrowser(ui, size) end
     return buildTracks(ui, size)
   end

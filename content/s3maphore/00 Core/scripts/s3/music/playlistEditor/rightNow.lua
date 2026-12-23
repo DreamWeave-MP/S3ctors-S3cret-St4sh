@@ -26,10 +26,10 @@ local RightNow = {}
 ---@return string
 local function nameOf(id) return MusicManager.playlistMetadata.getPlaylistDisplayName(id) end
 
----The rule that is not true at this moment, in the words the page has for it.
+---What is the case instead of the rule that is not true at this moment.
 ---@param id string
 ---@param root S3maphoreConditionNode
----@return string? sentence Nil when every rule is true.
+---@return string? reason Nil when every rule is true.
 local function missingRule(id, root)
   local source = Catalog.source(id)
   local ownCheck = source and source.playlist.isValidCallback
@@ -57,12 +57,14 @@ local function missingRule(id, root)
     node = missing
   end
 
-  if node.kind ~= 'or' then return Text('NowRule', { rule = ConditionTree.summary(node) }) end
+  if node.kind ~= 'or' then
+    return Text('WhyRule', { rule = ConditionTree.summary { kind = 'not', child = node } })
+  end
   local rules = {}
   for index = 1, #node.children do
     rules[index] = ConditionTree.sentence(node.children[index])
   end
-  return Text('NowRules', { rules = TableConcat(rules, Text 'SentenceSeparator') })
+  return Text('WhyNoneOf', { rules = TableConcat(rules, Text 'SentenceSeparator') })
 end
 
 ---Whether a playlist borrows from another.
@@ -78,19 +80,17 @@ local function borrowsFrom(playlist, other)
 end
 
 ---@param session S3maphorePlaylistEditorSession
----@param plays boolean Whether it can play at all.
----@return string?
-function RightNow.describe(session, plays)
+---@param never? string What keeps it from ever playing.
+---@return 'Playing'|'Listening'|'Waiting'|'Idle'|'Never' state
+---@return string? reason
+function RightNow.describe(session, never)
   local id, saved = session.id, session.saved
   local track, playlistId = Player.current()
-  if track and playlistId == id then
-    return Text(Player.isListening() and 'NowListening' or 'NowPlaying')
-  end
+  if track and playlistId == id then return Player.isListening() and 'Listening' or 'Playing' end
 
-  -- What keeps it from ever playing has been said already.
-  if not id or not plays then return end
-  if not saved then return Text 'NowNotSaved' end
-  if not MusicSettings.MusicEnabled then return Text 'NowMusicOff' end
+  if never then return 'Never', never end
+  if not id or not saved then return 'Idle', Text 'WhyNotSaved' end
+  if not MusicSettings.MusicEnabled then return 'Idle', Text 'WhyMusicOff' end
 
   local playlist = MusicManager.registeredPlaylists[id]
   if
@@ -99,32 +99,32 @@ function RightNow.describe(session, plays)
     or next(playlist.tracks) == nil
     or not PlaylistSets.allows(id)
   then
-    return session.dirty() and Text 'NowNotSaved' or nil
+    return 'Idle', session.dirty() and Text 'WhyNotSaved' or nil
   end
-  if playlist.priority == MathHuge then return end
+  if playlist.priority == MathHuge then return 'Idle', Text 'WhyBorrowedOnly' end
 
   local category = Catalog.category(playlist.priority)
   local fighting = MusicManager.activePlaydeck == MusicManager.battlePlaylists
-  if category == 'Battle' and not fighting then return Text 'NowNotFighting' end
-  if category == 'Explore' and fighting then return Text 'NowFighting' end
+  if category == 'Battle' and not fighting then return 'Idle', Text 'WhyNotFighting' end
+  if category == 'Explore' and fighting then return 'Idle', Text 'WhyFighting' end
 
   local rule = missingRule(id, PlaylistConditions.deserialize(saved.condition))
-  if rule then return rule end
+  if rule then return 'Idle', rule end
 
   local desired = MusicManager.desiredPlaylist
-  if not desired then return end
+  if not desired then return 'Idle' end
   if desired ~= playlist then
     local tied = desired.priority == playlist.priority
-    return Text(tied and 'NowTied' or 'NowBeaten', { playlist = nameOf(desired.id) })
+    return 'Idle', Text(tied and 'WhyTied' or 'WhyBeaten', { playlist = nameOf(desired.id) })
   end
 
   local current = MusicManager.currentPlaylist
-  if Player.isListening() then return Text 'NowAfterListening' end
-  if Player.quietFor() > 0 then return Text 'NowQuiet' end
+  if Player.isListening() then return 'Waiting', Text 'WhyAfterListening' end
+  if Player.quietFor() > 0 then return 'Waiting', Text 'WhyQuiet' end
   if track and current and borrowsFrom(playlist, current) then
-    return Text('NowBorrowing', { playlist = nameOf(current.id) })
+    return 'Playing', Text('WhyBorrowing', { playlist = nameOf(current.id) })
   end
-  return Text 'NowNext'
+  return 'Waiting', Text 'WhyNext'
 end
 
 return RightNow

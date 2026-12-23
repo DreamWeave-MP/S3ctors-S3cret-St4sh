@@ -1,7 +1,7 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
----The strip across the top of the window: what plays, and the buttons of a music player.
+---The strip across the bottom of the window: what plays, and the buttons of a music player.
 
 local openmwUi = require 'openmw.ui'
 local util = require 'openmw.util'
@@ -20,17 +20,16 @@ local Padding = 6
 -- Room for the four buttons, in letters of the text size.
 local ButtonsWidth = 22
 
----What the two lines say: the song, or why there is none. What there is no room for is left out.
----@param fits fun(text: string): boolean
+---What the two lines say: the song and its playlist, or why there is none.
 ---@return string title
 ---@return string details
-local function describe(fits)
-  if not MusicSettings.MusicEnabled then return Text 'MusicIsOff', Text 'MusicIsOffHelp' end
+local function describe()
+  if not MusicSettings.MusicEnabled then return Text 'MusicIsOff', '' end
 
   local track, playlistId = Player.current()
   if not track then
     local seconds = Player.quietFor()
-    if seconds > 0 then return Text('QuietFor', { seconds = seconds }), Text 'QuietForHelp' end
+    if seconds > 0 then return Text('QuietFor', { seconds = seconds }), '' end
     return Text 'NothingPlays', ''
   end
 
@@ -42,16 +41,9 @@ local function describe(fits)
 
   local playlist = playlistId and registry.getPlaylistDisplayName(playlistId)
   if Player.isListening() then
-    if not playlist then return song, Text 'ListeningToSongs' end
-    local details = Text('ListeningTo', { playlist = playlist })
-    return song, fits(details) and details or Text('ListeningToShort', { playlist = playlist })
+    return song, playlist and Text('ListeningTo', { playlist = playlist }) or Text 'State_Listening'
   end
-  if not playlist then return song, '' end
-  if metadata and metadata.album then
-    local details = Text('SongFromAlbum', { album = metadata.album, playlist = playlist })
-    if fits(details) then return song, details end
-  end
-  return song, Text('SongFrom', { playlist = playlist })
+  return song, playlist or ''
 end
 
 ---@return S3maphorePlaylistEditorStrip
@@ -75,11 +67,7 @@ return function()
     ---@param scope H3UI.Scope
     ---@return openmw.ui.Layout[]
     local function songLines(scope)
-      ---@param text string
-      ---@return boolean
-      local function fits(text) return Widgets.fits(scope, text, textWidth) end
-
-      local title, details = describe(fits)
+      local title, details = describe()
       return {
         Widgets.clipped(scope, title, textWidth),
         Widgets.clipped(scope, details, textWidth, 'muted'),
@@ -187,17 +175,20 @@ return function()
     local track, playlistId = Player.current()
     local enabled, listening = MusicSettings.MusicEnabled, Player.isListening()
     local quiet, desired = Player.quietFor(), MusicManager.desiredPlaylist
+    local names = MusicManager.playlistMetadata.revision()
 
     local moved = track ~= shown.track
       or playlistId ~= shown.playlistId
       or enabled ~= shown.enabled
       or listening ~= shown.listening
       or desired ~= shown.desired
+      or names ~= shown.names
       or (quiet > 0) ~= (shown.quiet ~= nil and shown.quiet > 0)
     if not moved and quiet == shown.quiet then return false end
 
     shown.track, shown.playlistId, shown.enabled = track, playlistId, enabled
     shown.listening, shown.quiet, shown.desired = listening, quiet, desired
+    shown.names = names
     if drawSong then drawSong() end
     if moved and drawButtons then drawButtons() end
     return moved

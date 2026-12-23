@@ -436,7 +436,7 @@ end
 local function testEditsSurviveChangesToTheTree()
   click 'h3ui_scroll_content/Halls'
   click 'c/summary'
-  assert(shows 'code of its own', 'what cannot be opened explains itself')
+  assert(shows 'Decided by code', 'what cannot be opened explains itself')
   addRule('health', 'normalizedHealth')
   typeIn('c2_value/value', '40')
   assert(shows 'Your health: less than 40%', 'the summary follows what is typed')
@@ -520,21 +520,25 @@ local function testSwitchingOff()
   click 'actions/save'
   assertEqual(Catalog.entry('Fields').properties.active, false, 'the switch is saved')
   assert(shows 'Off', 'and the list shows it')
-  assert(shows 'Won\'t play: it is switched off.', 'and so does the line under its name')
+  assert(shows 'Won\'t play', 'and so does the line under its name')
+  assert(shows 'Saved. Save your game too', 'and what is left to do')
+  click 'tabs/tab_2'
+  click 'tabs/tab_1'
 end
 
 local function testTracks()
   click 'tabs/tab_2'
-  assert(shows '1. music/explore/one.mp3', 'tracks are numbered')
-  click 'track_2/up'
-  assert(shows '1. music/explore/two.mp3', 'Up moves one')
-  click 'track_1/remove'
-  assert(not shows 'two.mp3', 'Remove takes one out')
-  click 'summary/addTracks'
+  assert(shows '1. one', 'tracks are numbered')
+  click 'h3ui_scroll_content/track_2'
+  click 'song/up'
+  assert(shows '1. two', 'Up moves the picked one')
+  press 'remove'
+  assert(not shows '1. two', 'and Remove takes it out')
+  click 'song/addTracks'
   click 'h3ui_scroll_content/music/battle/three.mp3'
   assert(shows 'Added', 'the browser marks what is in')
   press 'cancel'
-  assert(shows '2. music/battle/three.mp3', 'and Cancel goes back to the list')
+  assert(shows '2. three', 'and Cancel goes back to the list')
 end
 
 local function testProperties()
@@ -546,7 +550,7 @@ local function testProperties()
 
   click 'priorityTier/open'
   click 'tier_CellMatch/choice'
-  assert(shows 'Places with a name in common (700)', 'picking one shows it')
+  assert(shows 'Places with a name in common' and shows '700', 'picking one shows it')
   assert(not find 'tier_City/choice', 'and closes them')
 
   -- The page is drawn again at each step, and the button that was pressed stays the one in focus.
@@ -554,10 +558,10 @@ local function testProperties()
   frame()
   press 'activate'
   press 'activate'
-  assert(shows '-2', 'the steps count from the tier')
-  assert(shows 'Its number is 698.', 'and the number they come to is shown')
+  assert(shows '698', 'the steps move the number')
   click 'actions/save'
   assertEqual(Catalog.entry('Fields').properties.priority, 698, 'and saved')
+  assert(shows 'Saved. Save your game too', 'which says what is left to do')
 
   click 'priorityTier/open'
   click 'tier_Never/choice'
@@ -686,14 +690,15 @@ local function testRedrawsAreSmall()
   assertEqual(find 'list', list, 'the list is not built again for a playlist picked in it')
   click 'tabs/tab_2'
 
-  made, redrawn = drawn(function() click 'track_1/down' end)
-  assertEqual(made, 0, 'a track that moves builds no Element')
-  assertEqual(redrawn, 'header track_1 track_2', 'it redraws the two rows that changed')
+  click 'h3ui_scroll_content/track_1'
+  made, redrawn = drawn(function() click 'song/down' end)
+  assertEqual(made, 0, 'a song that moves builds no Element')
+  assertEqual(redrawn, 'header song tracks', 'it redraws the buttons and the list')
 
-  local up = assert(find 'track_2/up')
+  local up = assert(find 'song/up')
   made, redrawn = drawn(function() up.events.focusGain(nil, up) end)
   assertEqual(made, 0, 'a button under the pointer builds nothing')
-  assertEqual(redrawn, 'track_2', 'and redraws its own row')
+  assertEqual(redrawn, 'song', 'and redraws the buttons alone')
   up.events.focusLoss(nil, up)
 
   click 'actions/revert'
@@ -785,10 +790,11 @@ local function testMakingAPlaylist()
   typeIn('playlistName', 'Caverns')
   assert(shows 'Everywhere', 'it plays everywhere')
   click 'actions/create'
-  assert(shows 'Pick songs to add them', 'the first thing it needs is music')
+  assert(find 'browser/pick', 'the first thing it needs is music')
   click 'h3ui_scroll_content/music/explore/one.mp3'
   click 'browser/done'
-  assert(shows '1 song. Plays everywhere.', 'the line under its name says what to expect')
+  assert(shows 'Songs (1)', 'the tab counts them')
+  assert(shows 'It has not been saved yet.', 'the line under its name says why it is quiet')
 
   click 'actions/save'
   assert(shows 'It will play everywhere', 'which saving asks about')
@@ -802,7 +808,8 @@ local function testMakingAPlaylist()
 
   click 'actions/share'
   assert(shows 'condition = When.all {}', 'its Lua is shown')
-  assert(shows 'It needs this music file:', 'and what else a friend needs')
+  assert(shows 'title: "Caverns"', 'its name goes along')
+  assert(shows 'Needs 1 music file', 'and what else a friend needs')
   press 'cancel'
 
   click 'actions/revert'
@@ -818,7 +825,7 @@ local function testMakingAPlaylist()
   assert(shows 'Anywhere in Balmora', 'the town the player is in is offered')
   click 'actions/create'
   click 'browser/done'
-  assert(shows 'it has no songs yet', 'without songs it does not play')
+  assert(shows 'It has no songs yet', 'without songs it does not play')
   click 'tabs/tab_1'
   assert(shows 'The place name contains balmora', 'and the rule is there to change')
   click 'actions/revert'
@@ -826,6 +833,10 @@ local function testMakingAPlaylist()
 end
 
 local function testMissingPlaylists()
+  click 'h3ui_scroll_content/Halls'
+  click 'tabs/tab_3'
+  click 'randomize/randomize'
+  click 'actions/save'
   Catalog.removeSource 'Halls'
   assertEqual(listed 'Missing', 'Halls', 'edits whose playlist file is gone are listed as missing')
   addSource('Halls', 900)
@@ -875,17 +886,63 @@ local function testAddons()
   click 'h3ui_scroll_content/addon3'
   click 'fields_playlist1/open'
   assert(shows 'Add-on: Wide Fields', 'a playlist says which set it is in')
-  click 'note/addon'
+  click 'actions/addon'
   assert(find 'set_fields/switch', 'and leads back to it')
 
   click 'h3ui_scroll_content/addon2'
   click 'playlist1/open'
   assert(find 'category/tab_1', 'its playlists open in the other view')
   assert(shows 'Great Halls is switched off', 'and say which set keeps them quiet')
-  click 'note/addon'
+  click 'actions/addon'
   assert(shows 'Needs: A hall', 'which leads back to it')
   click 'actions/switch'
   click 'views/tab_1'
+end
+
+---Names and credits, of a playlist and of its songs, and what it borrows.
+---@return nil
+local function testDetails()
+  click 'h3ui_scroll_content/Halls'
+  click 'tabs/tab_4'
+  typeIn('titleLine/title', 'Halls of Stone')
+  typeIn('descriptionLine/description', 'For halls.')
+  click 'actions/save'
+  assertEqual(Registry.getPlaylistDisplayName 'Halls', 'Halls of Stone', 'the name is saved')
+  assert(find 'h3ui_scroll_content/Halls' and shows 'Halls of Stone', 'the list has the new name')
+  typeIn('titleLine/title', '')
+  assert(shows 'Enter a name.', 'it needs a name')
+
+  click 'tabs/tab_2'
+  click 'h3ui_scroll_content/track_1'
+  click 'song/details'
+  typeIn('titleLine/title', 'Stone Song')
+  typeIn('artistLine/artist', 'A Dwarf')
+  typeIn('yearLine/year', 'long ago')
+  assert(shows 'Enter a year', 'a year is a number')
+  typeIn('yearLine/year', '1999')
+  click 'actions/done'
+  assert(shows '1. Stone Song, by A Dwarf', 'the list has the new name')
+  click 'actions/save'
+
+  click 'tabs/tab_3'
+  click 'silence/next'
+  click 'silence/next'
+  typeIn('silenceMin/silenceMin', '40')
+  assert(shows 'must not be shorter', 'the shortest is not the longest')
+  typeIn('silenceMin/silenceMin', '4')
+  click 'borrow/pick'
+  click 'h3ui_scroll_content/lend_Fields'
+  click 'lending/done'
+  typeIn('borrowChance/borrowChance', '25')
+  click 'actions/save'
+  local properties = Catalog.entry('Halls').properties
+  assertEqual(properties.silenceBetweenTracks.min, 4, 'silence is saved')
+  assertEqual(properties.fallback.playlists[1], 'Fields', 'and what it borrows from')
+  assertEqual(properties.fallback.playlistChance, 0.25, 'and how often')
+
+  click 'actions/revert'
+  click 'Dialog/confirm'
+  assert(not shows 'Halls of Stone', 'undoing brings back the name')
 end
 
 ---@return nil
@@ -903,7 +960,11 @@ local function testPlaying()
 
   heard.track, heard.nowPlaying = Music[1], { playlistId = 'Halls', trackName = Music[1] }
   follow()
-  assert(shows 'Playlist: Halls', 'the strip says where the song is from')
+  assertEqual(
+    find('player/halves/song').content[2].content[1].props.text,
+    'Halls',
+    'the strip says where the song is from'
+  )
 
   heard.track, silence.time = nil, 11.5
   follow()
@@ -930,8 +991,9 @@ local function testPlaying()
   follow()
   assertEqual(heard.track, halls.tracks[1], 'Listen plays the open playlist')
   assert(shows 'Listening to Halls', 'the strip says that it is listened to')
-  assert(shows 'Right now: you are listening to it.', 'and so does its page')
-  click 'track_2/listen'
+  click 'h3ui_scroll_content/track_2'
+  assertEqual(heard.track, halls.tracks[1], 'picking a song does not play it')
+  press 'use'
   follow()
   assertEqual(heard.track, halls.tracks[2], 'each song can be listened to')
   Editor.onControllerButton(1)
@@ -991,6 +1053,7 @@ testListIsInOrderOfName()
 testLongNamesWrap()
 testCardsNest()
 testMakingAPlaylist()
+testDetails()
 testPlaying()
 testMissingPlaylists()
 testAddons()

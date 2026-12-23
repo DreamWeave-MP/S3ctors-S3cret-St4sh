@@ -21,6 +21,7 @@ local Status = require 'scripts.s3.music.playlistEditor.status'
 local Text = require 'scripts.s3.music.text'
 local Tooltip = require 'scripts.s3.music.playlistEditor.tooltip'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
+local makeAbout = require 'scripts.s3.music.playlistEditor.about'
 local makeAddons = require 'scripts.s3.music.playlistEditor.addons'
 local makeConditions = require 'scripts.s3.music.playlistEditor.conditions'
 local makeNewPlaylist = require 'scripts.s3.music.playlistEditor.newPlaylist'
@@ -41,22 +42,33 @@ local Gap, LineHeight = Widgets.Gap, Widgets.LineHeight
 -- What the window's frame, caption and padding take from its size.
 local ChromeWidth, ChromeHeight = 32, 52
 local LargestSize, SmallestSize = UtilVector2(1100, 820), UtilVector2(760, 480)
--- When the open playlist plays, and whether it does now, over so many lines.
-local StatusLines = 4
--- The title, the buttons, a note and the tabs, which are around that.
+-- What the open playlist does now takes one line, and why this many.
+local ReasonLines = 2
+-- The title, that line, the buttons and the tabs.
 local HeaderHeight = 4 * LineHeight + 4 * Gap
+-- What a button is wider than its label.
+local ButtonPadding = 24
 local SmallestBody = 4 * LineHeight
 -- How many lines of music files the Share page shows before they have to be scrolled.
 local LongestMusicList = 8
+-- How many lines of names and credits it shows.
+local DetailLines = 7
 
-local TabNames = { Text 'TabWhen', Text 'TabSongs', Text 'TabOptions' }
 local SongsTab = 2
+-- By what the open playlist does.
+local StateTones = {
+  Idle = 'muted',
+  Listening = 'positive',
+  Never = 'negative',
+  Playing = 'positive',
+  Waiting = 'positive',
+}
 local ViewNames = { Text 'ViewPlaylists', Text 'ViewAddons' }
 local AddonsView = 2
 
 local PlaylistEditor = {}
 
-local session = makeSession(Catalog)
+local session = makeSession(Catalog, MusicManager.playlistMetadata)
 
 local ready = false
 
@@ -84,6 +96,8 @@ local mode
 local exported
 ---@type string?
 local failure
+-- Whether to say that the game has to be saved too.
+local justSaved = false
 
 ---@type S3maphorePlaylistEditorContext
 local context = {
@@ -102,7 +116,12 @@ local addons = makeAddons(context)
 local playlistList = makePlaylistList(context)
 local strip = makePlayerStrip()
 ---@type S3maphorePlaylistEditorPage[]
-local pages = { makeConditions(context), makeTracks(context), makeProperties(context) }
+local pages = {
+  makeConditions(context),
+  makeTracks(context),
+  makeProperties(context),
+  makeAbout(context),
+}
 ---@type S3maphorePlaylistEditorNewPage
 local newPage
 
@@ -111,7 +130,7 @@ local function resetPages()
   for index = 1, #pages do
     pages[index].reset()
   end
-  mode, exported, failure = nil, nil, nil
+  mode, exported, failure, justSaved = nil, nil, nil, false
 end
 
 ---A part of the window with an Element of its own. Building it again replaces what is in it.
@@ -182,13 +201,11 @@ local function setInTheWay()
   return not PlaylistSets.allows(session.id) and playlistSet(session.id) or nil
 end
 
----When the open playlist plays, and whether it does at this moment.
----@return string text
----@return boolean plays
+---What the open playlist does at this moment.
+---@return string state
+---@return string? reason
 local function describeStatus()
-  local status, plays = Status.describe(session, setInTheWay())
-  local now = RightNow.describe(session, plays)
-  return now and StrFormat('%s\n%s', status, now) or status, plays
+  return RightNow.describe(session, Status.whyNever(session, setInTheWay()))
 end
 
 ---@return nil
@@ -199,19 +216,23 @@ function context.rebuild()
 end
 
 -- What the header last showed, so that typing redraws it only when it has something new to say.
-local shownDirty, shownProblem, shownStatus
+local shownCount, shownDirty, shownProblem, shownReason, shownState
+
+---Whether the header no longer says how things are.
+---@return boolean
+local function headerIsOld()
+  if session.dirty() ~= shownDirty or session.problem() ~= shownProblem then return true end
+  if not session.working then return false end
+  local state, reason = describeStatus()
+  return state ~= shownState
+    or reason ~= shownReason
+    or #session.working.properties.tracks ~= shownCount
+end
 
 ---@return nil
 function context.changed()
-  failure = nil
-  if view == AddonsView then return end
-  if
-    session.dirty() ~= shownDirty
-    or session.problem() ~= shownProblem
-    or session.working and describeStatus() ~= shownStatus
-  then
-    rebuildHeader()
-  end
+  failure, justSaved = nil, false
+  if view ~= AddonsView and headerIsOld() then rebuildHeader() end
 end
 
 ---@param layout openmw.ui.Layout
@@ -244,6 +265,7 @@ local function save(saved)
       return
     end
     playlistList.reveal(session.id)
+    justSaved = true
     rebuildAll()
     if saved then saved() end
   end
@@ -425,6 +447,19 @@ local function listenToOpen()
   end
 end
 
+---Use and Remove are for the song that is picked on the Songs page. Anywhere else, Use is for the
+---playlist itself.
+---@param intent 'use'|'remove'
+---@return boolean handled
+local function onIntent(intent)
+  if view == AddonsView or mode or not session.working then return false end
+  local page = pages[tab]
+  if page.intent and page.intent(intent) then return true end
+  if intent == 'remove' or page.intent then return false end
+  listenToOpen()
+  return true
+end
+
 ---@param scope H3UI.Scope
 ---@param size openmw.util.Vector2
 ---@return openmw.ui.LayoutOrElement[]
@@ -458,23 +493,62 @@ local function buildHeader(scope, size)
 
   local deletes = session.revertDeletes()
   local problem = failure or shownProblem
-  local note =
-    Text(shownDirty and 'NoteUnsaved' or session.canRevert() and 'NoteSaved' or 'NoteUnchanged')
   local set = playlistSet(session.id)
-  local plays
-  shownStatus, plays = describeStatus()
-  local isListening = Player.listening() ~= nil and Player.listening().playlistId == session.id
+  local tracks = working.properties.tracks
+  shownCount, shownState, shownReason = #tracks, describeStatus()
+  local listening = Player.listening()
+  local isListening = listening ~= nil and listening.playlistId == session.id
+
+  local reason = problem or justSaved and Text 'NoteSaved' or shownReason or ''
+  local revertLabel = Text(deletes and 'Delete' or 'UndoAll')
+
+  local tabNames = {
+    Text 'TabWhen',
+    Text('TabWithCount', { count = #tracks, tab = Text 'TabSongs' }),
+    Text 'TabOptions',
+    Text 'TabAbout',
+  }
+
+  -- The link to the add-on is with the buttons where there is room, and beside the tabs otherwise.
+  local setLabel = set and Text('OpenSet', { set = set.title }) or ''
+  local labels = TableConcat {
+    Text 'Save',
+    revertLabel,
+    Text 'Share',
+    Text 'Listen',
+    Text 'SwitchPlaylist',
+    ': ',
+    Text 'Status_Off',
+    setLabel,
+  }
+  local hasRoom = Widgets.fits(scope, labels, size.x - 6 * ButtonPadding - 5 * Gap)
+  local setLink = set
+      and Widgets.action(scope, {
+        name = 'addon',
+        label = hasRoom and setLabel or Text 'OpenSetShort',
+        onActivate = function()
+          addons.reveal(set.id)
+          setView(AddonsView)
+        end,
+      })
+    or nil
 
   return {
     title,
+    line('state', {
+      scope.text {
+        text = Text(StrFormat('State_%s', shownState)),
+        tone = StateTones[shownState],
+      },
+    }),
     scope.text {
-      name = 'status',
-      text = shownStatus,
-      tone = plays and 'muted' or 'negative',
+      name = 'reason',
+      text = reason,
+      tone = problem and 'negative' or 'muted',
       props = {
         autoSize = false,
         multiline = true,
-        size = UtilVector2(size.x, StatusLines * Widgets.textSize(scope)),
+        size = UtilVector2(size.x, ReasonLines * Widgets.textSize(scope)),
         textAlignH = ui.ALIGNMENT.Center,
         wordWrap = true,
       },
@@ -488,7 +562,7 @@ local function buildHeader(scope, size)
       }),
       Widgets.action(scope, {
         name = 'revert',
-        label = Text(deletes and 'Delete' or 'UndoAll'),
+        label = revertLabel,
         enabled = session.canRevert(),
         onActivate = confirmRevert,
       }),
@@ -500,7 +574,7 @@ local function buildHeader(scope, size)
       }),
       Widgets.listen(scope, {
         listening = isListening,
-        enabled = MusicSettings.MusicEnabled and #working.properties.tracks > 0,
+        enabled = MusicSettings.MusicEnabled and #tracks > 0,
         onActivate = listenToOpen,
       }),
       Widgets.switch(scope, {
@@ -515,26 +589,12 @@ local function buildHeader(scope, size)
           if mode == 'export' then export() end
         end,
       }),
-    }),
-    -- On a line of its own, so the buttons stay where they are when it comes and goes.
-    line('note', {
-      scope.text {
-        text = problem or note,
-        tone = problem and 'negative' or not shownDirty and 'muted' or nil,
-      },
-      set and Widgets.action(scope, {
-        name = 'addon',
-        label = Text('OpenSet', { set = set.title }),
-        onActivate = function()
-          addons.reveal(set.id)
-          setView(AddonsView)
-        end,
-      }) or nil,
+      hasRoom and setLink or nil,
     }),
     line('pages', {
       scope.tabs {
         name = 'tabs',
-        items = TabNames,
+        items = tabNames,
         selected = tab,
         buttonProps = {},
         props = { gap = Gap },
@@ -549,6 +609,7 @@ local function buildHeader(scope, size)
           context.changed()
         end,
       },
+      not hasRoom and setLink or nil,
     }),
   }
 end
@@ -558,8 +619,10 @@ end
 ---@return openmw.ui.LayoutOrElement[]
 local function buildExport(scope, size)
   local tracks = session.working.properties.tracks
-  local listHeight = MathMin(#tracks, LongestMusicList) * Widgets.textSize(scope) + 2 * Gap
-  local luaHeight = size.y - 2 * LineHeight - 3 * Gap - listHeight
+  local textSize = Widgets.textSize(scope)
+  local listHeight = MathMin(#tracks, LongestMusicList) * textSize + 2 * Gap
+  local room = size.y - 3 * LineHeight - 5 * Gap - listHeight
+  local detailsHeight = MathMin(DetailLines * textSize + 2 * Gap, MathFloor(room / 2))
 
   ---@param name string
   ---@param text string
@@ -588,7 +651,9 @@ local function buildExport(scope, size)
         scope.text { text = Text 'ShareHowTo' },
       },
     }),
-    copyBox('lua', exported or '', luaHeight),
+    copyBox('lua', exported or '', room - detailsHeight),
+    Widgets.caption(scope, Text 'ShareDetails', size.x),
+    copyBox('details', session.exportDetails(), detailsHeight),
     Widgets.caption(scope, Text('ShareMusic', { count = #tracks }), size.x),
     copyBox('music', TableConcat(tracks, '\n'), listHeight),
   }
@@ -638,7 +703,7 @@ local function buildPanes(scope, size)
   local previous = pane
   local width = size.x - ChromeWidth
   local height = size.y - ChromeHeight - strip.Height - Gap
-  local headerHeight = HeaderHeight + StatusLines * Widgets.textSize(scope)
+  local headerHeight = HeaderHeight + ReasonLines * Widgets.textSize(scope)
   -- On a screen too small for it all, the page goes over the edge.
   local bodyHeight = MathMax(height - headerHeight - 2 * Gap - 1, SmallestBody)
   local listWidth = UtilClamp(MathFloor(width * 0.32), 220, 340)
@@ -647,7 +712,7 @@ local function buildPanes(scope, size)
   pane = {}
   pane.player = makePane(
     scope,
-    'top',
+    'bottom',
     UtilVector2(width, strip.Height),
     function(paneScope, paneSize) return { strip.build(paneScope, paneSize) } end
   )
@@ -656,7 +721,6 @@ local function buildPanes(scope, size)
   pane.body = makePane(scope, 'body', UtilVector2(pageWidth, bodyHeight), buildBody)
 
   scope.setChildren(panes, {
-    pane.player.element,
     scope.row {
       name = 'halves',
       gap = Gap,
@@ -674,6 +738,7 @@ local function buildPanes(scope, size)
         },
       },
     },
+    pane.player.element,
   })
 
   if previous.list then
@@ -782,7 +847,7 @@ local function mount()
 
   buildPanes(scope, windowSize)
   element = ui.create(window)
-  surface = base.surface { onCancel = cancel }
+  surface = base.surface { onCancel = cancel, onIntent = onIntent }
 end
 
 ---@return nil
@@ -823,8 +888,6 @@ function PlaylistEditor.onControllerButton(button)
     Player.previous()
   elseif button == input.CONTROLLER_BUTTON.RightShoulder then
     MusicManager.requestSkip()
-  elseif button == input.CONTROLLER_BUTTON.Y and view ~= AddonsView then
-    listenToOpen()
   end
 end
 

@@ -66,7 +66,23 @@ end
 
 local catalog = newCatalog()
 catalog.registerSource(sourcePlaylist 'mod/a', 'mod.lua')
-local session = newSession(catalog)
+package.loaded['scripts.s3.normalizePath'] = string.lower
+package.loaded['scripts.s3.music.util'] = {
+  debugLog = function() end,
+  makeReadOnly = function(value) return value end,
+  trackPath = function(path) return path:find '^music/' and path or 'music/' .. path end,
+}
+package.loaded['openmw.markup'] = {
+  loadYaml = function()
+    return {
+      playlists = { ['mod/a'] = { artist = 'Someone', title = 'A' } },
+      tracks = { ['a.mp3'] = { artist = 'Someone', title = 'Song', year = 2002 } },
+    }
+  end,
+}
+package.loaded['openmw.self'] = { sendEvent = function() end }
+local Registry = require 'scripts.s3.music.musicMetadata'
+local session = newSession(catalog, Registry)
 
 -- A playlist from a file: edit, save, revert.
 session.open 'mod/a'
@@ -103,8 +119,62 @@ session.setInvalid('priority', nil)
 assert(not session.dirty(), 'a corrected field still counts')
 
 assert(session.lockedCategory() == 'Explore', 'a playlist file\'s edits may change its category')
-assert(select(2, session.parseFadeOut '-1') and session.parseFadeOut '1.5' == 1.5)
-assert(session.parseFadeOut '' == nil and select(2, session.parseFadeOut '') == nil)
+assert(select(2, session.parseSeconds '-1') and session.parseSeconds '1.5' == 1.5)
+assert(session.parseSeconds '' == nil and select(2, session.parseSeconds '') == nil)
+
+-- Names and credits: a playlist's own, and those of its songs.
+Registry.loadYamlFile 'playlists/a.yaml'
+session.open 'mod/a'
+assert(session.details.playlist.title == 'A' and not session.dirty(), 'details are there to edit')
+session.details.playlist.artist = nil
+session.details.playlist.description = 'For "a"\nand b'
+session.song('music/a.mp3').title = 'Another'
+assert(session.dirty() and session.songDiffers 'music/a.mp3', 'details count as edits')
+registered['mod/a'] = nil
+assert(session.save())
+assert(registered['mod/a'] == nil, 'a new name does not register the playlist again')
+assert(Registry.getPlaylistMetadata('mod/a').artist == nil, 'a cleared field stays cleared')
+assert(Registry.getTrackDisplayName 'music/a.mp3' == 'Another')
+assert(Registry.getTrackMetadata('music/a.mp3').year == 2002, 'what was not edited is as it was')
+
+local yaml = session.exportDetails()
+assert(yaml:find('description: "For \\"a\\"\\nand b"', 1, true), 'text is quoted')
+assert(
+  yaml:find('"music/a.mp3":\n    title: "Another"\n    artist: "Someone"\n    year: 2002', 1, true)
+)
+
+-- They are kept by the saved game, and nothing else in it is.
+local kept = Registry.save()
+kept = Reconciler.copy(kept)
+kept.tracks['music/b.mp3'] = { nonsense = 'x', title = 5 }
+session.restoreSong 'music/a.mp3'
+assert(session.save() and not Registry.isEdited('tracks', 'music/a.mp3'), 'a song goes back')
+assert(session.canRevert() and session.revert() == nil)
+assert(session.details.playlist.artist == 'Someone', 'and so does the playlist')
+Registry.load(kept)
+assert(Registry.getTrackDisplayName 'music/a.mp3' == 'Another')
+assert(Registry.getTrackMetadata 'music/b.mp3' == nil)
+session.open 'mod/a'
+session.revert()
+
+-- Silence and borrowing can be taken out of what a file says, and put back.
+local quiet = sourcePlaylist 'mod/quiet'
+quiet.silenceBetweenTracks = { min = 1, max = 2 }
+quiet.fallback = { playlists = { 'mod/a' }, playlistChance = 0.2 }
+catalog.registerSource(quiet, 'mod.lua')
+session.open 'mod/quiet'
+session.working.properties.silenceBetweenTracks = nil
+session.working.properties.fallback.playlists[2] = 'mod/b'
+assert(session.save())
+assert(registered['mod/quiet'].silenceBetweenTracks == nil, 'silence was not cleared')
+assert(#registered['mod/quiet'].fallback.playlists == 2)
+session.setCondition(PlaylistConditions.all {})
+assert(not session.export():find('silenceBetweenTracks', 1, true), 'Share has what was cleared')
+session.working.properties.silenceBetweenTracks = { min = 5, max = 1 }
+assert(not session.save(), 'a range the wrong way round was saved')
+session.revert()
+assert(registered['mod/quiet'].silenceBetweenTracks.max == 2)
+session.open 'mod/a'
 
 -- A new playlist: names, saving, deleting.
 assert(session.idProblem '' and session.idProblem 'Special' and session.idProblem 'mod/a')
@@ -116,7 +186,10 @@ assert(session.working.properties.priority < 190, 'a new playlist loses to an in
 session.discard()
 assert(session.id == nil and catalog.info 'mine' == nil, 'discarding kept a new playlist')
 
-assert(session.create('mine', 'Explore') == nil)
+assert(session.create('mine', 'Explore', nil, 'For me') == nil)
+assert(
+  session.details.playlist.description == 'For me' and session.details.playlist.title == 'mine'
+)
 session.setCondition(PlaylistConditions.state('isInCombat', 'eq', true))
 assert(session.save() and registered.mine, 'a new playlist was not registered')
 assert(session.lockedCategory() == nil, 'a playlist of the player\'s own may change category')
@@ -133,6 +206,7 @@ assert(session.save())
 
 assert(session.revert() == nil)
 assert(session.id == nil and registered.mine == nil, 'delete')
+assert(not Registry.isEdited('playlists', 'mine'), 'its name was left behind')
 
 -- Catalog changes made elsewhere reach a clean playlist and leave unsaved work alone.
 session.open 'mod/a'

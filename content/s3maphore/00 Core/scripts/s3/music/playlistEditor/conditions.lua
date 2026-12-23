@@ -169,15 +169,14 @@ return function(context)
     context.rebuild()
   end
 
-  ---A page with a button to leave it, what to do, and a list to search.
+  ---A page with a button to leave it and a list to search.
   ---@param ui H3UI.Scope
   ---@param size openmw.util.Vector2
   ---@param button string
-  ---@param prompt string
   ---@param items H3UI.ListItemOptions[]
   ---@param onActivate fun(index: integer): boolean
   ---@return openmw.ui.LayoutOrElement[]
-  local function buildChooser(ui, size, button, prompt, items, onActivate)
+  local function buildChooser(ui, size, button, items, onActivate)
     local results = ui.searchableList {
       name = 'choices',
       gap = Widgets.Gap,
@@ -221,7 +220,6 @@ return function(context)
             label = button,
             onActivate = function() page.cancel() end,
           }),
-          ui.text { text = prompt },
         },
       }),
       results,
@@ -254,7 +252,6 @@ return function(context)
       ui,
       size,
       Text 'Cancel',
-      Text(target.replace and 'PromptReplaceRule' or 'PromptAddRule'),
       items,
       ---@param index integer
       ---@return boolean
@@ -300,7 +297,6 @@ return function(context)
       ui,
       size,
       Text 'Done',
-      Text 'PromptChoose',
       items,
       ---@param index integer
       ---@return boolean
@@ -528,20 +524,22 @@ return function(context)
         end
         sheet.line(StrFormat('%s_%s', key, field.key), {
           Widgets.clipped(ui, field.label, LabelWidth),
-          Widgets.selector(ui, {
-            name = 'value',
-            items = labels,
-            selected = selected,
-            ---@param choice integer
-            ---@return nil
-            onSelect = function(choice)
-              keep(field, field.choices[choice])
-              if field.rebuilds then
-                drafts = {}
-                context.rebuild()
-              end
-            end,
-          }),
+          (
+            Widgets.selector(ui, {
+              name = 'value',
+              items = labels,
+              selected = selected,
+              ---@param choice integer
+              ---@return nil
+              onSelect = function(choice)
+                keep(field, field.choices[choice])
+                if field.rebuilds then
+                  drafts = {}
+                  context.rebuild()
+                end
+              end,
+            })
+          ),
         })
       end
 

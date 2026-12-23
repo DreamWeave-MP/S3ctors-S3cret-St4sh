@@ -99,6 +99,7 @@ local Prefixes = {
   'PlaysDuring_',
   'Service_',
   'Stat_',
+  'State_',
   'Status_',
 }
 for key in next, English do

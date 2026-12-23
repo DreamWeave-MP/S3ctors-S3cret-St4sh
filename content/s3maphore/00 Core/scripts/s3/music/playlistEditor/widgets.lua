@@ -15,6 +15,8 @@ local UiAlignment, UtilVector2 = openmwUi.ALIGNMENT, util.vector2
 
 local Gap, LineHeight = 8, 26
 local CardPadding, FieldPadding = 10, 3
+-- The two arrows of a selector, with what is beside them.
+local ArrowsWidth = 64
 
 -- How wide the game's font draws each character from the space to the tilde, in hundredths of the
 -- text size. The engine does not say how wide a text is or how many lines it wraps to.
@@ -179,13 +181,22 @@ end
 ---@param ui H3UI.Scope
 ---@param options S3maphorePlaylistEditorSelectorOptions
 ---@return openmw.ui.Layout
+---@return number height
 function Widgets.selector(ui, options)
   local widest = 0
   for index = 1, #options.items do
     widest = MathMax(widest, widthOf(options.items[index]))
   end
 
-  return ui.selector {
+  local textSize = Widgets.textSize(ui)
+  local width, height = MathCeil(widest * textSize / 100) + 2 * Gap, LineHeight
+  local room = options.width and options.width - ArrowsWidth or width
+  local isWrapped = room < width
+  if isWrapped then
+    width, height = room, MathMax(LineHeight, 2 * textSize)
+  end
+
+  local selector = ui.selector {
     name = options.name,
     items = options.items,
     selected = options.selected,
@@ -194,9 +205,12 @@ function Widgets.selector(ui, options)
     wrap = true,
     labelProps = {
       autoSize = false,
-      size = UtilVector2(MathCeil(widest * Widgets.textSize(ui) / 100) + 2 * Gap, LineHeight),
+      multiline = isWrapped,
+      size = UtilVector2(width, height),
+      wordWrap = isWrapped,
     },
   }
+  return selector, height
 end
 
 ---Lines and the cards around them, from top to bottom, in a scroll container. A card is a thin frame
@@ -469,17 +483,21 @@ function Widgets.textField(ui, options)
     end
   )
 
+  local height = options.height or LineHeight
   local field = ui.box {
     name = options.name,
     padding = FieldPadding,
-    props = { size = UtilVector2(options.width, LineHeight) },
+    props = { size = UtilVector2(options.width, height) },
     children = {
       ui.textInput {
         name = 'input',
         text = options.value,
         props = {
           autoSize = false,
-          size = UtilVector2(options.width - 2 * FieldPadding, LineHeight - 2 * FieldPadding),
+          multiline = options.multiline,
+          size = UtilVector2(options.width - 2 * FieldPadding, height - 2 * FieldPadding),
+          textAlignV = options.multiline and UiAlignment.Start or nil,
+          wordWrap = options.multiline,
         },
         ---@param value string
         ---@return nil

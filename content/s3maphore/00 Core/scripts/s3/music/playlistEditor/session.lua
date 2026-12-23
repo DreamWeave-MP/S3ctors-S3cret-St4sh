@@ -4,6 +4,7 @@
 ---The playlist being edited: the working copy, what is saved, and what stops it being saved.
 ---Nothing here draws anything.
 
+local MetadataExport = require 'scripts.s3.music.metadataExport'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistExport = require 'scripts.s3.music.playlistExport'
 local Text = require 'scripts.s3.music.text'
@@ -20,8 +21,9 @@ local function plainMessage(message)
 end
 
 ---@param catalog S3maphorePlaylistCatalog
+---@param registry S3maphoreMusicMetadataRegistry
 ---@return S3maphorePlaylistEditorSession
-local function new(catalog)
+local function new(catalog, registry)
   local session = {}
   ---@type string?
   session.id = nil
@@ -34,10 +36,17 @@ local function new(catalog)
   ---@type table<string, string>
   session.invalid = {}
 
+  ---What the playlist and its songs are called, and who made them.
+  ---@type S3maphorePlaylistEditorDetails
+  session.details = { playlist = {}, songs = {} }
+  ---@type S3maphorePlaylistEditorDetails?
+  local savedDetails
+
   ---@return nil
   local function forget()
     session.id, session.working, session.saved, session.readOnly = nil, nil, nil, nil
     session.invalid = {}
+    session.details, savedDetails = { playlist = {}, songs = {} }, nil
   end
 
   ---@param id string
@@ -45,6 +54,8 @@ local function new(catalog)
   function session.open(id)
     forget()
     session.id = id
+    session.details.playlist = registry.getDetails('playlists', id)
+    savedDetails = catalog.copy(session.details)
 
     if catalog.canEdit(id) then
       session.working = catalog.draft(id)
@@ -72,18 +83,46 @@ local function new(catalog)
   ---@param id string
   ---@param category 'Explore'|'Battle'|'Special'
   ---@param condition? S3maphoreConditionNode When it plays. Always, if left out.
+  ---@param description? string
   ---@return string? problem
-  function session.create(id, category, condition)
+  function session.create(id, category, condition, description)
     local problem = session.idProblem(id)
     if problem then return problem end
 
     forget()
     session.id = id
+    session.details.playlist = { description = description, title = id }
     session.working = {
       kind = 'user',
       properties = { active = true, priority = NewPriorities[category], tracks = {} },
       condition = PlaylistConditions.serialize(condition or PlaylistConditions.all {}),
     }
+  end
+
+  ---The details of a song, to show and to edit. They belong to the song, whatever plays it.
+  ---@param path string
+  ---@return S3maphoreDetails
+  function session.song(path)
+    local songs = session.details.songs
+    if not songs[path] then
+      songs[path] = registry.getDetails('tracks', path)
+      if savedDetails then savedDetails.songs[path] = catalog.copy(songs[path]) end
+    end
+    return songs[path]
+  end
+
+  ---Whether a song's details are not the ones it came with.
+  ---@param path string
+  ---@return boolean
+  function session.songDiffers(path)
+    return not catalog.equals(session.song(path), registry.getDetails('tracks', path, true))
+  end
+
+  ---@param path string
+  ---@return nil
+  function session.restoreSong(path)
+    session.song(path)
+    session.details.songs[path] = registry.getDetails('tracks', path, true)
   end
 
   ---@return boolean
@@ -92,6 +131,16 @@ local function new(catalog)
     return Next(session.invalid) ~= nil
       or not session.saved
       or not catalog.equals(session.working, session.saved)
+      or not catalog.equals(session.details, savedDetails)
+  end
+
+  ---@param id string
+  ---@return nil
+  local function saveDetails(id)
+    registry.setDetails('playlists', id, session.details.playlist)
+    for path, details in Next, session.details.songs do
+      registry.setDetails('tracks', path, details)
+    end
   end
 
   ---Record why a field cannot be saved as typed, or clear it with nil.
@@ -121,12 +170,15 @@ local function new(catalog)
     if not session.dirty() then return true end
 
     local ok, failure = PCall(function()
-      local entry = catalog.delta(id, working)
-      if entry then
-        catalog.commit(id, entry)
-      elseif catalog.entry(id) then
-        catalog.delete(id)
+      if not session.saved or not catalog.equals(working, session.saved) then
+        local entry = catalog.delta(id, working)
+        if entry then
+          catalog.commit(id, entry)
+        elseif catalog.entry(id) then
+          catalog.delete(id)
+        end
       end
+      saveDetails(id)
     end)
     if not ok then return false, plainMessage(failure) end
 
@@ -138,7 +190,9 @@ local function new(catalog)
   ---@return boolean
   function session.canRevert()
     if not session.id or catalog.documentDiagnostic() then return false end
-    return session.dirty() or catalog.entry(session.id) ~= nil
+    return session.dirty()
+      or catalog.entry(session.id) ~= nil
+      or registry.isEdited('playlists', session.id)
   end
 
   ---Whether reverting leaves no playlist, because nothing but the editor defines it.
@@ -155,6 +209,7 @@ local function new(catalog)
       local ok, failure = PCall(catalog.delete, id)
       if not ok then return plainMessage(failure) end
     end
+    registry.setDetails('playlists', id, registry.getDetails('playlists', id, true))
 
     if catalog.info(id) then
       session.open(id)
@@ -226,10 +281,25 @@ local function new(catalog)
     return nil, plainMessage(result)
   end
 
+  ---The names and credits that go along with the playlist, as a metadata file.
+  ---@return string yaml
+  function session.exportDetails()
+    local songs = {}
+    local tracks = session.working.properties.tracks
+    for index = 1, #tracks do
+      local path = tracks[index]
+      if session.songDiffers(path) then
+        songs[path] = catalog.copy(session.song(path))
+        songs[path].title = songs[path].title or registry.getTrackDisplayName(path)
+      end
+    end
+    return MetadataExport(session.id, session.details.playlist, songs)
+  end
+
   ---@param text string
   ---@return number? seconds Nil without a problem leaves it to the setting.
   ---@return string? problem
-  function session.parseFadeOut(text)
+  function session.parseSeconds(text)
     if text == '' then return end
 
     local seconds = ToNumber(text)

@@ -9,17 +9,19 @@ local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local Text = require 'scripts.s3.music.text'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
-local StrFormat, StrMatch = string.format, string.match
+local MathMax, MathMin, StrFormat, StrMatch, TableInsert =
+  math.max, math.min, string.format, string.match, table.insert
 
 local Categories = { 'Explore', 'Battle', 'Special' }
-local NameFieldWidth = 220
+local LabelWidth, NameFieldWidth, DescriptionFieldWidth = 120, 220, 460
+local BoxLines = 5
 
 ---@param context S3maphorePlaylistEditorContext
 ---@param created fun() What to do once there is a playlist.
 ---@return S3maphorePlaylistEditorNewPage
 return function(context, created)
   local session = context.session
-  local name, category, place = '', 1, 1
+  local name, description, category, place, offset = '', '', 1, 1, 0
   ---@type string?
   local failure
 
@@ -27,7 +29,7 @@ return function(context, created)
 
   ---@return nil
   function page.reset()
-    name, category, place, failure = '', 1, 1, nil
+    name, description, category, place, offset, failure = '', '', 1, 1, 0, nil
   end
 
   ---What the second question can be answered with, and the condition each answer makes.
@@ -85,17 +87,23 @@ return function(context, created)
   ---@param size openmw.util.Vector2
   ---@return openmw.ui.LayoutOrElement[]
   function page.build(ui, size)
+    local sheet = Widgets.sheet(ui, size)
+
+    ---@param text string
     ---@return string
-    local function trimmed() return StrMatch(name, '^%s*(.-)%s*$') end
+    local function trim(text) return StrMatch(text, '^%s*(.-)%s*$') end
+
+    ---@return string
+    local function trimmed() return trim(name) end
 
     ---@param lineName string
+    ---@param label string
     ---@param children openmw.ui.LayoutOrElement[]
-    ---@return openmw.ui.Layout
-    local function line(lineName, children)
-      return Widgets.line(
-        ui,
-        { name = lineName, width = size.x, centered = true, children = children }
-      )
+    ---@param height? number
+    ---@return nil
+    local function line(lineName, label, children, height)
+      TableInsert(children, 1, Widgets.clipped(ui, label, LabelWidth))
+      sheet.line(lineName, children, false, height)
     end
 
     local field, problem = Widgets.textField(ui, {
@@ -103,8 +111,7 @@ return function(context, created)
       value = name,
       width = NameFieldWidth,
       problem = failure,
-      problemWidth = size.x,
-      centered = true,
+      problemWidth = MathMax(0, sheet.width() - LabelWidth - NameFieldWidth - 4 * Widgets.Gap),
       ---@param text string
       ---@return string?
       onChange = function(text)
@@ -121,12 +128,26 @@ return function(context, created)
       placeLabels[index] = places[index].label
     end
 
-    return {
-      Widgets.caption(ui, Text 'AskName', size.x),
-      line('nameLine', { field }),
-      problem,
-      Widgets.caption(ui, Text 'AskWhen', size.x),
-      line('categoryLine', {
+    sheet.open()
+    line('nameLine', Text 'DetailTitle', { field, problem })
+    local boxHeight = BoxLines * Widgets.textSize(ui) + Widgets.Gap
+    line('descriptionLine', Text 'DetailDescription', {
+      (
+        Widgets.textField(ui, {
+          name = 'playlistDescription',
+          value = description,
+          width = MathMin(DescriptionFieldWidth, sheet.width() - LabelWidth - Widgets.Gap),
+          height = boxHeight,
+          multiline = true,
+          problemWidth = 0,
+          ---@param text string
+          ---@return nil
+          onChange = function(text) description = text end,
+        })
+      ),
+    }, boxHeight)
+    line('categoryLine', Text 'Question_When', {
+      (
         Widgets.selector(ui, {
           name = 'category',
           items = categoryLabels,
@@ -137,39 +158,60 @@ return function(context, created)
             category, place = index, 1
             context.rebuild()
           end,
-        }),
+        })
+      ),
+    })
+    local choices, choicesHeight = Widgets.selector(ui, {
+      name = 'place',
+      width = sheet.width() - LabelWidth - Widgets.Gap,
+      items = placeLabels,
+      selected = place,
+      ---@param index integer
+      ---@return nil
+      onSelect = function(index) place = index end,
+    })
+    line(
+      'placeLine',
+      Text(category == 2 and 'Against' or 'Question_Where'),
+      { choices },
+      choicesHeight
+    )
+
+    sheet.close()
+
+    ---@return nil
+    local function create()
+      local about = trim(description)
+      failure = session.create(
+        trimmed(),
+        Categories[category],
+        places[place].condition,
+        about ~= '' and about or nil
+      )
+      if failure then
+        context.rebuild()
+      else
+        created()
+      end
+    end
+
+    sheet.line('actions', {
+      Widgets.action(ui, { name = 'create', label = Text 'CreateAndPick', onActivate = create }),
+      Widgets.action(ui, {
+        name = 'cancel',
+        label = Text 'Cancel',
+        onActivate = context.leavePage,
       }),
-      Widgets.caption(ui, Text(category == 2 and 'AskWhom' or 'AskWhere'), size.x),
-      line('placeLine', {
-        Widgets.selector(ui, {
-          name = 'place',
-          items = placeLabels,
-          selected = place,
-          ---@param index integer
-          ---@return nil
-          onSelect = function(index) place = index end,
-        }),
-      }),
-      Widgets.caption(ui, Text 'MoreRulesLater', size.x),
-      line('actions', {
-        Widgets.action(ui, {
-          name = 'create',
-          label = Text 'CreateAndPick',
-          onActivate = function()
-            failure = session.create(trimmed(), Categories[category], places[place].condition)
-            if failure then
-              context.rebuild()
-            else
-              created()
-            end
-          end,
-        }),
-        Widgets.action(ui, {
-          name = 'cancel',
-          label = Text 'Cancel',
-          onActivate = context.leavePage,
-        }),
-      }),
+    }, true)
+
+    return {
+      sheet.build {
+        name = 'new',
+        offset = offset,
+        ---@param value number
+        ---@return nil
+        onScroll = function(value) offset = value end,
+      },
     }
   end
 
