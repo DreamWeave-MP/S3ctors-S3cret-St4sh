@@ -32,6 +32,7 @@ local Keys = require 'scripts.s3.music.keys'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
+local Placements = require 'scripts.s3.music.placements'
 local PlaylistLoading = require 'scripts.s3.music.playlistLoader'
 local PlaylistModule = require 'scripts.s3.music.playlistRules'
 local PlaylistState, updateCellMetadata, refreshObjectPresenceScope =
@@ -41,6 +42,7 @@ local PlaylistCatalog = require 'scripts.s3.music.playlistCatalog'
 local PlaylistEditor = require 'scripts.s3.music.playlistEditor'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
+local StateWatchers = require 'scripts.s3.music.stateWatchers'
 local Text = require 'scripts.s3.music.text'
 local TrackSelection = require 'scripts.s3.music.trackSelection'
 local musicUtil = require 'scripts.s3.music.util'
@@ -93,6 +95,8 @@ local lastSpellSchool = lastSelectedSpell and Magic:getSpellSchool(lastSelectedS
 local resolverDirty, didTransition, waitingOnPresence, wasExterior = false, false, true, false
 local journalDirty = false
 local presenceGeneration, playbackEpoch = 0, 0
+---@type string?
+local previousCellId
 
 ---@type QueuedEvent
 local queuedEvent = {
@@ -129,11 +133,17 @@ local function clearQueuedData()
   queuedEvent.name = ''
 end
 
+---@param oldCellId string?
+---@return nil
 local function requestPresence(oldCellId)
+  previousCellId = oldCellId
   presenceGeneration = presenceGeneration + 1
   playbackEpoch = playbackEpoch + 1
   waitingOnPresence = true
-  SendGlobalEvent('S3maphoreUpdatePresence', { self.object, oldCellId, presenceGeneration })
+  SendGlobalEvent(
+    'S3maphoreUpdatePresence',
+    { self.object, oldCellId, presenceGeneration, Placements.takeRequest() }
+  )
 end
 
 -- The engine still starts a song that waits for another to fade out after the music was stopped. Only
@@ -247,9 +257,16 @@ StateMachine:state('update_playlist_state', function(dt)
   local stanceChanged = lastStance ~= currentStance
   lastStance = currentStance
 
-  if TODChanged or movementChanged or spellSchoolChanged or stanceChanged then
+  -- A condition that was edited can ask for objects that nobody looked for yet.
+  if Placements.isStale() and not waitingOnPresence then requestPresence(previousCellId) end
+
+  local flags = 0
+  for index = 1, #StateWatchers do
+    flags = flags + (StateWatchers[index].update(dt) or 0)
+  end
+
+  if TODChanged or movementChanged or spellSchoolChanged or stanceChanged or flags > 0 then
     queuedEvent.name = 'S3maphoreStateChanged'
-    local flags = 0
     if TODChanged then flags = flags + MusicManager.STATE_FLAGS.TOD end
     if movementChanged then flags = flags + MusicManager.STATE_FLAGS.MOVEMENT end
     if spellSchoolChanged then flags = flags + MusicManager.STATE_FLAGS.SPELL_SCHOOL end
@@ -366,7 +383,10 @@ StateMachine:state('init_player', function()
 
   presenceGeneration = presenceGeneration + 1
   playbackEpoch = playbackEpoch + 1
-  SendGlobalEvent('S3maphoreInitializationComplete', { self.object, nil, presenceGeneration })
+  SendGlobalEvent(
+    'S3maphoreInitializationComplete',
+    { self.object, nil, presenceGeneration, Placements.takeRequest() }
+  )
 
   updateCellMetadata()
 

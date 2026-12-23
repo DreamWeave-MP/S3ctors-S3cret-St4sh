@@ -3,6 +3,7 @@
 local Pairs, StrLower = pairs, string.lower
 
 local MusicSettings = require 'scripts.s3.music.musicSettings'
+local Placements = require 'scripts.s3.music.placements'
 local gameSelf = require 'openmw.self'
 
 local PlaylistState = {
@@ -110,6 +111,7 @@ do
       PlaylistState.nearestRegion = presence.nearestRegion or thisCell.region
 
       CurrentPresence = presence
+      Placements.set(presence.placements)
       refreshObjectPresenceScope(MusicSettings.ScanAdjacentExteriorCells ~= false)
       PlaylistState.cellHasHostileActors = presence.cellHasHostileActors
       PlaylistState.areaHasHostileActors = presence.areaHasHostileActors

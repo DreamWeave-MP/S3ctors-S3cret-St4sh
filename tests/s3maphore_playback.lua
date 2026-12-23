@@ -237,6 +237,84 @@ local function testMissingLenderIsReported()
 end
 
 ---@return nil
+local function testPlaylistsWithoutAFile()
+  local function sourced(id, fields)
+    local result = { id = id, isValidCallback = function() return true end }
+    for key, value in next, fields do
+      result[key] = value
+    end
+    return { origin = 'a book', owner = 'book:1', playlist = result }
+  end
+  local game = boot {
+    plays = true,
+    playlists = { ['playlists/a.lua'] = Explore },
+    modules = {
+      ['scripts.s3.music.playlistSources'] = {
+        {
+          name = 'books',
+          playlists = function()
+            return {
+              sourced('Explore', { priority = 1, tracks = { 'music/wrong.mp3' } }),
+              sourced('Broken', {}),
+              sourced('Written', { priority = 500, tracks = { 'music/written.mp3' } }),
+            }
+          end,
+        },
+        { name = 'nothing', playlists = function() error 'cannot be read' end },
+      },
+    },
+  }
+  game.start()
+  assertEqual(game.music.track, 'music/written.mp3', 'it plays like any other')
+
+  local manager = require 'scripts.s3.music.musicManager'
+  assertEqual(
+    manager.registeredPlaylists.Explore.tracks[1],
+    'music/explore.mp3',
+    'a file comes before what has no file'
+  )
+  local origins = {}
+  for _, problem in next, require('scripts.s3.music.loadProblems').all() do
+    origins[#origins + 1] = problem.file
+  end
+  assertEqual(table.concat(origins, ', '), 'a book, nothing', 'problems name where it is from')
+end
+
+---@return nil
+local function testStateWatchers()
+  local switches = { near = false }
+  package.loaded['test.switches'] = switches
+  local flag
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = Explore,
+      ['playlists/b.lua'] = [[local switches = require 'test.switches'
+        return { { id = 'Near', priority = 400, tracks = { 'music/near.mp3' },
+          isValidCallback = function() return switches.near end } }]],
+    },
+    modules = {
+      ['scripts.s3.music.stateWatchers'] = {
+        {
+          update = function()
+            local result = flag
+            flag = nil
+            return result
+          end,
+        },
+      },
+    },
+  }
+  game.start()
+  switches.near = true
+  game.tick(10)
+  assertEqual(game.music.track, 'music/explore.mp3', 'nothing said that something changed')
+  flag = 16
+  game.tick(10)
+  assertEqual(game.music.track, 'music/near.mp3', 'the playlists are asked again')
+end
+
+---@return nil
 local function testBannerNamesEverything()
   local banner = { layout = { props = {}, content = { { props = {} } } }, update = function() end }
   local game = boot {
@@ -516,6 +594,8 @@ testSkipGoesOverSilence()
 testBorrowing()
 testBorrowedSongIsLeftAlone()
 testMissingLenderIsReported()
+testPlaylistsWithoutAFile()
+testStateWatchers()
 testBannerNamesEverything()
 testMusicFolderIsImplied()
 testMusicFilesOnly()

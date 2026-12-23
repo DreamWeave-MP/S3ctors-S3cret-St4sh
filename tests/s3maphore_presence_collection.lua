@@ -470,6 +470,78 @@ for _ = 1, 20 do
   staticCollection.engineHandlers.onUpdate(0.016)
 end
 assert(weatherCalls > weatherCallsBeforeWait, 'weather should eventually repoll')
+
+---@param presence CellPresence
+---@return string ids Of every placement, in order.
+local function placedIds(presence)
+  local ids = {}
+  for i = 1, #presence.placements do
+    ids[i] = presence.placements[i].id
+  end
+  table.sort(ids)
+  return table.concat(ids, ' ')
+end
+
+local function placed(id, cell, enabled)
+  return {
+    id = id,
+    recordId = 'record/marker',
+    type = types.Static,
+    contentFile = 'markers.esp',
+    enabled = enabled ~= false,
+    position = { x = 1, y = 2, z = 3 },
+    scale = 1.5,
+    cell = cell,
+  }
+end
+
+centerE.objects = { placed('marker-e', centerE), placed('marker-off', centerE, false) }
+centerF.objects = { placed('marker-f', centerF) }
+interior.objects = { placed('marker-inside', interior) }
+
+assertEqual(placedIds(transition(centerE, centerF.id, 14)), '', 'nothing is watched yet')
+
+---@param recordIds string[]
+---@param generation integer
+---@return CellPresence
+local function watch(recordIds, generation)
+  staticCollection.eventHandlers.S3maphoreUpdatePresence {
+    player,
+    centerF.id,
+    generation,
+    recordIds,
+  }
+  return waitForGeneration(generation)
+end
+
+local watchedPresence = watch({ 'record/marker' }, 15)
+assertEqual(placedIds(watchedPresence), 'marker-e marker-f', 'watched in every cell, when enabled')
+assertEqual(watchedPresence.byRecord['record/marker'], 3, 'looking again counts nothing twice')
+for _, placement in next, watchedPresence.placements do
+  assertEqual(
+    table.concat({ placement.x, placement.y, placement.z, placement.scale }, ' '),
+    '1 2 3 1.5',
+    'where it stands'
+  )
+end
+
+assertEqual(placedIds(transition(interior, centerE.id, 16)), 'marker-inside', 'only what is inside')
+assertEqual(placedIds(transition(centerE, interior.id, 17)), 'marker-e marker-f', 'and back out')
+assertEqual(placedIds(transition(centerG, centerE.id, 18)), 'marker-f', 'cells that are left')
+
+local spawned = placed('marker-spawned', centerG)
+spawned.contentFile = nil
+staticCollection.engineHandlers.onObjectActive(spawned)
+for _ = 1, 40 do
+  staticCollection.engineHandlers.onUpdate(0.016)
+end
+assertEqual(placedIds(storageValues[player.id]), 'marker-f marker-spawned', 'one that was spawned')
+transition(interior, centerG.id, 19)
+assertEqual(
+  placedIds(watch({}, 20)),
+  '',
+  'what is no longer watched is gone, even seen from inside'
+)
 assertEqual(quitCalled, false, 'presence collection should not quit')
 
 print 'S3maphore presence collection tests passed'
