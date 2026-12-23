@@ -5,8 +5,8 @@
 ---registration are both made from what `describe` returns.
 ---@module 'scripts.h3.settingsPage.description'
 
-local Error, MathFloor, MathHuge, StrFormat, ToString, Type =
-  error, math.floor, math.huge, string.format, tostring, type
+local Error, MathFloor, MathHuge, Next, StrFormat, ToString, Type =
+  error, math.floor, math.huge, next, string.format, tostring, type
 
 -- The Lua type each kind of field stores.
 local StoredType = {
@@ -25,6 +25,10 @@ local EngineRenderer = {
   selector = 'select',
   textInput = 'textLine',
 }
+
+-- The kinds whose value, if they have one, is their own affair: a title above the fields after
+-- it, a field that draws its own control, and one only the engine's settings page draws.
+local Unchecked = { header = true, custom = true, engine = true }
 
 ---@param group string
 ---@param message string
@@ -69,17 +73,82 @@ local function limitSource(group, field, name, byKey)
   return { key = source.key, offset = source.offset or 0 }
 end
 
+-- What only a field that draws its own control may say, and the type it must have.
+local CustomOnly = {
+  build = 'function',
+  get = 'function',
+  set = 'function',
+  reset = 'function',
+  width = 'number',
+  height = 'number',
+  dependsOn = 'table',
+}
+
+---@param group string
+---@param field H3UI.SettingsFieldOptions
+---@param result H3UI.SettingsFieldDescription
+---@return H3UI.SettingsFieldDescription
+local function describeCustom(group, field, result)
+  local key = field.key
+  for option, expected in Next, CustomOnly do
+    local value = field[option]
+    if value ~= nil and Type(value) ~= expected then
+      fail(group, 'field %s: %s must be a %s', key, option, expected)
+    end
+    result[option] = value
+  end
+  if not field.build then fail(group, 'field %s: a custom field needs build', key) end
+  if not field.width or field.width <= 0 then
+    fail(group, 'field %s: a custom field needs a width', key)
+  end
+  -- The engine owns every default, and has no way to draw a value it is given no renderer for.
+  if field.default ~= nil and not isText(field.renderer) then
+    fail(group, 'field %s: a custom field with a default needs a renderer', key)
+  end
+
+  result.default = field.default
+  result.renderer, result.argument = field.renderer, field.argument
+  return result
+end
+
 ---@param group string
 ---@param field H3UI.SettingsFieldOptions
 ---@return H3UI.SettingsFieldDescription
 local function describeField(group, field)
   local key = field.key
   local stored = StoredType[field.kind]
-  if not stored then fail(group, 'field %s has an unknown kind: %s', key, ToString(field.kind)) end
+  if not stored and not Unchecked[field.kind] then
+    fail(group, 'field %s has an unknown kind: %s', key, ToString(field.kind))
+  end
   if not isText(field.name) then fail(group, 'field %s has no name', key) end
   if field.description ~= nil and not isText(field.description) then
     fail(group, 'field %s: description must be a localisation key', key)
   end
+  if field.kind ~= 'custom' then
+    for option in Next, CustomOnly do
+      if field[option] ~= nil then
+        fail(group, 'field %s: only a custom field takes %s', key, option)
+      end
+    end
+  end
+
+  if not stored then
+    local result = {
+      key = key,
+      kind = field.kind,
+      name = field.name,
+      description = field.description,
+    }
+    if field.kind == 'custom' then return describeCustom(group, field, result) end
+    if field.kind == 'engine' then
+      if not isText(field.renderer) then fail(group, 'field %s has no renderer', key) end
+      if field.default == nil then fail(group, 'field %s has no default', key) end
+      result.default, result.renderer, result.argument =
+        field.default, field.renderer, field.argument
+    end
+    return result
+  end
+
   if field.default == nil then fail(group, 'field %s has no default', key) end
   if Type(field.default) ~= stored then
     fail(group, 'field %s: the default of a %s must be a %s', key, field.kind, stored)
@@ -167,18 +236,29 @@ local function describe(description)
     fail(group, 'permanentStorage must be true or false')
   end
 
+  if description.reset ~= nil and Type(description.reset) ~= 'function' then
+    fail(group, 'reset must be a function')
+  end
+
   local fields = description.fields
   if Type(fields) ~= 'table' or #fields == 0 then fail(group, 'no fields') end
 
   local list, byKey = {}, {}
   for index = 1, #fields do
     local field = fields[index]
-    if Type(field) ~= 'table' or not isText(field.key) then
-      fail(group, 'field %d has no key', index)
+    if Type(field) ~= 'table' then fail(group, 'field %d has no key', index) end
+    if field.kind == 'header' then
+      if field.key ~= nil then
+        fail(group, 'field %d: a header stores nothing under a key', index)
+      end
+      if not isText(field.name) then fail(group, 'field %d: a header needs a name', index) end
+      list[index] = describeField(group, field)
+    else
+      if not isText(field.key) then fail(group, 'field %d has no key', index) end
+      if byKey[field.key] then fail(group, 'field %s is described twice', field.key) end
+      local described = describeField(group, field)
+      list[index], byKey[field.key] = described, described
     end
-    if byKey[field.key] then fail(group, 'field %s is described twice', field.key) end
-    local described = describeField(group, field)
-    list[index], byKey[field.key] = described, described
   end
 
   -- What a field leans on, and so which fields to draw again when one changes.
@@ -192,12 +272,37 @@ local function describe(description)
     local field, described = fields[index], list[index]
     local enabledBy = field.enabledBy
     if enabledBy ~= nil then
-      local other = byKey[enabledBy]
-      if not other or other.kind ~= 'toggle' or enabledBy == field.key then
-        fail(group, 'field %s: enabledBy must name another toggle of the group', field.key)
+      local other, when = byKey[enabledBy], field.enabledWhen
+      if when == nil then
+        if not other or other.kind ~= 'toggle' or enabledBy == field.key then
+          fail(group, 'field %s: enabledBy must name another toggle of the group', field.key)
+        end
+        when = true
+      elseif not other or not StoredType[other.kind] or enabledBy == field.key then
+        fail(group, 'field %s: enabledBy must name another field of the group', field.key)
+      elseif Type(when) ~= StoredType[other.kind] then
+        fail(group, 'field %s: enabledWhen is not a value of %s', field.key, enabledBy)
+      elseif other.options then
+        local offered = false
+        for option = 1, #other.options do
+          offered = offered or other.options[option] == when
+        end
+        if not offered then
+          fail(group, 'field %s: %s does not offer %s', field.key, enabledBy, when)
+        end
       end
-      described.enabledBy = enabledBy
+      described.enabledBy, described.enabledWhen = enabledBy, when
       depends(described, enabledBy)
+    elseif field.enabledWhen ~= nil then
+      fail(group, 'field %s: enabledWhen needs enabledBy', field.key)
+    end
+    local dependsOn = described.dependsOn
+    for position = 1, dependsOn and #dependsOn or 0 do
+      local on = dependsOn[position]
+      if not byKey[on] or on == field.key then
+        fail(group, 'field %s: dependsOn must name other fields of the group', field.key)
+      end
+      depends(described, on)
     end
     if StoredType[described.kind] == 'number' then
       described.minFrom = limitSource(group, field, 'minFrom', byKey)
@@ -216,6 +321,7 @@ local function describe(description)
     name = description.name,
     description = description.description,
     permanentStorage = description.permanentStorage ~= false,
+    reset = description.reset,
     fields = list,
     byKey = byKey,
     dependents = dependents,
@@ -252,8 +358,14 @@ end
 ---@param field H3UI.SettingsFieldDescription
 ---@param value any
 ---@param read fun(key: string): any
----@return boolean|number|string
+---@return any
 local function valid(field, value, read)
+  if Unchecked[field.kind] then
+    if value ~= nil and field.get then value = field.get(value) end
+    if value == nil then return field.default end
+    return value
+  end
+
   if Type(value) ~= StoredType[field.kind] then return field.default end
 
   if Type(value) == 'number' then
@@ -287,7 +399,7 @@ end
 local function enabled(field, read)
   if not field.enabledBy then return true end
 
-  return read(field.enabledBy) == true
+  return read(field.enabledBy) == field.enabledWhen
 end
 
 ---The same group as the engine's settings interface registers it, so the defaults and the
@@ -300,7 +412,8 @@ local function engineGroup(description, page, order)
   local settings = {}
   for index = 1, #description.fields do
     local field = description.fields[index]
-    local argument
+    local renderer = EngineRenderer[field.kind] or field.renderer
+    local argument = field.argument
     if StoredType[field.kind] == 'number' then
       argument = { integer = field.integer }
       if field.min ~= -MathHuge then argument.min = field.min end
@@ -308,14 +421,17 @@ local function engineGroup(description, page, order)
     elseif field.kind == 'selector' then
       argument = { l10n = description.l10n, items = field.options }
     end
-    settings[index] = {
-      key = field.key,
-      renderer = EngineRenderer[field.kind],
-      name = field.name,
-      description = field.description,
-      default = field.default,
-      argument = argument,
-    }
+    -- A header, or a field that stores nothing, is no setting of the engine's.
+    if renderer and field.default ~= nil then
+      settings[#settings + 1] = {
+        key = field.key,
+        renderer = renderer,
+        name = field.name,
+        description = field.description,
+        default = field.default,
+        argument = argument,
+      }
+    end
   end
 
   return {

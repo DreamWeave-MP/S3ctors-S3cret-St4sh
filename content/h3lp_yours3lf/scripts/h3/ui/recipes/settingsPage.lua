@@ -39,6 +39,7 @@ local LineHeight, DescriptionGap, LetterWidth = 18, 4, 8.4
 -- The room a field's control and its reset button take from the row; its name has the rest. A
 -- selector is as wide as its longest option, which is added to what its arrows take.
 local ResetRoom, NarrowestName = 106, 120
+local ControlGap = 10
 local ControlRoom = { toggle = 60, numberInput = 160, textInput = 160, slider = 210, selector = 70 }
 
 ---@param text string
@@ -68,7 +69,9 @@ end
 ---@param rowWidth number
 ---@return number
 local function nameWidth(group, field, rowWidth)
-  local room = ControlRoom[field.kind]
+  if field.kind == 'header' then return rowWidth end
+
+  local room = ControlRoom[field.kind] or field.width + ControlGap
   if field.kind == 'selector' then
     local names, longest = L10n(group.l10n), 0
     local options = field.options --[[@as string[] ]]
@@ -79,6 +82,13 @@ local function nameWidth(group, field, rowWidth)
   end
 
   return MathMax(NarrowestName, rowWidth - room - ResetRoom)
+end
+
+---Whether a field has anything to be put back to. What only the engine's page draws is its own.
+---@param field H3UI.SettingsFieldDescription
+---@return boolean
+local function resettable(field)
+  return field.kind ~= 'engine' and (field.default ~= nil or field.reset ~= nil)
 end
 
 local NumberFormat = '%.6g'
@@ -155,13 +165,28 @@ local function settingsPage(ctx, spec)
   local rows = {}
   ---@type table<string, table<string, H3UI.SettingsPageRow>>
   local rowOf = {}
+  ---@type openmw.ui.Layout[]
+  local layouts = {}
   local page
+  ---@type fun(row: H3UI.SettingsPageRow): openmw.ui.Layout
+  local build
 
   ---@param group H3UI.SettingsGroupDescription
   ---@return fun(key: string): any
   local function reader(group)
     local section = PlayerSection(group.key)
     return function(key) return section:get(key) end
+  end
+
+  ---@param group H3UI.SettingsGroupDescription
+  ---@param field H3UI.SettingsFieldDescription
+  ---@param value any
+  ---@return nil
+  local function store(group, field, value)
+    local section = PlayerSection(group.key)
+    local function set(stored) section:set(field.key, stored) end
+    if field.set then return field.set(value, set) end
+    set(value)
   end
 
   ---Write a value a control reported. One the section holds already is not written again, which
@@ -172,11 +197,13 @@ local function settingsPage(ctx, spec)
   ---@return nil
   local function write(group, field, value)
     local section = PlayerSection(group.key)
-    value = Valid(field, value, reader(group))
+    -- What a custom field offers is its own to check; its `get` reads stored values, not new ones.
+    if field.kind ~= 'custom' then value = Valid(field, value, reader(group)) end
     if section:get(field.key) == value then return end
 
-    state.shown(group.key, field.key, value)
-    section:set(field.key, value)
+    -- The other controls show their new value already; a custom one is drawn again for it.
+    if field.kind ~= 'custom' then state.shown(group.key, field.key, value) end
+    store(group, field, value)
   end
 
   ---Put one field, or every field of a group, back to its default. The value is written and the
@@ -185,24 +212,51 @@ local function settingsPage(ctx, spec)
   ---@param only? H3UI.SettingsFieldDescription
   ---@return nil
   local function reset(group, only)
+    if not only and group.reset then return group.reset() end
+
     local section = PlayerSection(group.key)
     for index = 1, #group.fields do
       local field = group.fields[index]
-      if (not only or field == only) and section:get(field.key) ~= field.default then
-        section:set(field.key, field.default)
+      if not only or field == only then
+        if field.reset then
+          field.reset()
+        elseif resettable(field) and section:get(field.key) ~= field.default then
+          store(group, field, field.default)
+        end
       end
     end
   end
 
-  ---@param group H3UI.SettingsGroupDescription
-  ---@param field H3UI.SettingsFieldDescription
+  ---@param row H3UI.SettingsPageRow
   ---@param value any
   ---@return H3UI.SettingsField
-  local function control(group, field, value)
+  local function control(row, value)
+    local group, field = row.group, row.field --[[@as H3UI.SettingsFieldDescription]]
     local read = reader(group)
     local kind = field.kind
 
-    if not Enabled(field, read) then
+    local enabled = Enabled(field, read)
+    if kind == 'custom' then
+      return {
+        kind = kind,
+        layout = field.build {
+          ui = ctx,
+          value = value,
+          enabled = enabled,
+          width = field.width,
+          height = row.controlHeight,
+          events = spec.controlEvents,
+          set = function(next) write(group, field, next) end,
+          redraw = function()
+            row.layout = build(row)
+            layouts[row.index] = row.layout
+            ctx.setChildren(page, layouts)
+          end,
+        },
+      }
+    end
+
+    if not enabled then
       local shown = value
       if kind == 'toggle' then
         shown = interface(value and 'Yes' or 'No')
@@ -271,7 +325,7 @@ local function settingsPage(ctx, spec)
 
   ---@param row H3UI.SettingsPageRow
   ---@return openmw.ui.Layout
-  local function build(row)
+  build = function(row)
     local group, field = row.group, row.field
     local names = L10n(group.l10n)
     local props = { position = UtilVector2(0, row.top), size = UtilVector2(rowWidth, row.height) }
@@ -316,10 +370,31 @@ local function settingsPage(ctx, spec)
       }
     end
 
+    if field.kind == 'header' then
+      return ctx.column {
+        role = 'group',
+        name = StrFormat('header_%d', row.index),
+        props = props,
+        gap = 0,
+        children = {
+          ctx.text {
+            role = 'header',
+            text = names(field.name),
+            props = { size = UtilVector2(rowWidth, HeadingHeight - DescriptionGap) },
+          },
+          field.description and ctx.text {
+            role = 'description',
+            text = names(field.description),
+            props = descriptionProps,
+          } or nil,
+        },
+      }
+    end
+
     local value = Valid(field, PlayerSection(group.key):get(field.key), reader(group))
     row.shown = value
 
-    local described = control(group, field, value)
+    local described = control(row, value) --[[@as table]]
     described.label = names(field.name)
     described.description = field.description and names(field.description) or nil
     described.descriptionProps = descriptionProps
@@ -335,6 +410,8 @@ local function settingsPage(ctx, spec)
     if described.kind ~= 'custom' then
       ---@diagnostic disable-next-line: inject-field
       described.events = spec.controlEvents
+    end
+    if resettable(field) and Enabled(field, reader(group)) then
       -- A field that cannot be changed now cannot be put back either.
       described.actions = {
         ctx.button {
@@ -370,25 +447,32 @@ local function settingsPage(ctx, spec)
     rowOf[group.key] = {}
     for fieldIndex = 1, #group.fields do
       local field = group.fields[fieldIndex]
-      local wide = nameWidth(group, field, rowWidth)
-      local lines = linesOf(names(field.name), wide)
-      local fieldAbout = descriptionHeight(field.description and names(field.description), rowWidth)
-      local height = FieldHeight + (lines - 1) * LineHeight + fieldAbout
-      local row = {
-        group = group,
-        field = field,
-        top = top,
-        height = height,
-        descriptionHeight = fieldAbout,
-        nameWidth = wide,
-        nameLines = lines,
-      }
-      rows[#rows + 1], rowOf[group.key][field.key] = row, row
-      top = top + height
+      if field.kind ~= 'engine' then
+        local wide = nameWidth(group, field, rowWidth)
+        local lines = linesOf(names(field.name), wide)
+        local fieldAbout =
+          descriptionHeight(field.description and names(field.description), rowWidth)
+        local line = field.kind == 'header' and HeadingHeight or FieldHeight
+        local controlHeight = field.height or line - ControlGap
+        local height = MathMax(line + (lines - 1) * LineHeight, controlHeight + ControlGap)
+          + fieldAbout
+        local row = {
+          group = group,
+          field = field,
+          top = top,
+          height = height,
+          controlHeight = controlHeight,
+          descriptionHeight = fieldAbout,
+          nameWidth = wide,
+          nameLines = lines,
+        }
+        rows[#rows + 1] = row
+        if field.key then rowOf[group.key][field.key] = row end
+        top = top + height
+      end
     end
   end
 
-  local layouts = {}
   for index = 1, #rows do
     local row = rows[index]
     row.index = index
@@ -440,16 +524,18 @@ local function settingsPage(ctx, spec)
     if key then
       follow(key)
     else
-      for index = 1, #group.fields do
-        follow(group.fields[index].key)
+      for fieldKey in Next, fields do
+        follow(fieldKey)
       end
     end
 
     for fieldKey in Next, redraw do
       local row = fields[fieldKey]
-      row.layout = build(row)
-      layouts[row.index] = row.layout
-      any = true
+      if row then
+        row.layout = build(row)
+        layouts[row.index] = row.layout
+        any = true
+      end
     end
 
     if any then ctx.setChildren(page, layouts) end
@@ -466,6 +552,8 @@ local function settingsPage(ctx, spec)
     external = spec.external,
     events = spec.events,
     contentSize = top,
+    offset = spec.offset,
+    onScroll = spec.onScroll,
     children = layouts,
   }
 

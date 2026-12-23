@@ -1340,18 +1340,30 @@
 ---@field key string The field whose value is the limit.
 ---@field offset? number Added to that value. Defaults to 0.
 
+---@alias H3UI.SettingsFieldKind 'toggle'|'slider'|'numberInput'|'selector'|'textInput'|'header'|'custom'|'engine'
+
 ---@class H3UI.SettingsFieldOptions One stored setting, as a mod describes it.
----@field key string The key the value is stored under in the group's section.
----@field kind 'toggle'|'slider'|'numberInput'|'selector'|'textInput'
+---@field key? string The key the value is stored under in the group's section. Only a `header` has none.
+---@field kind H3UI.SettingsFieldKind
 ---@field name string Localisation key of the field's name.
 ---@field description? string Localisation key of a sentence about the field.
----@field default boolean|number|string
+---@field default? any The value until another is stored. Only a `custom` field that stores nothing, and a `header`, have none.
+---@field build? fun(control: H3UI.SettingsControl): openmw.ui.Layout Draws a `custom` field's control.
+---@field width? number The room a `custom` control takes beside the name.
+---@field height? number The height of a `custom` control. Defaults to one line.
+---@field get? fun(stored: any): any What a `custom` field shows for a stored value; nil shows the default.
+---@field set? fun(value: any, store: fun(value: any)) Writes a `custom` field's new value. Defaults to storing it.
+---@field reset? fun() Puts a `custom` field back. Defaults to writing its default.
+---@field dependsOn? string[] Fields of the group a `custom` field is drawn again after.
+---@field renderer? string The engine renderer of a `custom` or `engine` field.
+---@field argument? table The argument that renderer takes.
 ---@field min? number Lowest value of a number field. A slider needs it.
 ---@field max? number Highest value of a number field. A slider needs it.
 ---@field step? number
 ---@field integer? boolean Whether a number field holds whole numbers only.
 ---@field options? string[] What a selector offers: localisation keys, stored as written.
----@field enabledBy? string A toggle of the group that must be on for this field to be changed.
+---@field enabledBy? string A field of the group that decides whether this one can be changed.
+---@field enabledWhen? boolean|number|string The value that field must have. Defaults to true, for a toggle.
 ---@field minFrom? H3UI.SettingsLimitSource A lower limit that follows another field.
 ---@field maxFrom? H3UI.SettingsLimitSource An upper limit that follows another field.
 
@@ -1362,7 +1374,18 @@
 ---@field name string Localisation key of the group's name.
 ---@field description? string
 ---@field permanentStorage? boolean Whether values outlive a save. Defaults to true.
+---@field reset? fun() Puts the whole group back. Defaults to putting each field back.
 ---@field fields H3UI.SettingsFieldOptions[]
+
+---@class H3UI.SettingsControl What a `custom` field draws its control from.
+---@field ui H3UI.RecipeContext
+---@field value any The value to show.
+---@field enabled boolean Whether the field can be changed now.
+---@field width number
+---@field height number
+---@field events? table Events every control of the page takes as well as its own.
+---@field set fun(value: any) Stores a new value.
+---@field redraw fun() Draws the field again, for one that shows more than its stored value.
 
 ---@class H3UI.SettingsFieldDescription: H3UI.SettingsFieldOptions A checked field.
 ---@field min number
@@ -1376,6 +1399,7 @@
 ---@field name string
 ---@field description? string
 ---@field permanentStorage boolean
+---@field reset? fun()
 ---@field fields H3UI.SettingsFieldDescription[]
 ---@field byKey table<string, H3UI.SettingsFieldDescription>
 ---@field dependents table<string, string[]> The fields to draw again when the keyed field changes.
@@ -1407,12 +1431,15 @@
 ---@field controlEvents? table Events every control of the page takes as well as its own.
 ---@field groups (H3UI.SettingsGroupOptions|H3UI.SettingsGroupDescription)[] The groups the page shows, in order.
 ---@field size? openmw.util.Vector2 The page's size in pixels. Defaults to 900 by 640.
+---@field offset? number How far down the page starts, in pixels.
+---@field onScroll? fun(offset: number)
 ---@field name? string
 ---@field external? table
 
 ---@class H3UI.SettingsPageRow A heading or a field of a settings page, and where it is drawn.
 ---@field group H3UI.SettingsGroupDescription
 ---@field field? H3UI.SettingsFieldDescription Absent for a group's heading.
+---@field controlHeight? number The height of the field's control.
 ---@field top number
 ---@field height number
 ---@field descriptionHeight number The height of the description under the row; 0 without one.

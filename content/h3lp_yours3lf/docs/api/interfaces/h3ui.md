@@ -435,7 +435,7 @@ Any script reads the values as it always has: `storage.playerSection('SettingsMy
 | Field | Type | Description |
 | --- | --- | --- |
 | `key` | string | The key the value is stored under. |
-| `kind` | string | `'toggle'`, `'slider'`, `'numberInput'`, `'selector'` or `'textInput'`. |
+| `kind` | string | `'toggle'`, `'slider'`, `'numberInput'`, `'selector'` or `'textInput'`; or one of the [other kinds](#fields-that-are-not-one-control). |
 | `name` | string | Localisation key of the field's name. |
 | `description` | string? | Localisation key of text shown under the field, as wide as the page and wrapped. |
 | `default` | boolean, number or string | Required, and of the kind's type. |
@@ -443,10 +443,30 @@ Any script reads the values as it always has: `storage.playerSection('SettingsMy
 | `step` | number? | How far one step moves a number. |
 | `integer` | boolean? | Whether a number is whole. |
 | `options` | string[]? | What a selector offers: localisation keys, stored as written. |
-| `enabledBy` | string? | A toggle of the same group that must be on for the field to be changed. |
+| `enabledBy` | string? | A field of the same group that decides whether this one can be changed: a toggle that must be on, unless `enabledWhen` says otherwise. |
+| `enabledWhen` | any? | The value the `enabledBy` field must have. |
 | `minFrom`, `maxFrom` | table? | A limit that follows another number of the group: `{ key = 'other', offset = 1 }`. |
 
 A description is checked when it is registered. An unknown kind, a missing default, a default outside its limits or not among a selector's options, a key used twice and a dependency on a field that does not exist each raise an error that names the group and the field. `H3UI.describeSettings(group)` runs the same check by itself and returns the checked group.
+
+#### Fields that are not one control
+
+- **`header`** is a title above the fields after it. It has a `name` and may have a `description`, and no `key`.
+- **`engine`** is drawn only by the engine's own page. It needs a `default` and the `renderer` to draw it with, and takes that renderer's `argument`.
+- **`custom`** draws its own control:
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `build` | function | Returns the control's layout from `{ ui, value, enabled, width, height, events, set, redraw }`. Give `events` to every control it makes, and call `set(value)` to store a new value. |
+| `width` | number | The room the control takes beside the name. |
+| `height` | number? | The control's height, when it is taller than a line. |
+| `default` | any? | Left out by a field that stores nothing under its key. A default needs a `renderer` as well, for the engine's own page. |
+| `get` | function? | `get(stored)` returns the value to show, or nil for the default. |
+| `set` | function? | `set(value, store)` writes a new value: call `store(value)` for this field, and write anything that has to change with it. |
+| `reset` | function? | Puts the field back. Without it, the default goes through `set`. |
+| `dependsOn` | string[]? | Fields this one is drawn again after. |
+
+A group may have a `reset` function too, for defaults that belong together. It runs in place of putting each field back.
 
 ### What the page does
 

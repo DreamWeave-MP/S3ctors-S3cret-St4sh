@@ -582,6 +582,106 @@ local function testAFieldThatCannotBeChangedCannotBePutBack()
   assertEqual(resetOf(page, 'on').component, 'button', 'the toggle has one')
 end
 
+-- A group whose colour draws its own control, stored in capitals to tell stored from shown.
+local function paint(overrides)
+  local built = {}
+  local colour = {
+    key = 'colour',
+    kind = 'custom',
+    name = 'colour_name',
+    default = 'RED',
+    renderer = 'Paint',
+    width = 200,
+    height = 60,
+    get = function(stored) return stored:lower() end,
+    set = function(value, store) store(value:upper()) end,
+    build = function(control)
+      built[#built + 1] = control
+      return { component = 'paint', value = control.value }
+    end,
+  }
+  for key, value in next, overrides or {} do
+    colour[key] = value
+  end
+
+  return {
+    key = 'SettingsTest',
+    l10n = 'Test',
+    name = 'group',
+    fields = {
+      { kind = 'header', name = 'looks', description = 'looks_about' },
+      { key = 'on', kind = 'toggle', name = 'on_name', default = true },
+      colour,
+      { key = 'again', kind = 'engine', name = 'again', default = false, renderer = 'Reset' },
+    },
+  },
+    built
+end
+
+local function testAHeaderStandsAboveTheFieldsAfterIt()
+  fresh { on = true, colour = 'RED' }
+  local page = settingsPage(newContext(), { groups = { (paint()) } })
+
+  assertEqual(#page.children, 4, 'a heading, a header and two fields; one is for the engine page')
+  local header = page.children[2]
+  assertEqual(header.children[1].text, 'Test:looks', 'the header is named')
+  assertEqual(header.children[2].text, 'Test:looks_about', 'and described')
+  assertEqual(header.props.position.y, 36, 'under the heading')
+  assertEqual(page.children[3].props.position.y, 94, 'and above its fields')
+end
+
+local function testACustomFieldDrawsItsOwnControl()
+  local section = fresh { on = true, colour = 'BLUE' }
+  local ctx = newContext()
+  local options, built = paint()
+  local page = settingsPage(ctx, { groups = { options } })
+
+  local control, _, field = controlOf(page, 'colour')
+  assertEqual(control.component, 'paint', 'the layout it built')
+  assertEqual(control.value, 'blue', 'from the value as it reads it')
+  assertEqual(field.props.size.y, 70, 'with the height it asked for')
+  assertEqual(built[1].enabled, true, 'told whether it can be changed')
+
+  built[1].set 'green'
+  assertEqual(section.values.colour, 'GREEN', 'its value is written its own way')
+  settle()
+  assertEqual(controlOf(page, 'colour').value, 'green', 'and shown')
+
+  local before = ctx.replaced
+  built[#built].redraw()
+  assertEqual(ctx.replaced, before + 1, 'it can be drawn again without a change')
+
+  resetOf(page, 'colour').onActivate()
+  assertEqual(section.values.colour, 'RED', 'its default is written its own way too')
+end
+
+local function testACustomFieldFollowsOthers()
+  local section = fresh { on = true, colour = 'BLUE' }
+  local options, built = paint { enabledBy = 'on' }
+  local page = settingsPage(newContext(), { groups = { options } })
+
+  section:set('on', false)
+  settle()
+  assertEqual(built[#built].enabled, false, 'a field switched off still draws itself')
+  assertEqual(resetOf(page, 'colour'), nil, 'and cannot be put back')
+end
+
+local function testAGroupMayPutItselfBack()
+  fresh { on = false, colour = 'BLUE' }
+  local options = paint()
+  local times = 0
+  options.reset = function() times = times + 1 end
+  local page = settingsPage(newContext(), { groups = { options } })
+
+  page.children[1].children[1].children[2].onActivate()
+  assertEqual(times, 1, 'its own reset runs')
+  assertEqual(#writes, 0, 'in place of writing each default')
+end
+
+testAHeaderStandsAboveTheFieldsAfterIt()
+testACustomFieldDrawsItsOwnControl()
+testACustomFieldFollowsOthers()
+testAGroupMayPutItselfBack()
 testAPageShowsWhatIsStored()
 testALongDescriptionIsGivenTheLinesItNeeds()
 testALongNameWrapsBesideItsControl()

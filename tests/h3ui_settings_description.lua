@@ -338,6 +338,94 @@ local function testAFieldIsEnabledByItsToggle()
   assertEqual(enabled(described.byKey.low, reader {}), false, 'its toggle has no value')
 end
 
+local function custom(overrides)
+  local result = field {
+    kind = 'custom',
+    default = 'red',
+    renderer = 'Paint',
+    argument = { shades = 3 },
+    width = 200,
+    build = function() end,
+  }
+  for key, value in next, overrides or {} do
+    result[key] = value
+  end
+  return result
+end
+
+local function testAFieldMayFollowAnyValue()
+  local mode =
+    field { key = 'mode', kind = 'selector', default = 'auto', options = { 'auto', 'own' } }
+  local described = describe(group { mode, field { enabledBy = 'mode', enabledWhen = 'own' } })
+
+  assertEqual(enabled(described.byKey.a, reader { mode = 'own' }), true, 'the value it waits for')
+  assertEqual(enabled(described.byKey.a, reader { mode = 'auto' }), false, 'any other')
+  assertEqual(described.dependents.mode[1], 'a', 'and it is drawn again when that changes')
+
+  assertRefused(
+    group { mode, field { enabledBy = 'mode', enabledWhen = 'loud' } },
+    'field a: mode does not offer loud',
+    'a value that can never be chosen'
+  )
+  assertRefused(
+    group { mode, field { enabledBy = 'mode', enabledWhen = 1 } },
+    'enabledWhen is not a value of mode',
+    'a value of another type'
+  )
+  assertRefused(group { field { enabledWhen = true } }, 'enabledWhen needs enabledBy', 'no field')
+end
+
+local function testHeadersStoreNothing()
+  local described = describe(group { { kind = 'header', name = 'colours' }, field {} })
+
+  assertEqual(#described.fields, 2, 'a header has its place among the fields')
+  local settings = description.engineGroup(described, 'Page').settings
+  assertEqual(#settings, 1, 'and none among the engine settings')
+  assertEqual(settings[1].key, 'a', 'which are the stored fields')
+
+  assertRefused(group { { kind = 'header' } }, 'field 1: a header needs a name', 'no name')
+  assertRefused(
+    group { { kind = 'header', key = 'h', name = 'h' } },
+    'a header stores nothing under a key',
+    'a key'
+  )
+end
+
+local function testCustomFieldsAreChecked()
+  local described = describe(group {
+    custom {
+      get = function(stored) return stored ~= 'gone' and stored or nil end,
+      dependsOn = { 'b' },
+    },
+    custom { key = 'b' },
+    { key = 'keys', kind = 'custom', name = 'keys', width = 90, build = function() end },
+    { key = 'again', kind = 'engine', name = 'again', default = false, renderer = 'Reset' },
+  })
+
+  assertEqual(described.dependents.b[1], 'a', 'a custom field is drawn again after those it names')
+  assertEqual(valid(described.byKey.a, 'blue', reader {}), 'blue', 'it reads its own values')
+  assertEqual(valid(described.byKey.a, 'gone', reader {}), 'red', 'the default for one it refuses')
+  assertEqual(valid(described.byKey.a, nil, reader {}), 'red', 'and for none')
+
+  local settings = description.engineGroup(described, 'Page').settings
+  assertEqual(#settings, 3, 'the engine is told of every field that stores a value')
+  assertEqual(settings[1].renderer, 'Paint', 'with the renderer named for it')
+  assertEqual(settings[1].argument.shades, 3, 'and its argument')
+  assertEqual(settings[3].key, 'again', 'one only its own page draws included')
+
+  local function refused(overrides, fragment, message)
+    assertRefused(group { custom(overrides) }, fragment, message)
+  end
+  refused({ width = 0 }, 'a custom field needs a width', 'no room')
+  refused({ build = 'x' }, 'build must be a function', 'nothing to draw it')
+  refused({ renderer = false }, 'a default needs a renderer', 'nothing for the engine to draw')
+  refused({ dependsOn = { 'c' } }, 'dependsOn must name other fields', 'an unknown field')
+  refused({ kind = 'toggle', default = true }, 'only a custom field takes', 'on another kind')
+end
+
+testAFieldMayFollowAnyValue()
+testHeadersStoreNothing()
+testCustomFieldsAreChecked()
 testAGroupIsCheckedAndCopied()
 testAnOpenNumberHasNoLimits()
 testMistakesNameTheField()
