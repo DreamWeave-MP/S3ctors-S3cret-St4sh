@@ -1,16 +1,5 @@
 ---@module 'doc.playlistEnv'
 
----@type CellMatchPatterns
-local MournholdMatches = {
-  allowed = {
-    'mournhold',
-  },
-
-  disallowed = {
-    'old mournhold',
-  },
-}
-
 ---@type IDPresenceMap
 local SolstheimRegions = {
   ['solstheim, hirstaang forest'] = true,
@@ -24,17 +13,6 @@ local SolstheimRegions = {
 
 ---@type S3maphorePlaylist[]
 return {
-  {
-    id = 'ms/cell/mournhold',
-    priority = PlaylistPriority.CellMatch,
-    randomize = true,
-
-    --- For *actual* mournhold by Bethesda, you will never be in a true exterior, but a quasi-exterior
-    --- However the PlaybackState indicates true for real and fake exteriors
-    isValidCallback = function()
-      return not Playback.state.cellIsExterior and Playback.rules.cellNameMatch(MournholdMatches)
-    end,
-  },
   {
     id = 'ms/cell/solstheim pack',
     priority = PlaylistPriority.Region,
