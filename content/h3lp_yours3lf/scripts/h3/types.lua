@@ -1251,6 +1251,8 @@
 
 ---@class H3UI.SearchableListOptions
 ---@field itemHeight? number Height of a result row; required with `scroll`.
+---@field offset? number With `scroll`, the scroll offset to start at, in pixels.
+---@field onScroll? fun(offset: number)
 ---@field overscan? integer
 ---@field scroll? boolean Put the results in a scroll container. Requires `listProps.size`.
 ---@field step? number

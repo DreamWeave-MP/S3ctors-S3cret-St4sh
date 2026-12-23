@@ -75,7 +75,7 @@ H3UI.list {
 
 A wheel turn moves the rows under a pointer that has not moved, and the engine reports what is under the pointer only when it moves. The list tells the row that arrived under the pointer that it is hovered, and the row that left that it is not.
 
-The `searchableList` recipe takes `scroll` and `itemHeight` for its results, with the size in `listProps`.
+The `searchableList` recipe takes `scroll` and `itemHeight` for its results, with the size in `listProps`. It passes `offset` and `onScroll` on, so an application that rebuilds the list can keep the player's place.
 
 ### Building only the rows in view
 

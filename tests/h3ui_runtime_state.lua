@@ -1474,6 +1474,18 @@ local function testSearchableListRegion()
   assert(activated.item == 'Second' and activated.index == 2)
   layout.children[1].onChange 'second'
   assert(replacements == 1 and #resultLayout.items == 1)
+
+  -- An application that builds the list again can put its scroll position back.
+  local heard
+  searchableList(context, {
+    items = { 'First' },
+    scroll = true,
+    offset = 40,
+    onScroll = function(offset) heard = offset end,
+  })
+  assert(resultLayout.offset == 40)
+  resultLayout.onScroll(60)
+  assert(heard == 60)
 end
 
 local function testCollapsibleReattachment()
