@@ -103,7 +103,7 @@ local function hire(object)
     rank = MathHuge,
     recordId = object.recordId,
     scale = 1,
-    scan = -1,
+    scan = 0,
     wait = Notice,
   }
   musicians[object.id] = musician

@@ -66,6 +66,11 @@ local function testSilenceHolds()
   local game = start()
   assertEqual(game.music.track, 'music/one.mp3', 'the score plays')
 
+  local stops, stopped = {}, game.script.eventHandlers.S3maphoreMusicStopped
+  game.script.eventHandlers.S3maphoreMusicStopped = function(data)
+    stops[#stops + 1] = data.reason
+    stopped(data)
+  end
   game.water(true)
   assertEqual(game.music.track, nil, 'the song ends')
   assertEqual(game.manager.getCurrentTrack(), nil, 'and is no longer the current one')
@@ -73,6 +78,7 @@ local function testSilenceHolds()
 
   game.tick(5000)
   assertEqual(#game.music.played, 1, 'nothing starts for as long as it wins')
+  assertEqual(table.concat(stops, ' '), 'SLNC', 'which others are told once')
   assertEqual(game.logged 'No music can play', 0, 'which is not taken for a stall')
 
   game.water(false)

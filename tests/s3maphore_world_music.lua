@@ -194,7 +194,7 @@ local function testMistakes()
     { id = 's3m_speaker_pictures', name = 'pictures' },
     { id = 's3m_speaker_right', name = 'mod/tavern songs' },
     { id = 's3m_speaker', name = 'Mod/Tavern Songs' },
-    { id = 'S3M_SpeakerTavern', name = 'Mod/Tavern Songs' },
+    { id = 'S3M_SpeakerTavern', name = 'No Such Thing' },
   }
   local game = start {
     activators = activators,
