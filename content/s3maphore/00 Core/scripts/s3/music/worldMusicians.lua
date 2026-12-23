@@ -54,8 +54,6 @@ local scan = 0
 -- The players whose score is quiet, those who were told that music is near, and those it is near to.
 ---@type table<string, boolean>
 local listening, told, near = {}, {}, {}
--- How long the score takes to fade out.
-local leadIn = Notice
 
 ---@type number
 local hearing
@@ -87,7 +85,7 @@ end
 ---@param musician S3maphoreWorldMusician
 ---@return nil
 local function stop(musician)
-  musician.wait = leadIn
+  musician.wait = Notice
   if not musician.track then return end
   musician.track = nil
   if musician.object:isValid() then stopSay(musician.object) end
@@ -106,7 +104,7 @@ local function hire(object)
     recordId = object.recordId,
     scale = 1,
     scan = 0,
-    wait = leadIn,
+    wait = Notice,
   }
   musicians[object.id] = musician
   return musician
@@ -287,15 +285,8 @@ end
 ---@return nil
 function WorldMusicians.setListener(data)
   listening[data.player.id] = data.isListening
-  if data.isListening then
-    leadIn = data.fadeOut + Notice
-    for index = 1, #present do
-      present[index].wait = leadIn
-    end
-  else
-    -- Nothing else is done while the game is paused, and a song has to stop then as well.
-    WorldMusicians.poll(0)
-  end
+  -- Nothing else is done while the game is paused, and a song has to stop then as well.
+  if not data.isListening then WorldMusicians.poll(0) end
 end
 
 ---The objects of watched records there are now, once the cells were looked through.

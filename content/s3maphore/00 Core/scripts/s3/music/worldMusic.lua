@@ -7,6 +7,7 @@
 --- - it is an activator whose ID starts with `s3m_speaker_`, and it is called what it plays: a
 ---   playlist, or a folder in `music/`.
 
+local ambient = require 'openmw.ambient'
 local core = require 'openmw.core'
 local gameSelf = require 'openmw.self'
 local types = require 'openmw.types'
@@ -15,7 +16,6 @@ local vfs = require 'openmw.vfs'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
-local MusicSettings = require 'scripts.s3.music.musicSettings'
 local Placements = require 'scripts.s3.music.placements'
 local Player = require 'scripts.s3.music.player'
 local PlaylistPriority = require 'doc.playlistPriority'
@@ -27,6 +27,8 @@ local musicUtil = require 'scripts.s3.music.util'
 
 local StrFormat, StrGsub, StrLower, StrMatch, StrSub, TableSort, next =
   string.format, string.gsub, string.lower, string.match, string.sub, table.sort, next
+
+local IsMusicPlaying = ambient.isMusicPlaying
 
 local WorldFolder = 'music/world/'
 local SpeakerPrefix = 's3m_speaker_'
@@ -239,8 +241,8 @@ function WorldMusic.playlists()
   }
 end
 
----Keep the global script up to date. Objects play only while a playlist keeps the score quiet, so
----that there are never two songs at once.
+---Keep the global script up to date. Objects play only while a playlist keeps the score quiet, and
+---nothing is left to hear of what played before, so that there are never two songs at once.
 ---@return nil
 function WorldMusic.update()
   if not choices then return end
@@ -250,15 +252,13 @@ function WorldMusic.update()
     sendSources()
   end
 
-  local isQuiet = Player.keptQuietBy() ~= nil
+  local isQuiet = Player.keptQuietBy() ~= nil and not IsMusicPlaying()
   if isQuiet == isListening then return end
   isListening = isQuiet
-  local playlist = MusicManager.currentPlaylist
-  core.sendGlobalEvent('S3maphoreWorldMusicListener', {
-    fadeOut = playlist and playlist.fadeOut or MusicSettings.FadeOutDuration,
-    isListening = isQuiet,
-    player = gameSelf.object,
-  })
+  core.sendGlobalEvent(
+    'S3maphoreWorldMusicListener',
+    { isListening = isQuiet, player = gameSelf.object }
+  )
 end
 
 ---@param isNear boolean Whether an object that plays music is in hearing range.

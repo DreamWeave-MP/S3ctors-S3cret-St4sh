@@ -565,7 +565,6 @@ staticCollection.eventHandlers.S3maphoreWorldMusicSources {
 }
 watch({ 'record/marker' }, 21)
 staticCollection.eventHandlers.S3maphoreWorldMusicListener {
-  fadeOut = 1,
   isListening = true,
   player = player,
 }

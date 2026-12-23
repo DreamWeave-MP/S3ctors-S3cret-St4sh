@@ -232,7 +232,6 @@ local function testScore()
   assertEqual(game.music.track, nil, 'it stops near the band')
   local listener = game.toldGlobal 'S3maphoreWorldMusicListener'
   assertEqual(listener.isListening, true, 'which may play')
-  assertEqual(listener.fadeOut, 3, 'once the score has faded')
 
   game.state.isInCombat, game.state.isExploring = true, false
   game.manager.activePlaydeck = game.manager.battlePlaylists
@@ -266,6 +265,38 @@ local function testScore()
   game.receive('S3maphoreWorldMusicNear', false)
   assert(game.music.track, 'the score is back further away')
   assertEqual(game.toldGlobal('S3maphoreWorldMusicListener').isListening, false, 'without the band')
+end
+
+---What played before is over first, however long it takes to fade or whoever started it.
+---@return nil
+local function testWaitsForTheScore()
+  local track
+  local game = start {
+    activators = { { id = 's3m_speaker_band', name = 'Mod/Tavern Songs' } },
+    modules = {
+      ['openmw.ambient'] = {
+        isMusicPlaying = function() return track ~= nil end,
+        stopMusic = function() track = nil end,
+        streamMusic = function(path)
+          if path ~= '' then track = path end
+        end,
+      },
+    },
+  }
+  game.receive('S3maphoreWorldMusicNear', true)
+  game.tick(300)
+  assertEqual(game.toldGlobal 'S3maphoreWorldMusicListener', nil, 'the band waits for the fade')
+  track = nil
+  game.tick(1)
+  assertEqual(game.toldGlobal('S3maphoreWorldMusicListener').isListening, true, 'and then plays')
+
+  track = 'music/special/triumph.mp3'
+  game.tick(1)
+  assertEqual(
+    game.toldGlobal('S3maphoreWorldMusicListener').isListening,
+    false,
+    'music that a quest starts is not played over'
+  )
 end
 
 ---A long silence between two songs of the score does not keep a band waiting.
@@ -385,7 +416,7 @@ local function makeWorld(playerCount)
   ---@param is boolean
   ---@param index? integer
   function world.listen(is, index)
-    musicians.setListener { fadeOut = 2, isListening = is, player = world.players[index or 1] }
+    musicians.setListener { isListening = is, player = world.players[index or 1] }
   end
 
   ---@param seconds number
@@ -432,9 +463,9 @@ local function testPlays()
   assertEqual(world.playing(), '', 'it waits for the score')
 
   world.listen(true)
-  world.wait(2)
-  assertEqual(world.playing(), '', 'and until that has faded')
-  world.wait(0.5)
+  world.wait(0.25)
+  assertEqual(world.playing(), '', 'and a moment longer')
+  world.wait(0.25)
   assertEqual(world.playing(), 'one=a', 'then the first song starts')
   world.wait(60)
   assertEqual(#world.says, 1, 'and is not started again')
@@ -673,6 +704,7 @@ testNothingToPlay()
 testSources()
 testMistakes()
 testScore()
+testWaitsForTheScore()
 testSilenceBetweenSongs()
 testPlays()
 testRange()

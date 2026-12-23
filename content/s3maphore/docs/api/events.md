@@ -174,7 +174,7 @@ These events exist between S3maphore's global and player scripts. They are not a
 | `S3maphoreClearTargetCache` | Hit actor object |
 | `S3maphoreInitializationComplete` | Initialization data |
 | `S3maphoreWorldMusicSources` | What each record plays, by record ID |
-| `S3maphoreWorldMusicListener` | `{ player: GObject, isListening: boolean, fadeOut: number }` |
+| `S3maphoreWorldMusicListener` | `{ player: GObject, isListening: boolean }` |
 | `S3maphoreWorldMusicNear` | Whether an object that plays music is in hearing range |
 | `S3maphoreWorldMusicFailed` | `{ recordId: string, track: string }` |
 

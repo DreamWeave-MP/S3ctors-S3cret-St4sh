@@ -743,7 +743,6 @@ tes3 = tes3
 ---@field tracks string[] Empty while its playlist is off.
 
 ---@class S3maphoreWorldListener
----@field fadeOut number How long the score takes to fade out.
 ---@field isListening boolean Whether the score is quiet.
 ---@field player openmw.GObject
 
