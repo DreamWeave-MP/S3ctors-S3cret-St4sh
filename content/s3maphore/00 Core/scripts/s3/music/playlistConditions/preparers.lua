@@ -5,4 +5,13 @@
 ---Each is called with the arguments of its rule whenever a condition that has it is compiled.
 
 ---@type table<string, fun(...: any)>
-return {}
+return {
+  globalVariable = function(variables)
+    local names = {}
+    for index = 1, #variables do
+      names[index] = variables[index].name
+    end
+    require('scripts.s3.music.globalVariables').watch(names)
+  end,
+  killCount = function() require('scripts.s3.music.killCountWatcher').watch() end,
+}

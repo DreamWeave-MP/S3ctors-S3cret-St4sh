@@ -7,6 +7,7 @@
 local core = require 'openmw.core'
 local types = require 'openmw.types'
 
+local GlobalVariables = require 'scripts.s3.music.globalVariables'
 local MusicMarkers = require 'scripts.s3.music.musicMarkers'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local Text = require 'scripts.s3.music.text'
@@ -71,8 +72,30 @@ local Named = {
   SpellSchool = true,
 }
 
+---@type any[]?
+local actors
+
+---Everything that can die, in one list, and all of it together.
+---@return any
+local function actorRecords()
+  if actors then return actors end
+
+  local everyone = { id = 'totalkills', name = Text 'AnyActor' }
+  actors = { everyone, totalkills = everyone }
+  local stores = { types.NPC.records, types.Creature.records }
+  for storeIndex = 1, #stores do
+    local store = stores[storeIndex]
+    for index = 1, #store do
+      local record = store[index]
+      actors[#actors + 1], actors[record.id] = record, record
+    end
+  end
+  return actors
+end
+
 ---@type table<string, fun(): any>
 local Records = {
+  Actor = actorRecords,
   Class = function() return types.NPC.classes.records end,
   Faction = function() return core.factions.records end,
   MusicMarker = function() return MusicMarkers.all().places end,
@@ -94,6 +117,13 @@ local function byLabel(left, right)
 end
 
 local Choices = {}
+
+---Ask for what is not known at once, such as when a field that is filled in with it is shown.
+---@param kind? string
+---@return nil
+function Choices.prepare(kind)
+  if kind == 'GlobalVariable' then GlobalVariables.names() end
+end
 
 ---What to call a value of a kind. One nothing is known about is called what it is.
 ---@param kind? string
@@ -127,6 +157,12 @@ function Choices.list(kind)
     for index = 1, #core.contentFiles.list do
       local file = StrLower(core.contentFiles.list[index])
       result[index] = { label = file, value = file }
+    end
+  elseif kind == 'GlobalVariable' then
+    local names = GlobalVariables.names()
+    if not names then return result end
+    for index = 1, #names do
+      result[index] = { label = names[index], value = names[index] }
     end
   elseif kind == 'Tileset' then
     for name in Next, Tilesets do

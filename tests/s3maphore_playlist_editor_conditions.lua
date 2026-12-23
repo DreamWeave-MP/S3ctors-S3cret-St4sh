@@ -20,7 +20,11 @@ local function records(...)
   return result
 end
 
+local globalEvents = {}
 package.loaded['openmw.core'] = {
+  sendGlobalEvent = function(name, data)
+    globalEvents[#globalEvents + 1] = { name = name, data = data }
+  end,
   contentFiles = { list = { 'Morrowind.esm' } },
   dialogue = { journal = { records = records { id = 'a1_1', questName = 'Report to Caius' } } },
   factions = { records = records { id = 'hlaalu', name = 'Great House Hlaalu' } },
@@ -33,8 +37,14 @@ package.loaded['openmw.core'] = {
   },
   weather = { records = records { id = 'rain', recordId = 'rain', name = 'Rain' } },
 }
-package.loaded['openmw.types'] =
-  { NPC = { classes = { records = records { id = 'guard', name = 'Guard' } } } }
+package.loaded['openmw.self'] = { object = 'player object' }
+package.loaded['openmw.types'] = {
+  Creature = { records = records { id = 'mudcrab', name = 'Mudcrab' } },
+  NPC = {
+    classes = { records = records { id = 'guard', name = 'Guard' } },
+    records = records { id = 'caius cosades', name = 'Caius Cosades' },
+  },
+}
 local PlaylistState = { cellId = 'balmora, guild of mages', cellName = 'balmora, guild of mages' }
 package.loaded['scripts.s3.music.playlistState'] = PlaylistState
 
@@ -247,5 +257,71 @@ assertEqual(Choices.here('grid').y, 2, 'its square')
 local regions = Choices.list 'Region'
 assertEqual(regions[1].label, 'Ashlands', 'choices are in order of name')
 assertEqual(regions[1].detail, 'ashlands region', 'with the ID that tells them apart')
+
+-- A global variable is mostly asked to be one number, and can be any range.
+says(When.globalVariable { MyMod_Mood = 3 }, 'The global variable mymod_mood is 3')
+says(
+  isNot(When.globalVariable { a = { min = 2 }, b = { max = 5, min = 3 } }),
+  'It is not so that the global variable a is 2 or more or b is 3 to 5'
+)
+says(When.globalVariable { a = {} }, 'The global variable a is any number')
+says(
+  When.killCount { mudcrab = { min = 10 }, TotalKills = { min = 50 } },
+  'Dead so far: Anyone or anything (50 or more) or Mudcrab (10 or more)'
+)
+says(isNot(When.killCount { ['caius cosades'] = {} }), 'Not dead so far: Caius Cosades')
+says(When.journal { a1_1 = 50 }, 'The quest is under way: Report to Caius (stage 50)')
+
+local moods =
+  ConditionTree.fields(When.globalVariable { a = 0, b = { min = 3 }, c = { max = 5, min = 3 } })[1]
+---@param row { is: number?, min: number?, max: number? }
+---@param is number?
+---@param min number?
+---@param max number?
+---@return nil
+local function shows(row, is, min, max)
+  assert(row.is == is and row.min == min and row.max == max, 'what the columns of a row show')
+end
+shows(moods.value[1], 0, nil, nil)
+shows(moods.value[2], nil, 3, nil)
+shows(moods.value[3], nil, 3, 5)
+
+local typed = PlaylistConditions.rule('globalVariable', {})
+local fresh = moods.blank()
+fresh.name = 'MyMod_Mood'
+moods.store(typed, { fresh, moods.blank(), { max = 5, min = 3, name = 'c' } })
+assert(
+  PlaylistConditions.equals(PlaylistConditions.validate(typed), {
+    kind = 'rule',
+    id = 'globalVariable',
+    args = { { { max = 1, min = 1, name = 'mymod_mood' }, { max = 5, min = 3, name = 'c' } } },
+  }),
+  'one number is both ends'
+)
+
+-- A new row is filled in with one number, which a range that is typed replaces, and the other way.
+fresh.min = 3
+moods.store(typed, { fresh })
+local entry = typed.args[1][1]
+assert(entry.min == 3 and entry.max == nil, 'the start of a range')
+fresh.max = 5
+moods.store(typed, { fresh })
+entry = typed.args[1][1]
+assert(entry.min == 3 and entry.max == 5, 'and its end')
+fresh.is = 2
+moods.store(typed, { fresh })
+entry = typed.args[1][1]
+assert(entry.min == 2 and entry.max == 2, 'one number again')
+
+assertEqual(#Choices.list 'Actor', 3, 'people, creatures, and all of them')
+
+-- Which variables there are is asked for once, before the list is opened.
+local GlobalVariables = require 'scripts.s3.music.globalVariables'
+assertEqual(#globalEvents, 1, 'showing the rule asks for the names')
+assertEqual(globalEvents[1].data.listNames, true, 'and for nothing else')
+assertEqual(#Choices.list 'GlobalVariable', 0, 'not known yet')
+GlobalVariables.setNames { 'gamehour', 'mymod_mood' }
+assertEqual(Choices.list('GlobalVariable')[2].value, 'mymod_mood', 'known now')
+assertEqual(#globalEvents, 1, 'asked once')
 
 print 'S3maphore playlist editor condition tests passed'

@@ -29,6 +29,7 @@ StateMachine:state('idle', {})
 local Borrowing = require 'scripts.s3.music.borrowing'
 ---@type CombatState
 local CombatState = require 'scripts.s3.music.combatState'
+local GlobalVariableWatcher = require 'scripts.s3.music.globalVariableWatcher'
 local Keys = require 'scripts.s3.music.keys'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
@@ -810,9 +811,11 @@ local scriptInterface = {
       resolvePlaylist()
     end,
 
+    S3maphoreGlobalVariables = GlobalVariableWatcher.receive,
+
     ---@param flags S3maphoreStateChangedFlag
     S3maphoreStateChanged = function(flags)
-      if waitingOnPresence or PlaylistState.cellId ~= self.cell.id then return end
+      if IsDead(self) or waitingOnPresence or PlaylistState.cellId ~= self.cell.id then return end
       musicUtil.debugLog('Performing playlist resolution after state change! Flags: %s', flags)
       resolvePlaylist()
       if MusicSettings.MusicEnabled then StateMachine:transition 'update_playlist_state' end

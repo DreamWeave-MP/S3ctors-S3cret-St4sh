@@ -6,6 +6,12 @@ package.path = root
   .. '/content/s3maphore/00 Core/?/init.lua;'
   .. package.path
 
+local function watcher()
+  return { watch = function() end }
+end
+package.preload['scripts.s3.music.globalVariables'] = watcher
+package.preload['scripts.s3.music.killCountWatcher'] = watcher
+
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local ConditionRegistry = PlaylistConditions.registry
 
@@ -198,6 +204,21 @@ assertError(
   'absolute or relative'
 )
 
+-- A range is a number or its two ends, and nothing else goes unnoticed.
+local Ranges = require('scripts.s3.music.playlistConditions.when').globalVariable
+assert(
+  PlaylistConditions.equals(Ranges { Mood = 3 }, Ranges { mood = { max = 3, min = 3 } }),
+  'a plain number is both ends'
+)
+assertError(function() Ranges { Mood = 'three' } end, '"Mood" must be a number')
+assertError(function() Ranges { Mood = true } end, '"Mood" must be a number')
+assertError(function() Ranges { Mood = { mim = 3 } } end, 'not "mim"')
+assertError(function() Ranges { Mood = { min = 5, max = 3 } } end, 'above its max')
+assertError(function() Ranges { Mood = { min = '3' } } end, 'The min of "Mood" must be a number')
+assertError(function() Ranges { 'Mood' } end, 'such as { ["Mood"] = 1 }')
+assertError(function() Ranges { 3, Mood = 4 } end, 'Each name needs its number')
+assertError(function() Ranges('Mood', 3) end, 'such as { Name = 1 }')
+
 -- What a playlist file writes with When is the same tree, in whichever way its names are listed.
 local When = require 'scripts.s3.music.playlistConditions.when'
 local written = When.all {
@@ -234,6 +255,29 @@ assert(
 assertError(function() return When.cheese end, 'no condition named "cheese"')
 assertError(function() When.region { ['x'] = false } end, 'must be true')
 assertError(function() When.normalizedHealth('under', 1) end, 'cannot compare')
+
+-- The window can list a name twice: any of its ranges counts.
+local twice = PlaylistConditions.rule('globalVariable', {
+  { max = 1, min = 1, name = 'mood' },
+  { min = 2, name = 'danger' },
+  { max = 5, min = 5, name = 'mood' },
+})
+assert(
+  PlaylistConditions.equals(
+    loadCode('return ' .. PlaylistConditions.source(twice), { When = When })(),
+    When.any {
+      When.globalVariable { danger = { min = 2 }, mood = 1 },
+      When.globalVariable { mood = 5 },
+    }
+  )
+)
+local asked = {}
+environment.Playback.rules.globalVariable = function(ranges)
+  asked[#asked + 1] = ranges
+  return ranges.mood.min == 5
+end
+assert(PlaylistConditions.compile(twice, environment.Playback, loadCode)() == true)
+assert(#asked == 2 and asked[1].mood.max == 1 and asked[1].danger.min == 2)
 
 -- The playlist's own check is asked like any other rule.
 local answer = false

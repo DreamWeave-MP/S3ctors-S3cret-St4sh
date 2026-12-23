@@ -33,6 +33,7 @@ local NumberOperators = { 'lt', 'le', 'gt', 'ge', 'eq', 'ne' }
 local OppositeOperators = { eq = 'ne', ge = 'lt', gt = 'le', le = 'gt', lt = 'ge', ne = 'eq' }
 
 local NameWidth, NumberWidth = 230, 60
+local ExactNameWidth, ExactNumberWidth = 170, 45
 local Stats = { 'health', 'magicka', 'fatigue' }
 
 local ConditionTree = {}
@@ -283,6 +284,7 @@ local function rangeText(bounds, unit)
     from = bounds.min and Text(unit, { value = ToString(MathFloor(100 * bounds.min + 0.5)) })
     to = bounds.max and Text(unit, { value = ToString(MathFloor(100 * bounds.max + 0.5)) })
   end
+  if from and from == to then return from end
   if from and to then return Text('RangeBetween', { from = from, to = to }) end
   if from then return Text('RangeFrom', { from = from }) end
   if to then return Text('RangeTo', { to = to }) end
@@ -333,6 +335,9 @@ local Fillers = {
       local entry = node.args[1][index]
       local name, range = Choices.name(spec.options, entry.name), rangeText(entry)
       local message = spec.options == 'Quest' and 'RangeEntryQuest' or 'RangeEntry'
+      if spec.exact then
+        message, range = 'RangeEntryVariable', range or Text 'RangeAnyNumber'
+      end
       entries[index] = range and Text(message, { name = name, range = range }) or name
     end
     return { values = spoken(entries) }
@@ -659,6 +664,73 @@ local function addRange(fields, range, rangeOf)
   }
 end
 
+---Ranges that are mostly one value, which has a column of its own. Whichever of the value and the
+---range was typed last is the one that counts.
+---@param fields S3maphoreConditionField[]
+---@param node S3maphoreConditionNode
+---@param spec S3maphoreConditionSpec
+---@return nil
+local function addExactRanges(fields, node, spec)
+  local rows = {}
+  for index = 1, #node.args[1] do
+    local entry = node.args[1][index]
+    local isExact = entry.min ~= nil and entry.min == entry.max
+    rows[index] = {
+      exact = isExact,
+      is = isExact and entry.min or nil,
+      max = not isExact and entry.max or nil,
+      min = not isExact and entry.min or nil,
+      name = entry.name,
+    }
+  end
+
+  fields[1] = {
+    columns = {
+      {
+        key = 'name',
+        label = '',
+        options = spec.options,
+        parse = parseText,
+        width = ExactNameWidth,
+      },
+      { key = 'is', label = Text 'FieldIs', parse = parseLimit, width = ExactNumberWidth },
+      { key = 'min', label = Text 'FieldOrFrom', parse = parseLimit, width = ExactNumberWidth },
+      { key = 'max', label = Text 'FieldTo', parse = parseLimit, width = ExactNumberWidth },
+    },
+    emptyHint = Text 'HintNever',
+    key = 'entries',
+    kind = 'rows',
+    label = Text 'FieldAnyOf',
+    options = spec.options,
+    value = rows,
+    blank = function() return { exact = true, is = 1, name = '' } end,
+    store = function(target, items)
+      local entries = {}
+      for index = 1, #items do
+        local item = items[index]
+        if item.is and (item.min or item.max) then
+          if item.exact then
+            item.is = nil
+          else
+            item.min, item.max = nil, nil
+          end
+        end
+        item.exact = item.is ~= nil
+
+        local name = item.name:match '^%s*(.-)%s*$'
+        if name ~= '' then
+          entries[#entries + 1] = {
+            max = item.is or item.max,
+            min = item.is or item.min,
+            name = name,
+          }
+        end
+      end
+      target.args[1] = entries
+    end,
+  }
+end
+
 -- The fields of a rule, by the kind of argument it takes.
 ---@type table<string, fun(fields: S3maphoreConditionField[], node: S3maphoreConditionNode, spec: S3maphoreConditionSpec)>
 local FieldBuilders = {
@@ -779,6 +851,9 @@ local FieldBuilders = {
   end,
 
   ranges = function(fields, node, spec)
+    Choices.prepare(spec.options)
+    if spec.exact then return addExactRanges(fields, node, spec) end
+
     fields[1] = {
       columns = {
         { key = 'name', label = '', options = spec.options, parse = parseText, width = NameWidth },
