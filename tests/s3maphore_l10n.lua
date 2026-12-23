@@ -107,6 +107,7 @@ local Prefixes = {
   'Stat_',
   'State_',
   'Status_',
+  'Trigger_',
 }
 for key in next, English do
   local used = built[key] or code:find(StrFormat('\'%s\'', key), 1, true) ~= nil

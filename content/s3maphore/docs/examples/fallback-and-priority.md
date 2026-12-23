@@ -33,6 +33,6 @@ return {
 }
 ```
 
-Keep fallback playlists registered and active, and make sure they have tracks. S3maphore randomly chooses one fallback entry when the chance succeeds; if that entry is inactive, it returns to the original playlist instead of trying another entry. A fallback list with no explicit `playlistChance` uses a 50% chance. Nested fallback chains are supported up to a depth of 10, but keep them shallow and intentional.
+Keep fallback playlists registered and active, and make sure they have tracks. S3maphore randomly chooses one fallback entry when the chance succeeds; if that entry is inactive, it returns to the original playlist instead of trying another entry. Only a playlist with no songs of its own, which needs a `playlistChance` of `1`, goes on to the other entries. A fallback list with no explicit `playlistChance` uses a 50% chance. Nested fallback chains are supported up to a depth of 10, but keep them shallow and intentional.
 
 `INTERRUPT.Override` is forceful: it can interrupt a playlist even when the current playlist is using `INTERRUPT.Never`. Use it for deliberate transitions such as a boss or death cue, not as a substitute for choosing a useful priority.

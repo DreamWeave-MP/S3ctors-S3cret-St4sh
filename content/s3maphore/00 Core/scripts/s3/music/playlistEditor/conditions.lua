@@ -351,7 +351,7 @@ return function(context)
         local function hint(scope)
           return scope.text {
             name = 'hint',
-            text = isBlank(items) and field.emptyHint or '',
+            text = isBlank(items) and field.emptyHint or field.check and field.check(items) or '',
             tone = 'negative',
           }
         end
@@ -395,7 +395,7 @@ return function(context)
           local here = Choices.here(field.here) --[[@as any]]
           children[#children + 1] = Widgets.action(ui, {
             name = 'here',
-            label = Text 'UseHere',
+            label = Text(field.here == 'object' and 'UseLookedAt' or 'UseHere'),
             enabled = here ~= nil,
             onActivate = function()
               if Type(here) == 'table' or not positionOf(items, here) then

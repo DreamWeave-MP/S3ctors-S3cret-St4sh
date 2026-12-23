@@ -16,7 +16,7 @@ local MathHuge, Next, PCall, StrFormat, StrLower, TableInsert, ToNumber, ToStrin
   math.huge, next, pcall, string.format, string.lower, table.insert, tonumber, tostring, type
 
 -- Ahead of every playlist that comes with S3maphore: whoever makes one wants to hear it.
-local NewPriorities = { Explore = 300, Battle = 150, Special = 40 }
+local NewPriorities = { Explore = 300, Battle = 150, Special = 40, Stinger = 300 }
 
 ---@param message any
 ---@return string
@@ -92,11 +92,12 @@ local function new(catalog, registry)
   end
 
   ---@param id string
-  ---@param category 'Explore'|'Battle'|'Special'
+  ---@param category 'Explore'|'Battle'|'Special'|'Stinger'
   ---@param condition? S3maphoreConditionNode When it plays. Always, if left out.
   ---@param description? string
+  ---@param trigger? string What sets it off, for a stinger.
   ---@return string? problem
-  function session.create(id, category, condition, description)
+  function session.create(id, category, condition, description, trigger)
     local problem = session.idProblem(id)
     if problem then return problem end
 
@@ -108,6 +109,11 @@ local function new(catalog, registry)
       properties = { active = true, priority = NewPriorities[category], tracks = {} },
       condition = PlaylistConditions.serialize(condition or PlaylistConditions.all {}),
     }
+    if trigger then
+      local properties = session.working.properties
+      properties.trigger, properties.stinger, properties.randomize =
+        trigger, { mode = 'overlay' }, true
+    end
   end
 
   ---The details of a song, to show and to edit. They belong to the song, whatever plays it.
@@ -382,8 +388,7 @@ local function new(catalog, registry)
     if
       source
       and catalog.canEdit(playlist.id)
-      and catalog.category(source.playlist.priority)
-        == catalog.category(working.properties.priority)
+      and catalog.kind(source.playlist) == catalog.kind(working.properties)
     then
       session.open(playlist.id)
       session.working.properties, session.working.condition = working.properties, working.condition

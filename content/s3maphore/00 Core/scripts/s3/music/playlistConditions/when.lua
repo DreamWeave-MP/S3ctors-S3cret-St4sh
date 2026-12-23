@@ -44,6 +44,36 @@ local function names(value)
   return result
 end
 
+---The two ends of a range. A plain number is both.
+---@param name any
+---@param bounds any
+---@return number? min
+---@return number? max
+local function rangeOf(name, bounds)
+  if type(name) ~= 'string' then
+    local listed = type(bounds) == 'string' and bounds or 'Name'
+    error(StrFormat('Each name needs its number, such as { ["%s"] = 1 }', listed), 0)
+  end
+  if type(bounds) == 'number' then return bounds, bounds end
+  if type(bounds) ~= 'table' then
+    error(StrFormat('"%s" must be a number, or a table with min and max', name), 0)
+  end
+  for key, bound in next, bounds do
+    if key ~= 'min' and key ~= 'max' then
+      error(StrFormat('"%s" can have min and max, not "%s"', name, tostring(key)), 0)
+    end
+    if type(bound) ~= 'number' then
+      error(StrFormat('The %s of "%s" must be a number', key, name), 0)
+    end
+  end
+
+  local least, most = bounds.min, bounds.max
+  if least and most and least > most then
+    error(StrFormat('"%s" has a min that is above its max', name), 0)
+  end
+  return least, most
+end
+
 ---@type table<string, fun(value: any): any>
 local Readers = {
   level = function(value)
@@ -63,10 +93,13 @@ local Readers = {
     return { allowed = value.allowed or {}, disallowed = value.disallowed or {} }
   end,
   ranges = function(value)
-    if type(value) ~= 'table' then return value end
+    if type(value) ~= 'table' then
+      error('A table of names and numbers is needed, such as { Name = 1 }', 0)
+    end
     local result = {}
     for name, bounds in next, value do
-      result[#result + 1] = { max = bounds.max, min = bounds.min, name = name }
+      local least, most = rangeOf(name, bounds)
+      result[#result + 1] = { max = most, min = least, name = name }
     end
     TableSort(
       result,

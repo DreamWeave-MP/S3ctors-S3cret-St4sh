@@ -96,6 +96,7 @@ When several playlists could play, the most important one does. These are from t
 | `Battle marker` | 150 | A fight at one marked place. |
 | `Battle` | 190 | A fight. |
 | `Battle in the game` | 200 | The battle music the game came with. |
+| `Theme` | 230 | Whoever you are talking to. |
 | `Marker` | 250 | One marked place. |
 | `Time of day` | 300 | Hours, wherever you are. |
 | `Merchant` | 350 | Shops. |
@@ -147,11 +148,24 @@ These are all the conditions. Each can be written as the first name or as the se
 | `Enemies nearby` | `areaHasHostileActors` | `yes`, `no` | There are enemies around you. |
 | `Water` | `cellHasWater` | `yes`, `no` | There is water in this place. |
 | `Merchant` | `localMerchantType` | `Barter`, `Training` | Someone here offers this. With several, one person offers all of them. |
+| `Music marker` | `musicMarker` | `Balmora` | You are near a [music marker](@/s3maphore/docs/getting-started/music-markers.md) with this name. |
+| `At marker center` | `atMarkerCenter` | `yes`, `no` | You are close to the middle of a music marker. |
+| `Near object` | `nearObject` | `ex_dae_azura` | An object with this ID is near you. `Distance` below it says how near, in units. |
+| `Near object match` | `nearObjectMatch` | `ex_dwrv` | The same, for any object that has this in its ID. |
+| `Tileset share` | `tilesetShare` | `Dwemer` | This much of the place is made of these pieces. It is half, unless `Share` below it says otherwise. |
+| `People nearby` | `peopleNearby` | `5` | So many people are around you. `Distance` below it says how near, in units. |
 | `Map square` | `exteriorGrid` | `-3, -2` | You are in this square of the map. |
 | `Time` | `timeOfDay` | `20 to 6`, `8pm to 6am`, `night` | It is between these hours. |
 | `Part of the day` | `playlistTimeOfDay` | `night`, `morning`, `afternoon`, `evening` | It is that part of the day. |
 | `Weather` | `weatherType` | `Rain`, `Ashstorm` | This is the weather. |
 | `Quest` | `journal` | `a1_1_findspymaster 1 to 14` | The quest is at one of these stages. Without any, it has begun. |
+| `Global variable` | `globalVariable` | `MyMod_Mood 3`, `MyMod_Mood 1 to 5` | A script or a dialogue result has set the variable to this. |
+| `Kill count` | `killCount` | `mudcrab 10 or more` | So many of these have died. |
+| `Is talking` | `isTalking` | `yes`, `no` | You are in a conversation. |
+| `Talking to` | `talkingTo` | `Caius Cosades` | You are talking to this person. |
+| `Talking to faction` | `talkingToFaction` | `Hlaalu` | You are talking to someone of this faction. |
+| `Talking to class` | `talkingToClass` | `Guard` | You are talking to someone of this class. |
+| `Talking to race` | `talkingToRace` | `Dark Elf` | You are talking to someone of this race. |
 | `In combat` | `isInCombat` | `yes`, `no` | You are fighting. |
 | `Enemy type` | `combatTargetType` | `npc`, `undead`, `daedra` | You fight one of this kind. |
 | `Enemy contains` | `combatTargetMatch` | `dagoth` | The enemy's name has this in it. |
@@ -176,6 +190,14 @@ These are all the conditions. Each can be written as the first name or as the se
 | `Object tag` | `cellContainsTagged` | `shrines` | An object here has this FlexTag. |
 | `Enemy tag` | `combatTargetTagged` | `bosses` | The enemy has this FlexTag. |
 | `Mod tag` | `contentTag` | `landmass` | An installed mod has this FlexTag. |
+
+A condition that also takes a distance or a share has it on a line of its own:
+
+```text
+When:
+  Near object: ex_dae_azura
+    Distance: 1500
+```
 
 Regions, factions, quests, classes and weathers can go by their name or their ID.
 

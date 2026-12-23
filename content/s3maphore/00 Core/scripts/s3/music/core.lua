@@ -26,8 +26,10 @@ local StateMachine = require('scripts.s3.statemachine').new()
 local clear = require 'scripts.s3.clear'
 StateMachine:state('idle', {})
 
+local Borrowing = require 'scripts.s3.music.borrowing'
 ---@type CombatState
 local CombatState = require 'scripts.s3.music.combatState'
+local GlobalVariableWatcher = require 'scripts.s3.music.globalVariableWatcher'
 local Keys = require 'scripts.s3.music.keys'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
@@ -42,9 +44,12 @@ local PlaylistCatalog = require 'scripts.s3.music.playlistCatalog'
 local PlaylistEditor = require 'scripts.s3.music.playlistEditor'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
+local Speaker = require 'scripts.s3.music.speaker'
 local StateWatchers = require 'scripts.s3.music.stateWatchers'
+local Stingers = require 'scripts.s3.music.stingers'
 local Text = require 'scripts.s3.music.text'
 local TrackSelection = require 'scripts.s3.music.trackSelection'
+local checkSpeakers = require 'scripts.s3.music.speakerCheck'
 local musicUtil = require 'scripts.s3.music.util'
 local stalledFor = require 'scripts.s3.music.stallWatchdog'
 ---@type Rand
@@ -85,6 +90,7 @@ local CollisionEnabled, IsDead, IsSoundEnabled, IsMusicPlaying, IsSwimming, Send
   types.Actor.getSelectedSpell,
   types.Actor.getStance
 
+local Floor = math.floor
 local ActiveEffects, LevitateEffect =
   types.Actor.activeEffects(self), core.magic.EFFECT_TYPE.Levitate
 local GetMagicEffect = ActiveEffects.getEffect
@@ -92,6 +98,8 @@ local GetMagicEffect = ActiveEffects.getEffect
 local lastSelectedSpell, lastStance = GetSelectedSpell(self), GetStance(self)
 local lastSpellSchool = lastSelectedSpell and Magic:getSpellSchool(lastSelectedSpell)
 
+---@type integer?
+local lastHour
 local resolverDirty, didTransition, waitingOnPresence, wasExterior = false, false, true, false
 local journalDirty = false
 local presenceGeneration, playbackEpoch = 0, 0
@@ -200,6 +208,16 @@ Player.connect {
   stream = function(track) StreamMusic(track, QuietParams) end,
 }
 
+Stingers.connect {
+  -- What was about to start does not, and the music is back as soon as the stinger is over.
+  replace = function(eventData)
+    playbackEpoch = playbackEpoch + 1
+    SilenceManager.time = 0
+    MusicManager.forceSkip = false
+    MusicManager.callTrackChangedHandlers(eventData)
+  end,
+}
+
 StateMachine:state('update_playlist_state', function(dt)
   -- When sound is enabled, check silence before doing state work.
   -- When sound is disabled, skip the check entirely and proceed to state update.
@@ -216,8 +234,12 @@ StateMachine:state('update_playlist_state', function(dt)
   if dt == 0 then return StateMachine:jump 'handle_playback' end
 
   local oldTod, newTod = PlaylistState.playlistTimeOfDay, MusicManager.playlistTimeOfDay()
-  local TODChanged = oldTod and oldTod ~= newTod
   PlaylistState.playlistTimeOfDay = newTod
+
+  -- Rules can ask for any hour, not only for the part of the day.
+  local hour = Floor(core.getGameTime() / 3600)
+  local TODChanged = lastHour and lastHour ~= hour or oldTod and oldTod ~= newTod
+  lastHour = hour
 
   local wasMoving, controls = PlaylistState.movementMode, self.controls
   if
@@ -282,15 +304,20 @@ local function realResolvePlaylist()
     MusicManager.specialPlaylists,
     PlaylistEnv.Playback,
     MusicManager.activePlaydeck,
-    PlaylistSets.allows
+    PlaylistSets.allows,
+    Borrowing.hasSongs
   )
 
   if newPlaylist == MusicManager.desiredPlaylist then return end
   MusicManager.desiredPlaylist = newPlaylist
   resolverDirty = true
+  -- One that starts at once does not wait for the silence between two songs either.
+  if newPlaylist and newPlaylist.interruptMode == MusicManager.INTERRUPT.Override then
+    SilenceManager.time = 0
+  end
 end
 
----Drop every playlist to borrow from that is not there, and report it to whoever wrote the file.
+---Drop every playlist to borrow from that is not there or a stinger, and report it to whoever wrote the file.
 ---@return nil
 local function dropMissingLenders()
   local ids = PlaylistCatalog.ids()
@@ -300,10 +327,12 @@ local function dropMissingLenders()
     local lenders = playlist and playlist.fallback and playlist.fallback.playlists or {}
     for index = #lenders, 1, -1 do
       local lender = lenders[index]
-      if not MusicManager.registeredPlaylists[lender] then
+      local lending = MusicManager.registeredPlaylists[lender]
+      if not lending or lending.trigger then
         Remove(lenders, index)
         if source then
-          LoadProblems.add(source.owner, Text('LenderMissing', { lender = lender, playlist = id }))
+          local reason = lending and 'LenderStinger' or 'LenderMissing'
+          LoadProblems.add(source.owner, Text(reason, { lender = lender, playlist = id }))
         end
       end
     end
@@ -336,6 +365,7 @@ StateMachine:state('init_player', function()
   TableSort(MusicManager.explorePlaylists, MusicManager.priorityThenRegistration)
   TableSort(MusicManager.battlePlaylists, MusicManager.priorityThenRegistration)
   TableSort(MusicManager.specialPlaylists, MusicManager.priorityThenRegistration)
+  TableSort(MusicManager.stingerPlaylists, MusicManager.priorityThenRegistration)
 
   musicSettingsSection:subscribe(async:callback(function(_, key)
     if key == 'BannerEnabled' then
@@ -391,6 +421,7 @@ StateMachine:state('init_player', function()
   updateCellMetadata()
 
   dropMissingLenders()
+  checkSpeakers()
   announceProblems()
 
   musicUtil.debugLog 'Coroutine load complete, initializing cell presence'
@@ -411,7 +442,7 @@ StateMachine:state('handle_playback', function()
     return
   end
 
-  if waitingOnPresence then return end
+  if waitingOnPresence or Stingers.isReplacing() then return end
 
   local musicPlaying = IsMusicPlaying()
 
@@ -470,7 +501,7 @@ StateMachine:state('handle_playback', function()
   MusicManager.forceSkip = false
 
   local target = MusicManager.desiredPlaylist or MusicManager.chosenPlaylist
-  if not target then return end
+  if not target or not Borrowing.hasSongs(target) then return end
 
   if MusicManager.finishedPlaylists[target] then
     MusicManager.finishedPlaylists[target] = nil
@@ -480,7 +511,8 @@ StateMachine:state('handle_playback', function()
     return resolvePlaylist()
   end
 
-  if target ~= MusicManager.currentPlaylist then
+  -- One that borrows every time has no songs to go on with, not even after one of them was replayed.
+  if target ~= MusicManager.currentPlaylist or next(target.tracks) == nil then
     TrackSelection.switchPlaylist(target, PlaybackParams)
   else
     SilenceManager:updateSilenceParams(target)
@@ -587,6 +619,7 @@ local scriptInterface = {
     getEnabled = MusicManager.getEnabled,
     overrideMusicEnabled = MusicManager.overrideMusicEnabled,
     playSpecialTrack = MusicManager.playSpecialTrack,
+    playStinger = Stingers.play,
     setPlaylistActive = MusicManager.setPlaylistActive,
     skipTrack = MusicManager.skipTrack,
 
@@ -607,7 +640,11 @@ local scriptInterface = {
 
       if PlaylistLoader then return end
 
-      TableSort(MusicManager.deckFor(playlist.priority), MusicManager.priorityThenRegistration)
+      local registered = MusicManager.registeredPlaylists[playlist.id]
+      TableSort(
+        MusicManager.deckFor(registered.priority, registered.trigger),
+        MusicManager.priorityThenRegistration
+      )
     end,
 
     --- Death track
@@ -633,9 +670,10 @@ local scriptInterface = {
 
   engineHandlers = {
 
-    onQuestUpdate = function(_, _)
+    onQuestUpdate = function(questId, _)
       clearJournalCache()
       journalDirty = true
+      Stingers.onQuestUpdate(questId)
 
       if PlaylistLoader or not MusicSettings.MusicEnabled then return end
 
@@ -646,6 +684,7 @@ local scriptInterface = {
       reportStalls(dt)
       CombatState.batchPoll(dt)
       StateMachine:tick(dt)
+      Stingers.update(dt)
       PlaylistEditor.update()
     end,
 
@@ -656,6 +695,7 @@ local scriptInterface = {
         metadata = MusicManager.playlistMetadata.save(),
         playlistEditor = PlaylistCatalog.save(),
         playlistSets = PlaylistSets.save(),
+        stingers = Stingers.save(),
         deathTrack = MusicManager.getDeathTrack(),
       }
     end,
@@ -666,6 +706,7 @@ local scriptInterface = {
       MusicManager.playlistMetadata.load(data.metadata)
       PlaylistCatalog.load(data.playlistEditor)
       PlaylistSets.load(data.playlistSets)
+      Stingers.load(data.stingers)
 
       if data.deathTrack then MusicManager.setDeathTrack(data.deathTrack) end
     end,
@@ -702,6 +743,7 @@ local scriptInterface = {
       if IsDead(self) then return end
 
       CombatState.onTargetsChanged(eventData.actor, eventData.targets)
+      Stingers.onCombatTargets(eventData)
 
       if waitingOnPresence or PlaylistState.cellId ~= self.cell.id then return end
 
@@ -739,6 +781,11 @@ local scriptInterface = {
       MusicManager.playSpecialTrack(eventData.trackPath, eventData.reason)
     end,
 
+    ---@param eventData { trigger: string }
+    S3maphoreStinger = function(eventData) Stingers.play(eventData.trigger) end,
+
+    S3maphorePlacesVisited = Stingers.remember,
+
     S3maphoreSetDeathTrack = MusicManager.setDeathTrack,
 
     S3maphoreResetDeathTrack = MusicManager.resetDeathTrack,
@@ -770,6 +817,7 @@ local scriptInterface = {
       musicUtil.debugLog 'Resolving playlist after cell presence update!'
       resolvePlaylist()
       if MusicSettings.MusicEnabled then StateMachine:transition 'update_playlist_state' end
+      Stingers.arrive()
     end,
 
     S3maphoreWeatherChanged = function(weatherName)
@@ -800,9 +848,11 @@ local scriptInterface = {
       resolvePlaylist()
     end,
 
+    S3maphoreGlobalVariables = GlobalVariableWatcher.receive,
+
     ---@param flags S3maphoreStateChangedFlag
     S3maphoreStateChanged = function(flags)
-      if waitingOnPresence or PlaylistState.cellId ~= self.cell.id then return end
+      if IsDead(self) or waitingOnPresence or PlaylistState.cellId ~= self.cell.id then return end
       musicUtil.debugLog('Performing playlist resolution after state change! Flags: %s', flags)
       resolvePlaylist()
       if MusicSettings.MusicEnabled then StateMachine:transition 'update_playlist_state' end
@@ -826,8 +876,11 @@ local scriptInterface = {
       MusicManager.callTrackChangedHandlers(eventData)
     end,
 
+    DialogueResponse = Speaker.onDialogueResponse,
+
     ---@param eventData { oldMode: string, newMode: string, arg: any }
     UiModeChanged = function(eventData)
+      Speaker.onUiModeChanged(eventData)
       if eventData.oldMode == Interfaces.UI.MODE.Interface then
         PlaylistEditor.onInterfaceLeft(eventData.newMode)
       end

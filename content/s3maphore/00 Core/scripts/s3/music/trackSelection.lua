@@ -1,9 +1,9 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
+local Borrowing = require 'scripts.s3.music.borrowing'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
-local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
 local musicUtil = require 'scripts.s3.music.util'
 local randomGen = require 'scripts.s3.randomGen'
@@ -26,7 +26,7 @@ local function getPlaylistIdForTrackSelection(newPlaylist, depth)
       MAX_FALLBACK_DEPTH,
       newPlaylist.id
     )
-    return newPlaylist.id
+    return (Borrowing.firstWithSongs(newPlaylist) or newPlaylist).id
   end
 
   local fallbackData = newPlaylist.fallback
@@ -40,17 +40,20 @@ local function getPlaylistIdForTrackSelection(newPlaylist, depth)
 
   local selectedPlaylistIndex = randomGen.range(numBackupPlaylists, true)
   local selectedPlaylistId = fallbackData.playlists[selectedPlaylistIndex]
-  local selectedPlaylist = MusicManager.registeredPlaylists[selectedPlaylistId]
 
   -- An edit can bring back a reference that was dropped at startup.
-  if
-    not selectedPlaylist
-    or not selectedPlaylist.active
-    or next(selectedPlaylist.tracks) == nil
-    or not PlaylistSets.allows(selectedPlaylistId)
-  then
-    return newPlaylist.id
+  if not Borrowing.lender(selectedPlaylistId) then
+    if next(newPlaylist.tracks) ~= nil then return newPlaylist.id end
+
+    -- Without songs of its own it is up to the others.
+    for _ = 2, numBackupPlaylists do
+      selectedPlaylistIndex = selectedPlaylistIndex % numBackupPlaylists + 1
+      selectedPlaylistId = fallbackData.playlists[selectedPlaylistIndex]
+      if Borrowing.lender(selectedPlaylistId) then break end
+    end
   end
+
+  local selectedPlaylist = MusicManager.registeredPlaylists[selectedPlaylistId]
 
   -- Recurse into nested fallback chains
   local fallback = selectedPlaylist.fallback

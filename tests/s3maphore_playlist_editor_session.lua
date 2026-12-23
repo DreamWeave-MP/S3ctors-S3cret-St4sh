@@ -24,7 +24,8 @@ local function loadCode(code, environment)
 end
 
 package.loaded['openmw.core'] = { l10n = require('support.l10n').l10n }
-package.loaded['openmw.types'] = {}
+package.loaded['openmw.self'] = {}
+package.loaded['openmw.types'] = require 'support.recordStores'()
 package.loaded['openmw.util'] = { loadCode = loadCode }
 package.loaded['openmw.markup'] = {
   decodeYaml = decodeYaml,
@@ -67,6 +68,7 @@ local function newCatalog()
   function catalog.category(priority)
     return priority <= 50 and 'Special' or priority <= 200 and 'Battle' or 'Explore'
   end
+  catalog.kind = require 'scripts.s3.music.playlistKind'
   function catalog.canEdit(id)
     local info = catalog.info(id)
     return not catalog.documentDiagnostic()

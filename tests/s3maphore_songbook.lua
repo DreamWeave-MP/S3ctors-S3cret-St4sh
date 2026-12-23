@@ -38,6 +38,7 @@ local Files = {
 local Books = {}
 
 package.loaded['openmw.core'] = {
+  sendGlobalEvent = function() end,
   contentFiles = { list = { 'Morrowind.esm', 'Tribunal.esm' } },
   dialogue = {
     journal = {
@@ -73,8 +74,12 @@ package.loaded['openmw.core'] = {
 }
 package.loaded['openmw.self'] = {}
 package.loaded['openmw.types'] = {
+  Activator = { records = store { { id = 's3m_marker_small_balmora', name = 'Balmora' } } },
   Book = { records = Books },
+  Creature = { records = store { { id = 'mudcrab', name = 'Mudcrab' } } },
   NPC = {
+    races = { records = store { { id = 'dark elf', name = 'Dark Elf' } } },
+    records = store { { id = 'caius cosades', name = 'Caius Cosades' } },
     classes = {
       records = store {
         { id = 'guard', name = 'Guard' },
@@ -594,6 +599,11 @@ plays(
     When.region { 'ascadian isles region' },
   })
 )
+plays('  Near object: ex_dae_azura\n    Distance: 1500', When.nearObject({ 'ex_dae_azura' }, 1500))
+plays(
+  '  Tileset share: Dwemer\n    Share: 30%',
+  When.tilesetShare(require('doc.tilesets').Dwemer, 0.3)
+)
 complains(readWhen '  Map square: [-3, -2]', 0, '"Map square" cannot be "[-3, -2]"')
 complains(readWhen '  Time: 8 to 8', 0, 'Line 5: "Time" cannot be "8 to 8"')
 complains(readWhen '  Time: midnight to midnight', 0, 'no time at all')
@@ -909,21 +919,9 @@ local Core = require 'support.s3maphoreCore'
 ---@return table game
 local function bootWith(text)
   local game = Core.boot {
-    modules = {
-      ['openmw.types'] = {
-        Actor = {
-          activeEffects = function()
-            return { getEffect = function() return { magnitude = 0 } end }
-          end,
-          getSelectedSpell = function() end,
-          getStance = function() return 0 end,
-          isDead = function() return false end,
-          isSwimming = function() return false end,
-          stats = { dynamic = {}, level = function() return { current = 1 } end },
-        },
-        Book = { records = { { id = 's3m_songbook_boot', text = text } } },
-      },
-    },
+    prepare = function(modules)
+      modules['openmw.types'].Book.records = { { id = 's3m_songbook_boot', text = text } }
+    end,
     playlists = {
       ['playlists/file.lua'] = [=[return { {
         condition = When.all {},

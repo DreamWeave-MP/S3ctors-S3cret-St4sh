@@ -3,6 +3,7 @@
 
 ---One sentence on whether the open playlist plays at this moment, and if not, what it is waiting for.
 
+local Borrowing = require 'scripts.s3.music.borrowing'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local ConditionTree = require 'scripts.s3.music.playlistEditor.conditionTree'
 local MusicManager = require 'scripts.s3.music.musicManager'
@@ -10,9 +11,10 @@ local MusicSettings = require 'scripts.s3.music.musicSettings'
 local Player = require 'scripts.s3.music.player'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
+local StingerFields = require 'scripts.s3.music.playlistEditor.stingerFields'
 local Text = require 'scripts.s3.music.text'
 
-local MathHuge, TableConcat, next, pcall = math.huge, table.concat, next, pcall
+local MathHuge, TableConcat, pcall = math.huge, table.concat, pcall
 
 ---@type S3maphorePlayback
 local Playback = {
@@ -93,13 +95,19 @@ function RightNow.describe(session, never)
   if not MusicSettings.MusicEnabled then return 'Idle', Text 'WhyMusicOff' end
 
   local playlist = MusicManager.registeredPlaylists[id]
-  if
-    not playlist
-    or not playlist.active
-    or next(playlist.tracks) == nil
-    or not PlaylistSets.allows(id)
-  then
+  if not playlist or not playlist.active or not PlaylistSets.allows(id) then
     return 'Idle', session.dirty() and Text 'WhyNotSaved' or nil
+  end
+  if not Borrowing.hasSongs(playlist) then
+    return 'Idle', Text(session.dirty() and 'WhyNotSaved' or 'WhyNothingToBorrow')
+  end
+  if playlist.trigger then
+    if MusicSettings.StingersEnabled == false then return 'Idle', Text 'WhyStingersOff' end
+    return 'Idle',
+      missingRule(id, PlaylistConditions.deserialize(saved.condition)) or Text(
+        'WhyTrigger',
+        { trigger = StingerFields.name(playlist.trigger) }
+      )
   end
   if playlist.priority == MathHuge then return 'Idle', Text 'WhyBorrowedOnly' end
 
