@@ -28,6 +28,7 @@ StateMachine:state('idle', {})
 
 ---@type CombatState
 local CombatState = require 'scripts.s3.music.combatState'
+local GlobalVariableWatcher = require 'scripts.s3.music.globalVariableWatcher'
 local Keys = require 'scripts.s3.music.keys'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
@@ -799,6 +800,8 @@ local scriptInterface = {
       clearGlobalCombatTargetCache()
       resolvePlaylist()
     end,
+
+    S3maphoreGlobalVariables = GlobalVariableWatcher.receive,
 
     ---@param flags S3maphoreStateChangedFlag
     S3maphoreStateChanged = function(flags)

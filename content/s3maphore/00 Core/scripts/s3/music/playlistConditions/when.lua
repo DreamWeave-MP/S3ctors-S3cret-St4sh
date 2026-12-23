@@ -44,6 +44,29 @@ local function names(value)
   return result
 end
 
+---The two ends of a range. A plain number is both.
+---@param name string
+---@param bounds any
+---@return number? min
+---@return number? max
+local function rangeOf(name, bounds)
+  if type(bounds) == 'number' then return bounds, bounds end
+  if type(bounds) ~= 'table' then
+    error(StrFormat('"%s" must be a number, or a table with min and max', tostring(name)), 0)
+  end
+  for key in next, bounds do
+    if key ~= 'min' and key ~= 'max' then
+      error(StrFormat('"%s" can have min and max, not "%s"', tostring(name), tostring(key)), 0)
+    end
+  end
+
+  local least, most = bounds.min, bounds.max
+  if type(least) == 'number' and type(most) == 'number' and least > most then
+    error(StrFormat('"%s" has a min that is above its max', tostring(name)), 0)
+  end
+  return least, most
+end
+
 ---@type table<string, fun(value: any): any>
 local Readers = {
   level = function(value)
@@ -66,7 +89,8 @@ local Readers = {
     if type(value) ~= 'table' then return value end
     local result = {}
     for name, bounds in next, value do
-      result[#result + 1] = { max = bounds.max, min = bounds.min, name = name }
+      local least, most = rangeOf(name, bounds)
+      result[#result + 1] = { max = most, min = least, name = name }
     end
     TableSort(
       result,

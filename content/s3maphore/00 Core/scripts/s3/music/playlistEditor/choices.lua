@@ -7,6 +7,7 @@
 local core = require 'openmw.core'
 local types = require 'openmw.types'
 
+local GlobalVariables = require 'scripts.s3.music.globalVariables'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local Text = require 'scripts.s3.music.text'
 local Tilesets = require 'doc.tilesets'
@@ -93,6 +94,13 @@ end
 
 local Choices = {}
 
+---Ask for what is not known at once, such as when a field that is filled in with it is shown.
+---@param kind? string
+---@return nil
+function Choices.prepare(kind)
+  if kind == 'GlobalVariable' then GlobalVariables.names() end
+end
+
 ---What to call a value of a kind. One nothing is known about is called what it is.
 ---@param kind? string
 ---@param value string
@@ -125,6 +133,12 @@ function Choices.list(kind)
     for index = 1, #core.contentFiles.list do
       local file = StrLower(core.contentFiles.list[index])
       result[index] = { label = file, value = file }
+    end
+  elseif kind == 'GlobalVariable' then
+    local names = GlobalVariables.names()
+    if not names then return result end
+    for index = 1, #names do
+      result[index] = { label = names[index], value = names[index] }
     end
   elseif kind == 'Tileset' then
     for name in Next, Tilesets do

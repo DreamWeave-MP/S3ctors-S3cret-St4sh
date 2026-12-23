@@ -306,6 +306,10 @@ local function bootCore(options)
     return found
   end
 
+  ---Every event that was sent to the global scripts, which a test can take out.
+  ---@return { name: string, data: any }[]
+  function game.globalEvents() return globalEvents end
+
   function game.initialization() return game.sent(globalEvents, 'S3maphoreInitializationComplete') end
 
   function game.trackChange() return game.sent(localEvents, 'S3maphoreTrackChanged') end

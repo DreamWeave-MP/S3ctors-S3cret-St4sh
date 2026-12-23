@@ -39,6 +39,7 @@ tes3 = tes3
 ---@field MOVEMENT 2
 ---@field SPELL_SCHOOL 4
 ---@field STANCE 8
+---@field GLOBAL 64
 
 ---@class StateChangeReasons: StrictReadOnlyTable
 ---@field Died 'DIED'
@@ -138,12 +139,16 @@ tes3 = tes3
 ---@field valueType 'boolean'|'number'|'string'?
 ---@field choices string[]? Everything a state can be.
 ---@field closed boolean? Nothing can be typed that is not on the list of options.
+---@field exact boolean? Its ranges are mostly one value.
 ---@field here 'place'|'region'|'weather'|'grid'? What it takes from where the player is.
 ---@field options string? The kind of thing it is filled in with, for `Choices`.
 ---@field percent boolean? A share of 1, shown as a percentage.
 ---@field titled boolean? Its values are names, stored in lower case.
 
 ---@alias S3maphoreNames string[]|table<string, true>
+
+---A range for each name. A plain number is the only one that matches.
+---@alias S3maphoreRanges table<string, number|NumericPresenceMapData>
 
 ---How a playlist file says when a playlist plays: `condition = When.all { When.isInCombat(false) }`.
 ---One for each rule, and one for each state. A state is compared with `==`, or with what is given
@@ -159,12 +164,13 @@ tes3 = tes3
 ---@field exteriorGrid fun(squares: S3maphoreCellGrid[]): S3maphoreConditionNode
 ---@field timeOfDay fun(minHour: integer, maxHour: integer): S3maphoreConditionNode
 ---@field weatherType fun(weathers: S3maphoreNames): S3maphoreConditionNode
----@field journal fun(quests: NumericPresenceMap): S3maphoreConditionNode
+---@field journal fun(quests: S3maphoreRanges): S3maphoreConditionNode
+---@field globalVariable fun(variables: S3maphoreRanges): S3maphoreConditionNode
 ---@field combatTargetType fun(kinds: TargetType[]|CombatTargetTypeMatches): S3maphoreConditionNode
 ---@field combatTargetMatch fun(patterns: string[]): S3maphoreConditionNode
 ---@field combatTargetExact fun(names: S3maphoreNames): S3maphoreConditionNode
 ---@field combatTargetClass fun(classes: S3maphoreNames): S3maphoreConditionNode
----@field combatTargetFaction fun(factions: NumericPresenceMap): S3maphoreConditionNode
+---@field combatTargetFaction fun(factions: S3maphoreRanges): S3maphoreConditionNode
 ---@field combatTargetLevelDifference fun(levels: LevelDifferenceMap): S3maphoreConditionNode
 ---@field combatTargetTagged fun(tags: string[]): S3maphoreConditionNode
 ---@field dynamicStatThreshold fun(stats: StatThresholdMap): S3maphoreConditionNode
@@ -462,6 +468,7 @@ tes3 = tes3
 ---@field cellHasHostileActors boolean
 ---@field areaHasHostileActors boolean
 ---@field killCounts table<string, number>
+---@field globalVariables table<string, number> What the global variables of MWScript are. Nil until the variable was read, which asking for it starts, and when there is none of that name.
 ---@field objectCount number
 ---@field combatTargets openmw.LObject[]
 ---@field currentGrid ExteriorGrid?
@@ -696,6 +703,24 @@ tes3 = tes3
 ---@field [2] string?
 ---@field [3] integer
 ---@field [4] string[]?
+
+---What a player asks the global script about global variables.
+---@class S3maphoreGlobalVariableRequest
+---@field player openmw.GObject
+---@field listNames boolean? Whether to say which variables there are.
+---@field watch string[]? What to look at besides what was asked for before, in lower case.
+
+---What the global script says about global variables.
+---@class S3maphoreGlobalVariableNews
+---@field missing string[]? What was asked for and there is none of.
+---@field names string[]? Every variable there is.
+---@field values table<string, number>? The ones that changed.
+
+---What a player asked for.
+---@class S3maphoreGlobalVariableWatch
+---@field known table<string, number|false> What the player was told. False for no such variable.
+---@field names string[]
+---@field player openmw.GObject
 
 ---@class S3maphoreStateWatcher
 ---@field update fun(dt: number): S3maphoreStateChangedFlag? Its flag when something changed.

@@ -6,6 +6,10 @@ package.path = root
   .. '/content/s3maphore/00 Core/?/init.lua;'
   .. package.path
 
+package.preload['scripts.s3.music.globalVariables'] = function()
+  return { watch = function() end }
+end
+
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local ConditionRegistry = PlaylistConditions.registry
 
@@ -197,6 +201,18 @@ assertError(
   function() PlaylistConditions.rule('combatTargetLevelDifference', { mode = 'sideways' }) end,
   'absolute or relative'
 )
+
+-- A range is a number or its two ends, and nothing else goes unnoticed.
+local Ranges = require('scripts.s3.music.playlistConditions.when').globalVariable
+assert(
+  PlaylistConditions.equals(Ranges { Mood = 3 }, Ranges { mood = { max = 3, min = 3 } }),
+  'a plain number is both ends'
+)
+assertError(function() Ranges { Mood = 'three' } end, '"Mood" must be a number')
+assertError(function() Ranges { Mood = true } end, '"Mood" must be a number')
+assertError(function() Ranges { Mood = { mim = 3 } } end, 'not "mim"')
+assertError(function() Ranges { Mood = { min = 5, max = 3 } } end, 'above its max')
+assertError(function() Ranges { 'Mood' } end, 'must be a number')
 
 -- What a playlist file writes with When is the same tree, in whichever way its names are listed.
 local When = require 'scripts.s3.music.playlistConditions.when'

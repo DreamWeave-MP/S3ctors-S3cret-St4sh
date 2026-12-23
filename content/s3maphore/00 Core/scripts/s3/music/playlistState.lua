@@ -2,6 +2,7 @@
 
 local Pairs, StrLower = pairs, string.lower
 
+local GlobalVariables = require 'scripts.s3.music.globalVariables'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
 local Placements = require 'scripts.s3.music.placements'
 local gameSelf = require 'openmw.self'
@@ -22,6 +23,7 @@ local PlaylistState = {
   cellHasHostileActors = false,
   areaHasHostileActors = false,
   killCounts = {},
+  globalVariables = GlobalVariables.values,
   objectCount = 0,
   cellId = '',
   cellWaterLevel = nil,

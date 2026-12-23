@@ -922,6 +922,31 @@ function PlaylistRules.journal(journalDataMap)
   return result
 end
 
+--- Returns whether any one of the given MWScript global variables is within its range.
+--- A plain number is the only value that matches. A variable there is none of never does.
+---
+--- Example usage:
+---
+--- playlistRules.globalVariable { MyMod_Mood = 3, MyMod_Danger = { min = 50 } }
+---@param variableRanges table<string, number|NumericPresenceMapData>
+---@return boolean
+function PlaylistRules.globalVariable(variableRanges)
+  local values = PlaylistState.globalVariables
+
+  for name, range in Next, variableRanges do
+    local value = values[name]
+    if value then
+      if Type(range) == 'number' then
+        if value == range then return true end
+      elseif value <= (range.max or HUGE) and value >= (range.min or -HUGE) then
+        return true
+      end
+    end
+  end
+
+  return false
+end
+
 ---@hidden
 ---@param key S3maphoreCacheKey?
 local function setCombatTargetCacheKey(key)

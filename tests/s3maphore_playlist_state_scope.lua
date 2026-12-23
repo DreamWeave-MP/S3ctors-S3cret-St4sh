@@ -22,6 +22,9 @@ local gameSelf = {
 function gameSelf:sendEvent(name, data) events[#events + 1] = { name = name, data = data } end
 
 package.preload['openmw.self'] = function() return gameSelf end
+package.preload['openmw.core'] = function()
+  return { sendGlobalEvent = function() end }
+end
 package.preload['openmw.async'] = function()
   local async = {}
   function async:callback(callback) return callback end

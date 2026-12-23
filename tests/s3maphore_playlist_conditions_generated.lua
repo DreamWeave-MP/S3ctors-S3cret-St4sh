@@ -7,6 +7,10 @@ package.path = root
   .. '/content/s3maphore/00 Core/?/init.lua;'
   .. package.path
 
+package.preload['scripts.s3.music.globalVariables'] = function()
+  return { watch = function() end }
+end
+
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local ConditionRegistry = PlaylistConditions.registry
 
