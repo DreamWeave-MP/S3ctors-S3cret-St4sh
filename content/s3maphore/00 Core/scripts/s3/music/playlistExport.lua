@@ -20,7 +20,7 @@ return function(id, entry, source)
   Reconciler.validateEntry(id, entry)
   assert(
     entry.condition,
-    'Custom Lua callbacks are opaque. Replace the condition before exporting.'
+    'Replace its own Lua condition before exporting.'
   )
   local playlist = source and Reconciler.copy(source.playlist) or { id = id }
   for k, v in pairs(entry.properties) do

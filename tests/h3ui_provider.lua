@@ -5,6 +5,12 @@ local root = source:match '^@(.+)/tests/h3ui_provider%.lua$' or '.'
 
 package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
 
+local builtInInterfaces = { MWUI = {} }
+package.preload['openmw.interfaces'] = function() return builtInInterfaces end
+package.preload['openmw.storage'] = function()
+  return { globalSection = function() end, playerSection = function() end }
+end
+
 local H3UI = {}
 local settingsLoaded = false
 local registerActionsCalls = 0
@@ -114,6 +120,16 @@ recording = false
 handlers.onKeyPress { code = 10 }
 assert(#delivered == 4)
 
+-- A text field claims the key it was given, for that frame only.
+handlers.onFrame()
+require('scripts.h3.ui.services').fieldKey = 10
+handlers.onKeyPress { code = 10 }
+assert(#delivered == 4, 'a key typed in a field is not an intent')
+handlers.onFrame()
+handlers.onKeyPress { code = 10 }
+assert(#delivered == 5, 'the claim ends with the frame')
+
+frameLog = {}
 local updateQueue = require 'scripts.h3.ui.updateQueue'
 local updates = 0
 local Element = {
@@ -133,10 +149,7 @@ package.loaded['scripts.h3.provider'] = nil
 package.loaded['scripts.s3.scriptContext'] = nil
 package.loaded['openmw.menu'] = nil
 package.preload['openmw.menu'] = nil
-package.preload['openmw.types'] = function()
-  return { Player = { objectIsInstance = function() return true end } }
-end
-package.preload['openmw.self'] = function() return {} end
+builtInInterfaces.UI = {}
 
 settingsLoaded = false
 registerActionsCalls = 0

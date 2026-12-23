@@ -5,6 +5,7 @@ local util = require 'openmw.util'
 
 local appearance = require 'scripts.h3.ui.appearance'
 local eventHandlers = require 'scripts.h3.components.eventHandlers'
+local services = require 'scripts.h3.ui.services'
 
 local Next = next
 
@@ -13,6 +14,13 @@ local UiAlignment, UiType, UtilVector2 = ui.ALIGNMENT, ui.TYPE, util.vector2
 local EmptyOptions = {}
 
 local DefaultSize = UtilVector2(150, 0)
+
+---@param event openmw.input.KeyboardEvent
+---@return boolean? propagate
+local function claimKey(event)
+  services.fieldKey = event.code
+  return true
+end
 
 ---Build an H3UI-owned single-line TextEdit layout by default.
 ---Allocates fresh layout, props, and external tables. `onChange` is composed with any caller-supplied
@@ -56,6 +64,7 @@ local function textInput(options)
     end
   end
 
+  eventHandlers.add(events, 'keyPress', claimKey)
   if options.onChange then
     eventHandlers.add(
       events,
@@ -86,7 +95,7 @@ local function textInput(options)
     name = options.name,
     props = props,
     external = external,
-    events = Next(events) and events,
+    events = events,
     userData = options.userData,
     template = options.template,
   }

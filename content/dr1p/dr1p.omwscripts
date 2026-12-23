@@ -1,2 +1,3 @@
+GLOBAL: scripts/s3/dr1p/global.lua
 PLAYER: scripts/s3/dr1p/player.lua
 NPC: scripts/s3/dr1p/npc.lua

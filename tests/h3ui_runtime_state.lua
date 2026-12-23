@@ -1474,6 +1474,18 @@ local function testSearchableListRegion()
   assert(activated.item == 'Second' and activated.index == 2)
   layout.children[1].onChange 'second'
   assert(replacements == 1 and #resultLayout.items == 1)
+
+  -- An application that builds the list again can put its scroll position back.
+  local heard
+  searchableList(context, {
+    items = { 'First' },
+    scroll = true,
+    offset = 40,
+    onScroll = function(offset) heard = offset end,
+  })
+  assert(resultLayout.offset == 40)
+  resultLayout.onScroll(60)
+  assert(heard == 60)
 end
 
 local function testCollapsibleReattachment()
@@ -1519,6 +1531,14 @@ local function testTextInputDefaults()
   local enteredLayout = textInput { text = 'typed text', props = { size = { x = 180, y = 24 } } }
   assert(enteredLayout.props.text == 'typed text')
   assert(enteredLayout.props.textAlignV == 'Center')
+
+  -- The field claims the keys it is given and lets its parents hear of them too.
+  local heard
+  local listening = textInput {
+    events = { keyPress = function(event) heard = event.code end },
+  }
+  local propagates = listening.events.keyPress({ code = 14 }, listening)
+  assert(require('scripts.h3.ui.services').fieldKey == 14 and heard == 14 and propagates)
 
   local customTemplate = {}
   local customLayout = textInput { template = customTemplate }

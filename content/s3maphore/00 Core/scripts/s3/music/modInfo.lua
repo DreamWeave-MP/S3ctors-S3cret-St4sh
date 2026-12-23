@@ -1,5 +1,5 @@
 ---@omw-context none
 
 return {
-  version = '0.9631-dev',
+  version = '1.0',
 }

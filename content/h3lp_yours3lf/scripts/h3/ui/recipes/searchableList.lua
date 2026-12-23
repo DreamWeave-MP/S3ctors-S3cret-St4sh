@@ -167,6 +167,8 @@ local function searchableList(ctx, spec)
     itemHeight = spec.itemHeight,
     step = spec.step,
     overscan = spec.overscan,
+    offset = spec.offset,
+    onScroll = spec.onScroll,
     itemCount = windowed and #matches or nil,
     renderItem = windowed and renderMatch or nil,
   }

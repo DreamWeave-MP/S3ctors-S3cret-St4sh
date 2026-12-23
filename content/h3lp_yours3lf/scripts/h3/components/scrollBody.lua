@@ -245,7 +245,8 @@ local function wrap(options, spec)
         'H3 scrolling collection item count must be a non-negative integer'
       )
       rowCount = spec.rowsFor and spec.rowsFor(count) or count
-      built, firstBuilt, lastBuilt, hovered = {}, 1, 0, nil
+      -- One less than an empty range, so that going down to no rows still clears the ones shown.
+      built, firstBuilt, lastBuilt, hovered = {}, 1, -1, nil
       inner.setContentSize(contentLength())
     end,
     setItems = function(items)
