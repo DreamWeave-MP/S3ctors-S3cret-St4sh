@@ -871,6 +871,14 @@ local function testAddons()
   frame()
   assertEqual(Sets.isOn 'halls', false, 'a set alone is switched at the top')
 
+  -- The sets of a group list theirs as well.
+  click 'h3ui_scroll_content/addon3'
+  click 'fields_playlist1/open'
+  assert(shows 'Add-on: Wide Fields', 'a playlist says which set it is in')
+  click 'note/addon'
+  assert(find 'set_fields/switch', 'and leads back to it')
+
+  click 'h3ui_scroll_content/addon2'
   click 'playlist1/open'
   assert(find 'category/tab_1', 'its playlists open in the other view')
   assert(shows 'Great Halls is switched off', 'and say which set keeps them quiet')

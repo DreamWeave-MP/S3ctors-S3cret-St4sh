@@ -55,6 +55,10 @@ return function(context)
   ---@type string|table|nil
   local selected
 
+  -- The set of a group to scroll to.
+  ---@type string?
+  local revealing
+
   local addons = {}
 
   ---What the list shows: each group of sets, or a set that is in none, by title.
@@ -277,6 +281,34 @@ return function(context)
     end
   end
 
+  ---The playlists of a set, each of which opens in the other view.
+  ---@param ui H3UI.Scope
+  ---@param sheet S3maphorePlaylistEditorSheet
+  ---@param set S3maphorePlaylistSet
+  ---@param playlists S3maphorePlaylist[]
+  ---@return nil
+  local function addPlaylists(ui, sheet, set, playlists)
+    if #playlists == 0 then return end
+
+    sheet.paragraph(StrFormat('heading_%s', set.id), Text 'SetPlaylists', 'muted')
+    sheet.open(0, 0)
+    for index = 1, #playlists do
+      local id = playlists[index].id
+      sheet.line(StrFormat('%s_playlist%d', set.id, index), {
+        ui.listItem {
+          name = 'open',
+          label = MusicManager.playlistMetadata.getPlaylistDisplayName(id),
+          ---@return boolean
+          onActivate = function()
+            context.show(id)
+            return true
+          end,
+        },
+      })
+    end
+    sheet.close()
+  end
+
   ---@param ui H3UI.Scope
   ---@param sheet S3maphorePlaylistEditorSheet
   ---@return nil
@@ -306,6 +338,7 @@ return function(context)
       for index = 1, #addon.sets do
         local set = addon.sets[index]
         local on, songs = PlaylistSets.isOn(set.id), PlaylistSets.countSongs(bySet[set.id])
+        if set.id == revealing then bodyOffset = sheet.bottom() end
         sheet.open(0, Widgets.ListGap)
         sheet.line(StrFormat('set_%s', set.id), {
           Widgets.clipped(ui, set.title, sheet.width() - SwitchWidth - Widgets.Gap),
@@ -322,33 +355,16 @@ return function(context)
         local text, tone = describe(on, songs)
         sheet.paragraph('state', text, tone)
         addAbout(sheet, set, songs)
+        addPlaylists(ui, sheet, set, bySet[set.id] or {})
         sheet.close()
       end
     else
       local set = addon.sets[1]
-      local playlists = bySet[set.id] or {}
-      addAbout(sheet, set, PlaylistSets.countSongs(playlists))
-      if #playlists > 0 then
-        sheet.paragraph('heading', Text 'SetPlaylists', 'muted')
-        sheet.open(0, 0)
-        for index = 1, #playlists do
-          local id = playlists[index].id
-          sheet.line(StrFormat('playlist%d', index), {
-            ui.listItem {
-              name = 'open',
-              label = MusicManager.playlistMetadata.getPlaylistDisplayName(id),
-              ---@return boolean
-              onActivate = function()
-                context.show(id)
-                return true
-              end,
-            },
-          })
-        end
-        sheet.close()
-      end
+      addAbout(sheet, set, PlaylistSets.countSongs(bySet[set.id]))
+      addPlaylists(ui, sheet, set, bySet[set.id] or {})
     end
 
+    revealing = nil
     return {
       sheet.build {
         name = 'addon',
@@ -366,7 +382,7 @@ return function(context)
   function addons.reveal(setId)
     local set = MusicManager.playlistMetadata.getSet(setId)
     if set then
-      selected, bodyOffset = set.group or set.title, 0
+      selected, bodyOffset, revealing = set.group or set.title, 0, setId
     end
   end
 

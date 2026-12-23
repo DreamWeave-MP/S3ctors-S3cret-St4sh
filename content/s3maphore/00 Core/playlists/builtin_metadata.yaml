@@ -1,3 +1,8 @@
+set:
+  id: morrowind
+  title: "Morrowind"
+  description: "The game's own music, and whatever else is in the explore and battle folders. It plays where no other playlist does."
+
 playlists:
   "Explore": "Explore"
   "Battle": "Battle"

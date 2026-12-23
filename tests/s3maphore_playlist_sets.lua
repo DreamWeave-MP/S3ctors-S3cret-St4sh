@@ -13,7 +13,7 @@ end
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/s3maphore_playlist_sets%.lua$' or '.'
 
--- These play the game's own music, and are always there.
+-- These play the game's own music, which everyone has.
 local BuiltIn = { ['builtin_metadata.yaml'] = true }
 
 -- Credits for songs that playlists of several sets share.
@@ -102,10 +102,10 @@ for module, names in next, Files do
       local needs = text:match '\n  needs:\n(    .-)\n ? ?%a'
         or text:match '\n  needs:\n(    .-)\n\n'
       assert(
-        needs and needs:find '^    %- name: "[^"]+"',
+        BuiltIn[name] or needs and needs:find '^    %- name: "[^"]+"',
         StrFormat('%s: the set needs nothing', name)
       )
-      for link in needs:gmatch 'link: ([^\n]+)' do
+      for link in (needs or ''):gmatch 'link: ([^\n]+)' do
         assert(
           link:find '^"https://www%.nexusmods%.com/morrowind/mods/%d+"$',
           StrFormat('%s: %s is not a whole link', name, link)
@@ -116,9 +116,9 @@ for module, names in next, Files do
     elseif joined then
       members[name] = joined
     else
-      assert(BuiltIn[name] or OnlyTracks[name], StrFormat('%s belongs to no set', name))
+      assert(OnlyTracks[name], StrFormat('%s belongs to no set', name))
       assert(
-        BuiltIn[name] or text:find '^playlists: {}\n',
+        text:find '^playlists: {}\n',
         StrFormat('%s has playlists that belong to no set', name)
       )
     end

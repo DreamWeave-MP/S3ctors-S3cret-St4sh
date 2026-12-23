@@ -1,7 +1,7 @@
 ---@omw-context none
 
----Every playlist that ships says when it plays in a form the playlist window can show, and the
----file the window writes for it says the same.
+---Every playlist that ships belongs to an add-on, and says when it plays in a form the playlist
+---window can show. The file the window writes for it says the same.
 
 local StrFormat = string.format
 
@@ -33,6 +33,24 @@ local function run(code, name) return setfenv(assert(loadstring(code, name)), En
 
 local listing =
   assert(io.popen(StrFormat('ls \'%s/content/s3maphore\'/*/playlists/*.lua', root), 'r'))
+-- The playlists that are in a set, by lowercase ID.
+local grouped = {}
+local metadata =
+  assert(io.popen(StrFormat('ls \'%s/content/s3maphore\'/*/playlists/*.yaml', root), 'r'))
+for path in metadata:lines() do
+  local handle = assert(io.open(path, 'r'))
+  local text = handle:read '*a'
+  handle:close()
+  local names = text:find '^set:' and text:match '\nplaylists:(\n.*)' or ''
+  names = names:match '^(.-)\ntracks:' or names
+  for _, pattern in ipairs { '\n  "([^"\n]+)":', '\n  ([^%s"][^\n:]*):' } do
+    for id in names:gmatch(pattern) do
+      grouped[id:lower()] = true
+    end
+  end
+end
+metadata:close()
+
 local files, playlists = 0, 0
 for path in listing:lines() do
   local handle = assert(io.open(path, 'r'))
@@ -43,6 +61,7 @@ for path in listing:lines() do
   for index, playlist in ipairs(run(code, StrFormat('@%s', path))) do
     local name = StrFormat('%s, playlist %d (%s)', path:match '[^/]+$', index, playlist.id)
     assert(playlist.condition, StrFormat('%s has no condition', name))
+    assert(grouped[playlist.id:lower()], StrFormat('%s is on no page under Add-ons', name))
     assert(not playlist.isValidCallback, StrFormat('%s has a condition and a callback', name))
 
     local condition = PlaylistConditions.validate(playlist.condition)
