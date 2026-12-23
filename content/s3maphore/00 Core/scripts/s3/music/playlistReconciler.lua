@@ -18,6 +18,7 @@ end
 
 PlaylistReconciler.copy = copy
 PlaylistReconciler.properties = {
+  'active',
   'priority',
   'randomize',
   'cycleTracks',

@@ -175,7 +175,6 @@ local function new()
     { 'listItem', 'secondary' },
     { 'selector', 'label' },
     { 'tabs', 'label' },
-    { 'tabs', 'selectedLabel' },
     { 'toggle', 'label' },
     { 'collapsible', 'headerLabel' },
     { 'itemSlot', 'count' },
@@ -186,6 +185,7 @@ local function new()
     local target = slotTextTargets[index]
     addSlotTextRule(rules, target[1], target[2], 'color.text', 'textSize.normal')
   end
+  addSlotTextRule(rules, 'tabs', 'selectedLabel', 'color.active', 'textSize.normal')
 
   local stateComponents = { 'button', 'iconButton', 'listItem', 'toggle' }
   for index = 1, #stateComponents do

@@ -236,7 +236,7 @@ return {
     builder = searchInput,
     focusable = true,
     runtimeState = true,
-    invalidateOn = 'onCommit',
+    invalidateOn = { 'onCommit', 'onPointer' },
     slots = {
       root = root(false),
       input = {
@@ -284,7 +284,7 @@ return {
     isPublic = true,
     builder = tabs,
     focusable = true,
-    invalidateOn = 'onSelect',
+    invalidateOn = { 'onSelect', 'onPointer' },
     slots = {
       root = root(false),
       button = { props = 'buttonProps' },
@@ -331,7 +331,7 @@ return {
   window = {
     isPublic = true,
     builder = window,
-    invalidateOn = { 'onMove', 'onResize', 'onPin' },
+    invalidateOn = { 'onMove', 'onResize', 'onPin', 'onPointer' },
     slots = {
       root = root(),
       background = { props = 'backgroundProps' },

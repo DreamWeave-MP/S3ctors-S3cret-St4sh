@@ -365,7 +365,7 @@ local function testScrollingListMeasuresItself()
 
   assertFails(
     function() list { scroll = true, items = rows, props = { size = Vector2(200, 200) } } end,
-    'height its rows share',
+    'the height of its rows',
     'missing itemHeight'
   )
   assertFails(
@@ -377,6 +377,61 @@ local function testScrollingListMeasuresItself()
   local plain = list { items = rows }
   assertEqual(plain.type, 'Flex', 'a list without scroll is still a Flex')
   assertEqual(scrollBody.contentTarget(plain), plain, 'a plain list holds its own children')
+end
+
+---Rows of 20, 36, 20, 36...
+---@param index integer
+---@return number
+local function unevenHeight(index) return index % 2 == 1 and 20 or 36 end
+
+local function testRowsOfDifferentHeights()
+  local layout = list {
+    scroll = true,
+    itemHeight = unevenHeight,
+    itemCount = 100,
+    renderItem = row,
+    props = { size = Vector2(200, 200), gap = 4 },
+  }
+  local controller = scrollBody.controller(layout)
+  local body = parts(layout).content.content[1]
+  local total = 50 * (20 + 36) + 99 * 4
+  assertEqual(controller.maxOffset(), total - 200, 'the content is as long as its rows and gaps')
+
+  for offset = 0, controller.maxOffset() do
+    controller.scrollTo(offset)
+    local first, last = controller.builtRange()
+    local top = 0
+    for index = 1, first - 1 do
+      top = top + unevenHeight(index) + 4
+    end
+    assertEqual(body.props.position.y, top, 'the body starts at its first row')
+    assert(top <= offset, 'nothing is missing at the top')
+    for index = first, last do
+      top = top + unevenHeight(index) + 4
+    end
+    assert(top >= offset + 200 or last == 100, 'nor at the bottom')
+    assert(last - first <= 8 + 8, 'and no more is built than is needed')
+  end
+
+  controller.scrollTo(0)
+  assertEqual(controller.reveal(20), true, 'a row below the view scrolls')
+  assertEqual(controller.offset(), 10 * 56 + 19 * 4 - 200, 'until all of it shows')
+  controller.reveal(2)
+  assertEqual(controller.offset(), 24, 'a row above the view goes to the top')
+
+  controller.setItemCount(1)
+  assertEqual(controller.maxOffset(), 0, 'fewer rows are measured again')
+  controller.setItemCount(0)
+  assertEqual(#body.content, 0, 'and none are none')
+
+  assertFails(function()
+    list {
+      scroll = true,
+      itemHeight = function() return 0 end,
+      items = { row(1) },
+      props = { size = Vector2(9, 9) },
+    }
+  end, 'positive number', 'a row without a height')
 end
 
 local function testWindowedListBuildsOnlyTheView()
@@ -442,6 +497,11 @@ local function testWindowedListBuildsOnlyTheView()
   before = renders
   controller.refresh()
   assertEqual(renders - before, 5, 'refresh rebuilds the rows in view')
+
+  controller.setItemCount(0)
+  assertEqual(#body.content, 0, 'no items leave no rows behind')
+  controller.setItemCount(5)
+  assertEqual(#body.content, 5, 'and they come back')
 
   assertFails(
     function() controller.setItems {} end,
@@ -622,6 +682,7 @@ testButtonsTrackAndThumb()
 testHorizontalSwapsTheAxes()
 testContentSizeCanChange()
 testScrollingListMeasuresItself()
+testRowsOfDifferentHeights()
 testWindowedListBuildsOnlyTheView()
 testWindowedGridBuildsRows()
 testWheelPassesHoverToTheRowUnderThePointer()

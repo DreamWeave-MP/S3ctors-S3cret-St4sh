@@ -35,7 +35,6 @@ local PlaylistModule = require 'scripts.s3.music.playlistRules'
 local PlaylistPriority = require 'doc.playlistPriority'
 local PlaylistState, updateCellMetadata, refreshObjectPresenceScope =
   require 'scripts.s3.music.playlistState'
-local DisplayTier = require 'scripts.s3.music.playlistEditor.displayTier'
 local PlaylistCatalog = require 'scripts.s3.music.playlistCatalog'
 local PlaylistEditor = require 'scripts.s3.music.playlistEditor'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
@@ -535,7 +534,6 @@ local scriptInterface = {
     onKeyPress = function(key)
       if key.code == input.KEY.F8 then
         if key.withShift then
-          -- PlaylistEditor.toggle()
           MusicManager.overrideMusicEnabled()
         else
           SendEvent(self, 'S3maphoreSkipTrack')
@@ -712,18 +710,15 @@ local scriptInterface = {
 
     ---@param eventData { oldMode: string, newMode: string, arg: any }
     UiModeChanged = function(eventData)
-      if eventData.oldMode == Interfaces.UI.MODE.Interface and PlaylistEditor.isVisible() then
-        PlaylistEditor.hide()
+      if eventData.oldMode == Interfaces.UI.MODE.Interface then
+        PlaylistEditor.onInterfaceLeft(eventData.newMode)
       end
     end,
   },
 }
 
 if core.API_REVISION >= 137 then
-  scriptInterface.engineHandlers.onViewportResized = function(width, height)
-    DisplayTier.refreshDisplayTier(height)
-    PlaylistEditor.onViewportResized(width, height)
-  end
+  scriptInterface.engineHandlers.onViewportResized = PlaylistEditor.onViewportResized
 end
 
 return scriptInterface

@@ -888,4 +888,20 @@ testAStaticScrollingListScrollsToo()
 testAScrollContainerShowsAPositionedChild()
 testNothingKeepsALayoutAlive()
 
+-- The engine gives a Container's children no width to fill, so a row with a secondary text has to be
+-- a Flex for that text to reach the far side.
+do
+  local row = newWorld().build('listItem', {
+    label = 'Detect Creature',
+    secondary = '19/63',
+    labelProps = { textSize = 16 },
+    secondaryProps = { textSize = 16 },
+  })
+  assertEqual(row.type, ui.TYPE.Flex, 'a row with a secondary text')
+  assert(row.props.horizontal and row.external.stretch == 1, 'the row spans its list')
+  assertEqual(row.content[2].external.grow, 1, 'the label takes the room between')
+  assertEqual(row.content[3].props.text, '19/63', 'the secondary text is last')
+  assertEqual(row.content[1].props.size.y, 20, 'the row is as tall as one without')
+end
+
 print 'H3UI focus tests passed'

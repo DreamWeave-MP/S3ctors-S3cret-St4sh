@@ -54,7 +54,7 @@ local function selector(options)
   if not arrowIconProps.color then arrowIconProps.color = appearance.token 'color.chromeBorder' end
   if not arrowIconProps.alpha then arrowIconProps.alpha = appearance.token 'transparency.chrome' end
 
-  local onSelect = options.onSelect
+  local onSelect, wrap = options.onSelect, options.wrap == true
   local valueLayout
 
   ---@param index integer
@@ -82,7 +82,9 @@ local function selector(options)
       iconProps = arrowIconProps,
       ---@return boolean
       onActivate = function()
-        choose(selected + offset)
+        local index = selected + offset
+        if wrap and #items > 0 then index = (index - 1) % #items + 1 end
+        choose(index)
         return true
       end,
     }
@@ -131,7 +133,8 @@ local function selector(options)
     children = children,
   }
 
-  -- Left and Right step through the items. At either end they are not used, so focus can move on.
+  -- Left and Right step through the items. At either end they are not used, so focus can move on;
+  -- with `wrap` too, or it could never leave this way.
   intents.set(
     layout,
     ---@param intent H3UI.FocusIntent

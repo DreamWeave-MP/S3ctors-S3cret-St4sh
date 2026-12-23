@@ -59,7 +59,7 @@ assert(registered['mod/a'].tracks[1] == 'music/b.mp3')
 assert(changed > beforeChanged)
 assert(
   catalog.save().entries['mod/a'].properties.active == nil,
-  'active leaked into editor persistence'
+  'an unchanged active state was stored as an edit'
 )
 local saved = catalog.save()
 local reloaded = PlaylistReconciler.new {
@@ -72,6 +72,25 @@ local reloaded = PlaylistReconciler.new {
 reloaded.load(saved)
 reloaded.registerSource(sourcePlaylist 'mod/a', 'mod.lua')
 assert(registered['mod/a'].isValidCallback() == true, 'saved override did not survive reload')
+
+local switchedOff = catalog.draft 'mod/a'
+assert(switchedOff.properties.active == true, 'draft did not carry the active state')
+switchedOff.properties.active = false
+catalog.commit('mod/a', catalog.delta('mod/a', switchedOff))
+assert(registered['mod/a'].active == false, 'switching a playlist off did not reach the registry')
+assert(catalog.save().entries['mod/a'].properties.active == false, 'active state was not stored')
+reloaded.load(catalog.save())
+reloaded.registerSource(sourcePlaylist 'mod/a', 'mod.lua')
+assert(registered['mod/a'].active == false, 'active state did not survive reload')
+local switchedOn = catalog.draft 'mod/a'
+switchedOn.properties.active = true
+catalog.commit('mod/a', catalog.delta('mod/a', switchedOn))
+assert(catalog.save().entries['mod/a'].properties.active == nil, 'the source state was stored')
+assert(not pcall(catalog.commit, 'mod/a', {
+  kind = 'override',
+  source = 'mod.lua',
+  properties = { active = 'yes' },
+}), 'a non-boolean active state was accepted')
 
 catalog.removeSource 'mod/a'
 assert(registered['mod/a'] == nil, 'orphan override was registered')

@@ -61,7 +61,7 @@ Should you imagine one which it does not address, please let me know so we can i
 
 S3maphore is one download containing the core and a collection of optional playlist packs.
 
-1. Install [H3lp Yours3lf](https://www.nexusmods.com/morrowind/mods/56417) first.
+1. Install [H3lp Yours3lf](https://www.nexusmods.com/morrowind/mods/56417) 0.9 or newer first.
 2. Download and install S3maphore with your OpenMW mod manager.
 3. Keep `00 Core` enabled and enable `S3maphore.esp` in your content list.
 4. Start the game. S3maphore works with Morrowind's normal `Explore` and `Battle` music immediately.

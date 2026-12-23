@@ -136,6 +136,7 @@
 ---@field name? string
 ---@field onClose? fun()
 ---@field onPin? fun(pinned: boolean)
+---@field onPointer? fun() Told when a button in it has a new color under the pointer. H3UI redraws on it.
 ---@field pinnable? boolean
 ---@field pinned? boolean
 ---@field pinProps? table
@@ -193,7 +194,8 @@
 ---@field name? string
 ---@field orientation? 'horizontal'|'vertical' Defaults to `horizontal`.
 ---@field props? table
----@field thickness? number Defaults to `1`.
+---@field textured? boolean Draws the theme's thin border texture instead of a flat line.
+---@field thickness? number Defaults to `1`, or to the thickness of the border with `textured`.
 ---@field userData? H3.UserData
 
 ---@class H3.EngineUserdata
@@ -340,7 +342,7 @@
 ---@field renderRow? fun(index: integer): openmw.ui.Layout
 ---@field rootProps table
 ---@field rowCount? integer Asserted by the helper.
----@field rowHeight? number Asserted by the helper.
+---@field rowHeight? number|fun(index: integer): number Asserted by the helper.
 ---@field rows? openmw.ui.Content|openmw.ui.LayoutOrElement[]
 ---@field rowsFor? fun(itemCount: integer): integer
 
@@ -349,7 +351,7 @@
 ---@field content? openmw.ui.Content|openmw.ui.LayoutOrElement[]
 ---@field events? table
 ---@field external? table
----@field itemHeight? number Height every row shares; required with `scroll`.
+---@field itemHeight? number|fun(index: integer): number Height every row shares, or the height of each; required with `scroll`.
 ---@field items? openmw.ui.LayoutOrElement[]
 ---@field name? string
 ---@field props? table
@@ -423,6 +425,7 @@
 ---@field name? string
 ---@field onChange? fun(value: string, layout: openmw.ui.Layout): boolean?
 ---@field onCommit? fun(value: string, layout: openmw.ui.Layout): boolean? Runs when editing focus is released.
+---@field onPointer? fun() Told when a button in it has a new color under the pointer. H3UI redraws on it.
 ---@field props? table
 ---@field template? openmw.ui.Template
 ---@field userData? H3.UserData
@@ -446,6 +449,7 @@
 ---@field props? table
 ---@field selected? number
 ---@field userData? H3.UserData
+---@field wrap? boolean Whether the arrows go from either end to the other. Off by default.
 
 ---@class H3.ScrollController
 ---@field content openmw.ui.Layout The widget that holds the scrolled children.
@@ -513,13 +517,15 @@
 ---@field events? table
 ---@field external? table
 ---@field items? (string|H3.TabItem)[]
+---@field joined? boolean Draws the tabs as equal cells of one thinly framed box; requires `props.size`.
 ---@field labelProps? table
 ---@field name? string
+---@field onPointer? fun() Told when a button in it has a new color under the pointer. H3UI redraws on it.
 ---@field onSelect? fun(index: number, item: string|H3.TabItem)
 ---@field props? table
 ---@field selected? number
 ---@field selectedLabelProps? table
----@field selectedPrefix? string
+---@field selectedPrefix? string Put before the selected tab's label. Nothing by default.
 ---@field selectedProps? table
 ---@field selectedSuffix? string
 ---@field userData? H3.UserData
@@ -607,6 +613,7 @@
 ---@field onClose? fun()
 ---@field onMove? fun(position: openmw.util.Vector2)
 ---@field onPin? fun(pinned: boolean)
+---@field onPointer? fun() Told when a button in it has a new color under the pointer. H3UI redraws on it.
 ---@field onResize? fun(size: openmw.util.Vector2, position: openmw.util.Vector2)
 ---@field padding? number Empty space between the frame and the body on all four sides. Defaults to `8`.
 ---@field pinnable? boolean
@@ -842,7 +849,7 @@
 ---@field root fun(): openmw.ui.Layout?
 ---@field row? { rows: H3UI.FocusRows, index: integer, depth: integer } The innermost scrolling row that leads to the focused control.
 
----@class H3UI.SurfaceOptions
+---@class H3UI.FocusSurfaceOptions
 ---@field onCancel? fun(): nil Runs when Cancel reaches the surface and the focused control did not use it.
 
 ---@class H3UI.Surface
@@ -1231,7 +1238,7 @@
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout
 ---@field resolveTheme fun(): H3UI.Theme
 ---@field scroller fun(layout: openmw.ui.Layout): H3.CollectionScroller The handle for reading and moving a mounted scroll container; a scrolling list or grid adds the row functions.
----@field surface fun(options?: H3UI.SurfaceOptions): H3UI.Surface A handle on this scope's mounted Element as a surface focus can move on.
+---@field surface fun(options?: H3UI.FocusSurfaceOptions): H3UI.Surface A handle on this scope's mounted Element as a surface focus can move on.
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[]) Replace a mounted layout's content with fresh children and invalidate the owning scope.
 ---@field setSelected fun(layout: openmw.ui.Layout, selected: boolean) Change retained selection state and invalidate this scope.
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.
@@ -1253,7 +1260,9 @@
 ---@field generation integer
 
 ---@class H3UI.SearchableListOptions
----@field itemHeight? number Height of a result row; required with `scroll`.
+---@field itemHeight? number|fun(index: integer): number Height of a result row, or with `windowed` the height of each item; required with `scroll`.
+---@field offset? number With `scroll`, the scroll offset to start at, in pixels.
+---@field onScroll? fun(offset: number)
 ---@field overscan? integer
 ---@field scroll? boolean Put the results in a scroll container. Requires `listProps.size`.
 ---@field step? number

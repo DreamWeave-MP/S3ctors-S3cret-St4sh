@@ -35,7 +35,8 @@ H3UI.divider {
 | Field | Type | Description |
 | --- | --- | --- |
 | `orientation` | `'horizontal'` or `'vertical'`? | Divider direction; defaults to `horizontal`. |
-| `thickness` | number? | Positive thickness; defaults to `1`. |
+| `textured` | boolean? | Draw the theme's thin border texture instead of a flat line. |
+| `thickness` | number? | Positive thickness; defaults to `1`, or to the thickness of the border with `textured`. |
 | `length` | number? | Fixed length. Omit to stretch across the parent axis. |
 | `color` | openmw.util.Color? | Override the active H3UI chrome-border color. |
 

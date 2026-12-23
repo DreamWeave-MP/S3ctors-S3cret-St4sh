@@ -95,3 +95,16 @@ date = 2026-09-08
 [[releases]]
 version = "0.963"
 date = 2026-09-08
+
+[[releases]]
+version = "1.0"
+date = 2026-12-25
+summary = "Playlists can now be created and edited in game, and S3maphore says so when it gets stuck."
+added = [
+  "An in-game playlist editor, opened with F4: edit a playlist's conditions, tracks and properties, create new playlists, and export them as ordinary playlist Lua.",
+  "A message on screen and in the log when S3maphore stops making progress, with what it is waiting for.",
+  "The version is the first thing S3maphore writes to the log.",
+]
+fixed = [
+  "A quest update, F8 or the player's death while playlists are loading no longer stops all music without a message.",
+]

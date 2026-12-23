@@ -4,8 +4,8 @@ local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local appearance = require 'scripts.h3.ui.appearance'
-local button = require 'scripts.h3.components.button'
 local chrome = require 'scripts.h3.ui.chrome'
+local pointer = require 'scripts.h3.components.pointer'
 local row = require 'scripts.h3.components.row'
 local textInput = require 'scripts.h3.components.textInput'
 
@@ -62,7 +62,7 @@ local function searchInput(options)
 
   local children = { inputContent }
   if options.clearable ~= false then
-    children[#children + 1] = button {
+    children[#children + 1] = pointer.textButton({
       name = 'clear',
       label = options.clearLabel or 'X',
       padding = 3,
@@ -73,7 +73,7 @@ local function searchInput(options)
         if options.onCommit then options.onCommit('', input) end
         return true
       end,
-    }
+    }, options.onPointer)
   end
 
   return row {

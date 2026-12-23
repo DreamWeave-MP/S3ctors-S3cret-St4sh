@@ -6,6 +6,7 @@
 
 ---@class H3UI.Services
 ---@field drag? { cancel: fun(): boolean } Abandons the item drag in progress. Filled in by the drag module.
+---@field fieldKey? openmw.input.KeyCode The key a text field was given this frame, which is not an intent as well.
 ---@field focus? H3UI.FocusManager
 local services = {}
 

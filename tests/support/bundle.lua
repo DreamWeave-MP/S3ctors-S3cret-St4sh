@@ -12,8 +12,15 @@ local Error, IOOpen, IOPopen, StrFormat, TableConcat =
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/support/bundle%.lua$' or '.'
 
-local PackageRoot = 'content/h3lp_yours3lf'
-local ScriptsRoot = StrFormat('%s/scripts', PackageRoot)
+-- The packages a suite may load, by the start of its name: each root and the folders inside it that
+-- hold modules. S3maphore needs H3lp Yours3lf at runtime, so its suites get both.
+local H3Package = { root = 'content/h3lp_yours3lf', folders = { 'scripts' } }
+local S3maphorePackage = { root = 'content/s3maphore/00 Core', folders = { 'doc', 'scripts' } }
+
+local SuitePackages = {
+  h3ui = { H3Package },
+  s3maphore = { H3Package, S3maphorePackage },
+}
 
 local Prelude = [[
 local package = { loaded = {}, path = '', preload = {} }
@@ -23,11 +30,20 @@ local debug = setmetatable({
   getinfo = function() return { source = %q } end,
 }, { __index = debug })
 
+-- OpenMW's Luau build wraps pairs so that it honours __pairs; stock Luau's does not.
+local nativePairs = pairs
+local function pairs(value)
+  local metatable = getmetatable(value)
+  local iterate = type(metatable) == 'table' and metatable.__pairs
+  if iterate then return iterate(value) end
+  return nativePairs(value)
+end
+
 local function require(name)
   local loaded = package.loaded[name]
   if loaded ~= nil then return loaded end
 
-  local loader = package.preload[name] or modules[name]
+  local loader = package.preload[name] or modules[name] or modules[name .. '.init']
   if not loader then error(string.format("module '%%s' not found", name), 2) end
 
   local result = loader(name)
@@ -86,21 +102,38 @@ local function physicalDirectory(path)
   return resolved or Error(StrFormat('output directory does not exist: %s', path))
 end
 
-local function moduleFiles()
+local function addModules(files, packageRoot, folder)
   local listing = commandOutput(
     StrFormat(
       'cd %s && find %s -type f -name \'*.lua\' | LC_ALL=C sort',
       shellQuote(root),
-      ScriptsRoot
+      shellQuote(StrFormat('%s/%s', packageRoot, folder))
     )
   )
-  local files = {}
 
   for path in listing:gmatch '[^\n]+' do
-    local name = path:sub(#PackageRoot + 2, -5):gsub('/', '.')
+    local name = path:sub(#packageRoot + 2, -5):gsub('/', '.')
     files[#files + 1] = { name = name, path = path }
   end
+end
 
+local filesByPrefix = {}
+
+local function moduleFiles(suiteName)
+  local prefix = suiteName:match '^([^_]+)_'
+  local packages = SuitePackages[prefix] or SuitePackages.h3ui
+  local files = filesByPrefix[packages]
+  if files then return files end
+
+  files = {}
+  for index = 1, #packages do
+    local entry = packages[index]
+    for folder = 1, #entry.folders do
+      addModules(files, entry.root, entry.folders[folder])
+    end
+  end
+
+  filesByPrefix[packages] = files
   return files
 end
 
@@ -109,8 +142,9 @@ local function lineCount(text)
   return count
 end
 
-local function bundle(suitePath, files)
+local function bundle(suitePath)
   local suiteName = suitePath:match '[^/]+$'
+  local files = moduleFiles(suiteName)
   local prelude = StrFormat(Prelude, StrFormat('@%s', suitePath))
   local chunks = { prelude }
   local sourceLines = {}
@@ -156,10 +190,8 @@ then
   Error(StrFormat('bundles must be written outside the repository: %s', physicalOutput))
 end
 
-local files = moduleFiles()
-
 for index = 2, #arg do
-  local suiteName, contents = bundle(arg[index], files)
+  local suiteName, contents = bundle(arg[index])
   local outputPath = StrFormat('%s/%s', physicalOutput, suiteName)
   local output = IOOpen(outputPath, 'wb') or Error(StrFormat('cannot write %s', outputPath))
   output:write(contents)

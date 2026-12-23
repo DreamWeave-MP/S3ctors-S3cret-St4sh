@@ -1,6 +1,6 @@
 ---@omw-context menu|player
 
----Shared scrolling body for H3 UI collections whose rows share one height.
+---Shared scrolling body for H3 UI collections whose row heights are known before they are built.
 ---@module 'scripts.h3.components.scrollBody'
 
 local ui = require 'openmw.ui'
@@ -39,7 +39,8 @@ local function splitProps(props)
   return rootProps, bodyProps
 end
 
----Wrap a column of equal-height rows in a scroll container.
+---Wrap a column of rows in a scroll container. The rows share one height, or `spec.rowHeight` gives
+---the height of each.
 ---With `spec.renderRow` only the rows in view, and `overscan` more on each side, are built; they are
 ---replaced as the view moves, and a row that stays in range keeps its layout.
 ---@param options table The collection's options: scroll, offset, step, onScroll, overscan and the common fields.
@@ -47,9 +48,10 @@ end
 ---@return openmw.ui.Layout
 local function wrap(options, spec)
   local rowHeight, gap, body = spec.rowHeight, spec.gap or 0, spec.body
+  local heightOf = Type(rowHeight) == 'function' and rowHeight or nil
   Assert(
-    Type(rowHeight) == 'number' and rowHeight > 0,
-    'H3 scrolling collection requires the height its rows share'
+    heightOf or Type(rowHeight) == 'number' and rowHeight > 0,
+    'H3 scrolling collection requires the height of its rows'
   )
 
   local renderRow = spec.renderRow
@@ -69,11 +71,57 @@ local function wrap(options, spec)
   Assert(size, 'H3 scrolling collection requires props.size in pixels')
   local viewLength = size.y
 
-  local pitch = rowHeight + gap
+  local pitch = not heightOf and rowHeight + gap or nil
   local onScroll = options.onScroll
 
+  -- Where each row starts, and where one more would, when their heights differ.
+  ---@type number[]
+  local starts
+
+  ---@return nil
+  local function measure()
+    if not heightOf then return end
+
+    starts = { 0 }
+    for index = 1, rowCount do
+      local height = heightOf(index)
+      Assert(
+        Type(height) == 'number' and height > 0,
+        'H3 scrolling collection row height must be a positive number'
+      )
+      starts[index + 1] = starts[index] + height + gap
+    end
+  end
+
+  ---@param index integer
   ---@return number
-  local function contentLength() return rowCount * rowHeight + MathMax(rowCount - 1, 0) * gap end
+  local function startOf(index)
+    if pitch then return (index - 1) * pitch end
+    return starts[index]
+  end
+
+  ---The row at a distance from the start of the first. Past the last row it is one that is not there.
+  ---@param along number
+  ---@return integer
+  local function indexAt(along)
+    if pitch then return MathFloor(along / pitch) + 1 end
+
+    local low, high = 1, rowCount + 1
+    while low < high do
+      local middle = MathCeil((low + high) / 2)
+      if starts[middle] <= along then
+        low = middle
+      else
+        high = middle - 1
+      end
+    end
+    return low
+  end
+
+  ---@return number
+  local function contentLength() return MathMax(startOf(rowCount + 1) - gap, 0) end
+
+  measure()
 
   -- Windowed rows: every built row by index, and the range the body currently shows.
   local built, firstBuilt, lastBuilt = {}, 1, 0
@@ -83,8 +131,8 @@ local function wrap(options, spec)
   ---@return integer first
   ---@return integer last
   local function visibleRange(offset)
-    local first = MathFloor(offset / pitch) + 1
-    local last = MathCeil((offset + viewLength) / pitch)
+    local first, last = indexAt(offset), indexAt(offset + viewLength)
+    if last > 1 and startOf(last) >= offset + viewLength then last = last - 1 end
     return MathMax(first, 1), MathMin(last, rowCount)
   end
 
@@ -108,7 +156,7 @@ local function wrap(options, spec)
 
     built, firstBuilt, lastBuilt = kept, first, last
     body.content = UiContent(rows)
-    body.props.position = UtilVector2(0, (first - 1) * pitch)
+    body.props.position = UtilVector2(0, startOf(first))
   end
 
   ---@param index integer
@@ -149,8 +197,8 @@ local function wrap(options, spec)
   ---@return integer?
   local function indexUnder(positionY)
     local along = positionY - originY + controller.offset()
-    local index = MathFloor(along / pitch) + 1
-    if index < 1 or index > rowCount or along - (index - 1) * pitch >= rowHeight then return end
+    local index = indexAt(along)
+    if along < 0 or index > rowCount or along >= startOf(index + 1) - gap then return end
     return index
   end
 
@@ -216,7 +264,7 @@ local function wrap(options, spec)
     template = options.template,
     contentSize = contentLength(),
     offset = options.offset,
-    step = options.step or (2 * pitch),
+    step = options.step or pitch and 2 * pitch or nil,
     onScroll = scrolled,
     viewportProps = options.viewportProps,
     trackProps = options.trackProps,
@@ -245,13 +293,16 @@ local function wrap(options, spec)
         'H3 scrolling collection item count must be a non-negative integer'
       )
       rowCount = spec.rowsFor and spec.rowsFor(count) or count
-      built, firstBuilt, lastBuilt, hovered = {}, 1, 0, nil
+      measure()
+      -- One less than an empty range, so that going down to no rows still clears the ones shown.
+      built, firstBuilt, lastBuilt, hovered = {}, 1, -1, nil
       inner.setContentSize(contentLength())
     end,
     setItems = function(items)
       Assert(not renderRow, 'H3 scrolling collection builds its own rows; use setItemCount')
       Assert(not spec.rowsFor, 'H3 scrolling grid cannot take new rows; rebuild it')
       staticRows, rowCount, hovered = items, #items, nil
+      measure()
       body.content = UiContent(items)
       inner.setContentSize(contentLength())
     end,
@@ -261,12 +312,10 @@ local function wrap(options, spec)
       if onScroll then onScroll(inner.offset()) end
     end,
     reveal = function(index)
-      local top = (index - 1) * pitch
+      local top, bottom = startOf(index), startOf(index + 1) - gap
       local offset = inner.offset()
       if top < offset then return inner.scrollTo(top) end
-      if top + rowHeight > offset + viewLength then
-        return inner.scrollTo(top + rowHeight - viewLength)
-      end
+      if bottom > offset + viewLength then return inner.scrollTo(bottom - viewLength) end
       return false
     end,
   }

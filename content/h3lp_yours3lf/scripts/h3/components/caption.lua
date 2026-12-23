@@ -5,9 +5,9 @@ local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local appearance = require 'scripts.h3.ui.appearance'
-local button = require 'scripts.h3.components.button'
 local headBlock = require 'scripts.h3.components.headBlock'
 local pinButton = require 'scripts.h3.components.pinButton'
+local pointer = require 'scripts.h3.components.pointer'
 local row = require 'scripts.h3.components.row'
 local spacer = require 'scripts.h3.components.spacer'
 local text = require 'scripts.h3.components.text'
@@ -115,7 +115,7 @@ local function caption(options)
 
   if options.closable then
     local onClose = options.onClose
-    children[#children + 1] = button {
+    children[#children + 1] = pointer.textButton({
       name = 'close',
       label = options.closeLabel or 'X',
       props = controlProps(options.closeProps),
@@ -127,7 +127,7 @@ local function caption(options)
           end
         ),
       },
-    }
+    }, options.onPointer)
   end
 
   return {

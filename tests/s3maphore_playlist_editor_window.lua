@@ -1,0 +1,675 @@
+---@omw-context none
+
+---The playlist editor's window on the real H3UI and the real playlist catalog. The engine and the
+---music manager are stand-ins; a click calls the handlers the engine would.
+
+local StrFormat = string.format
+
+local source = debug.getinfo(1, 'S').source
+local root = source:match '^@(.+)/tests/s3maphore_playlist_editor_window%.lua$' or '.'
+
+package.path = table.concat({
+  StrFormat('%s/content/h3lp_yours3lf/?.lua', root),
+  StrFormat('%s/content/h3lp_yours3lf/?/init.lua', root),
+  StrFormat('%s/content/s3maphore/00 Core/?.lua', root),
+  StrFormat('%s/content/s3maphore/00 Core/?/init.lua', root),
+  package.path,
+}, ';')
+
+local function noop() end
+
+---@param actual any
+---@param expected any
+---@param message string
+---@return nil
+local function assertEqual(actual, expected, message)
+  assert(
+    actual == expected,
+    StrFormat('%s: expected %s, got %s', message, tostring(expected), tostring(actual))
+  )
+end
+
+local Vector = {}
+Vector.__index = Vector
+local function vector(x, y, z, w) return setmetatable({ x = x, y = y, z = z, w = w }, Vector) end
+Vector.__add = function(a, b) return vector(a.x + b.x, a.y + b.y) end
+Vector.__sub = function(a, b) return vector(a.x - b.x, a.y - b.y) end
+Vector.__mul = function(a, scale) return vector(a.x * scale, a.y * scale) end
+Vector.__eq = function(a, b) return a.x == b.x and a.y == b.y and a.z == b.z and a.w == b.w end
+
+local ContentMethods = {
+  add = function(content, child) content[#content + 1] = child end,
+  insert = function(content, index, child) table.insert(content, index, child) end,
+}
+
+local Content = {
+  __index = function(content, key)
+    if type(key) ~= 'string' then return end
+    for index = 1, #content do
+      local child = rawget(content, index)
+      if type(child) == 'table' and child.name == key then return child end
+    end
+    return ContentMethods[key]
+  end,
+}
+
+local elements = {}
+
+---An Element is userdata in the engine, which is how H3UI tells one from a layout.
+local function create(layout)
+  local element = newproxy(true)
+  local fields = { layout = layout, destroyed = false }
+  fields.update = noop
+  function fields.destroy() fields.destroyed = true end
+  local metatable = getmetatable(element)
+  metatable.__index = fields
+  metatable.__newindex = fields
+  elements[#elements + 1] = element
+  return element
+end
+
+local function section()
+  return {
+    get = noop,
+    set = noop,
+    asTable = function() return {} end,
+    subscribe = noop,
+    setLifeTime = noop,
+  }
+end
+
+-- H3UI tells a color from a table by its engine type, which each runtime reports its own way.
+local IsLuau = _VERSION == 'Luau'
+local Colors = setmetatable({}, { __mode = 'k' })
+if IsLuau then
+  local builtinTypeof = typeof
+  typeof = function(value) return Colors[value] and 'openmw.util.Color' or builtinTypeof(value) end
+end
+
+local function color(r, g, b, a)
+  local value = newproxy(true)
+  Colors[value] = true
+  getmetatable(value).__index = {
+    __type = not IsLuau and { name = 'Misc::Color' } or nil,
+    r = r,
+    g = g,
+    b = b,
+    a = a or 1,
+    asHex = function() return 'ffffff' end,
+  }
+  return value
+end
+
+local uiModes, screen = {}, vector(1920, 1080)
+local Music = { 'music/explore/one.mp3', 'music/explore/two.mp3', 'music/battle/three.mp3' }
+
+local Interfaces = {
+  UI = {
+    MODE = { Interface = 'Interface' },
+    setMode = function(mode) uiModes = { mode } end,
+    removeMode = function() uiModes = {} end,
+  },
+  MWUI = { templates = {} },
+}
+
+local modules = {
+  ['openmw.async'] = {
+    callback = function(_, callback) return callback end,
+    newUnsavableSimulationTimer = noop,
+  },
+  ['openmw.core'] = {
+    API_REVISION = 200,
+    contentFiles = { has = function() return false end, indexOf = noop, list = {} },
+    getGMST = noop,
+    getRealTime = function() return 0 end,
+    l10n = function()
+      return function(key) return key end
+    end,
+    sendGlobalEvent = noop,
+  },
+  ['openmw.input'] = {
+    CONTROLLER_BUTTON = {},
+    KEY = {},
+    isMouseButtonPressed = function() return false end,
+  },
+  ['openmw.interfaces'] = Interfaces,
+  ['openmw.self'] = { sendEvent = noop },
+  ['openmw.storage'] = {
+    LIFE_TIME = { GameSession = 1 },
+    globalSection = section,
+    playerSection = section,
+  },
+  ['openmw.ui'] = {
+    ALIGNMENT = { Start = 0, Center = 1, End = 2 },
+    TYPE = {
+      Container = 'Container',
+      Flex = 'Flex',
+      Image = 'Image',
+      Text = 'Text',
+      TextEdit = 'TextEdit',
+      Widget = 'Widget',
+    },
+    _getUiModeStack = function() return uiModes end,
+    content = function(children)
+      local content = setmetatable({}, Content)
+      for index = 1, #children do
+        content[index] = children[index]
+      end
+      return content
+    end,
+    create = create,
+    layers = setmetatable({ indexOf = function() return 1 end }, {
+      __index = function() return { name = 'Windows', size = screen } end,
+    }),
+    screenSize = function() return screen end,
+    texture = function(value) return value end,
+  },
+  ['openmw.util'] = {
+    clamp = function(value, low, high) return math.max(low, math.min(value, high)) end,
+    color = {
+      commaString = function() return color(1, 1, 1) end,
+      hex = function() return color(1, 1, 1) end,
+      rgb = color,
+      rgba = color,
+    },
+    loadCode = function(code, environment) return setfenv(assert(loadstring(code)), environment) end,
+    vector2 = vector,
+    vector3 = vector,
+    vector4 = vector,
+  },
+  ['openmw.vfs'] = {
+    fileExists = function(path)
+      for index = 1, #Music do
+        if Music[index] == path then return true end
+      end
+      return false
+    end,
+    pathsWithPrefix = function()
+      local index = 0
+      return function()
+        index = index + 1
+        return Music[index]
+      end
+    end,
+  },
+  ['scripts.omw.mwui.constants'] = {
+    border = 2,
+    headerColor = color(1, 1, 1),
+    normalColor = color(1, 1, 1),
+    padding = 2,
+    textHeaderSize = 16,
+    textNormalSize = 16,
+    thickBorder = 4,
+    whiteTexture = {},
+  },
+  ['scripts.s3.music.playlistRules'] = { rules = {} },
+  ['scripts.s3.music.playlistState'] = {},
+}
+
+modules['scripts.s3.music.musicManager'] = {
+  INTERRUPT = { Me = 0, Other = 1, Never = 2 },
+  battlePlaylists = {},
+  explorePlaylists = {},
+  specialPlaylists = {},
+  playlistMetadata = { getPlaylistMetadata = noop },
+  priorityThenRegistration = noop,
+  registerPlaylist = noop,
+  unregisterPlaylist = noop,
+}
+
+for name, module in next, modules do
+  package.loaded[name] = module
+end
+
+Interfaces.H3UI = require 'scripts.h3.ui'
+
+local Catalog = require 'scripts.s3.music.playlistCatalog'
+local Editor = require 'scripts.s3.music.playlistEditor'
+local Focus = require('scripts.h3.ui.services').focus
+local UpdateQueue = require 'scripts.h3.ui.updateQueue'
+
+---@param id string
+---@param priority integer
+---@return nil
+local function addSource(id, priority)
+  Catalog.registerSource({
+    id = id,
+    priority = priority,
+    tracks = { Music[1], Music[2] },
+    isValidCallback = function() return false end,
+  }, 'playlists/test.lua')
+end
+
+addSource('Halls', 900)
+addSource('Fields', 800)
+addSource('Fight', 150)
+Catalog.finishLoading()
+Editor.init()
+
+---@return nil
+local function frame()
+  Focus.flush()
+  UpdateQueue.flush()
+end
+
+---Every control on screen in order, with the names that lead to it.
+---@param visit fun(layout: openmw.ui.Layout, path: string): boolean?
+---@return openmw.ui.Layout?
+local function walk(visit)
+  local function step(node, path)
+    if type(node) == 'userdata' then
+      assert(not node.destroyed, 'a destroyed Element is still on screen')
+      node = node.layout
+    end
+    if node.name then path = StrFormat('%s/%s', path, node.name) end
+    if visit(node, path) then return node end
+
+    local content = node.content
+    for index = 1, content and #content or 0 do
+      local found = step(rawget(content, index), path)
+      if found then return found end
+    end
+  end
+
+  for index = #elements, 1, -1 do
+    local element = elements[index]
+    if not element.destroyed and element.layout.layer then
+      local found = step(element, '')
+      if found then return found end
+    end
+  end
+end
+
+---@param suffix string
+---@return openmw.ui.Layout?
+local function find(suffix)
+  return walk(function(_, path) return path:sub(-#suffix) == suffix end)
+end
+
+---@param text string
+---@return boolean
+local function shows(text)
+  return walk(function(layout)
+    local shown = layout.props and layout.props.text
+    return type(shown) == 'string' and shown:find(text, 1, true) ~= nil
+  end) ~= nil
+end
+
+---@param suffix string
+---@return nil
+local function click(suffix)
+  local target = assert(find(suffix), StrFormat('nothing on screen is named %s', suffix))
+  local handler = target.events and target.events.mouseClick
+  assert(handler, StrFormat('%s cannot be clicked', suffix))
+  handler({ button = 1, position = vector(0, 0), offset = vector(0, 0) }, target)
+  frame()
+end
+
+---@param suffix string
+---@param text string
+---@return nil
+local function typeIn(suffix, text)
+  local start = assert(find(suffix), StrFormat('nothing on screen is named %s', suffix))
+  local function field(node)
+    if type(node) == 'userdata' then node = node.layout end
+    if node.type == 'TextEdit' then return node end
+    for index = 1, node.content and #node.content or 0 do
+      local found = field(rawget(node.content, index))
+      if found then return found end
+    end
+  end
+  local target = assert(field(start), StrFormat('%s holds no text field', suffix))
+  target.events.textChanged(text, target)
+  frame()
+end
+
+---@param intent H3UI.FocusIntent
+---@return nil
+local function press(intent)
+  Focus.deliver(intent)
+  frame()
+end
+
+---What the engine does on Escape and on a controller's B: it leaves the mode, then says so.
+---@return nil
+local function escape()
+  uiModes = {}
+  Editor.onInterfaceLeft(nil)
+  frame()
+end
+
+---@param category 'Explore'|'Battle'|'Special'|'Missing'
+---@return string ids
+local function listed(category)
+  local rows, ids = Catalog.rows(category), {}
+  for index = 1, #rows do
+    ids[index] = rows[index].id
+  end
+  return table.concat(ids, ' ')
+end
+
+local function testWindowOpensOnAPlaylist()
+  Editor.toggle()
+  frame()
+  assert(Editor.isVisible(), 'the window opens')
+  assertEqual(uiModes[1], 'Interface', 'the game waits while it is open')
+  assert(
+    find 'category/tab_3' and not find 'category/tab_4',
+    'nothing is missing, so there is no list of it'
+  )
+  assert(find 'playlists/h3ui_scroll_viewport/h3ui_scroll_content/Halls', 'the list holds them')
+  assert(shows 'its own Lua code', 'a playlist with a callback says so')
+
+  click 'actions/export'
+  assert(shows 'Replace its own Lua condition', 'export says why it cannot')
+end
+
+local function testEditsSurviveChangesToTheTree()
+  click 'h3ui_scroll_content/Halls'
+  click 'opaque/replace'
+  click 'add/condition'
+  click 'h3ui_scroll_content/normalizedHealth'
+  typeIn('c1_value/value', '0.5')
+  assert(shows 'Health fraction is 0.5', 'the summary follows what is typed')
+
+  -- The page is not drawn again while typing, so its buttons must not work from an older tree.
+  click 'add/group'
+  assert(shows 'Health fraction is 0.5', 'a new group leaves the typed value alone')
+  assert(shows 'Any of these match', 'the group is there')
+
+  click 'c1/summary'
+  click 'c1_actions/negate'
+  assert(shows 'Health fraction is 0.5', 'so does negating')
+end
+
+local function testInvalidValuesCannotBeSaved()
+  typeIn('c1_value/value', 'half')
+  assert(shows 'Enter a number.', 'the field says what is wrong')
+  local events = assert(find 'actions/save').events
+  assert(not (events and events.mouseClick), 'and there is no saving it')
+
+  typeIn('c1_value/value', '0.25')
+  assert(not shows 'Enter a number.', 'until it is right')
+  click 'actions/save'
+  assert(Catalog.entry 'Halls', 'then it saves')
+  assert(shows 'Edited', 'and the list says it was edited')
+end
+
+local function testListValues()
+  click 'add/condition'
+  click 'h3ui_scroll_content/cellHasTag'
+  assert(shows 'Never matches until', 'an empty list of values warns')
+  local fields
+  walk(function(layout, path)
+    if layout.name == 'addValue' and path:find '/c%d' then
+      fields = path:match '/(c[^/]+)/addValue$'
+    end
+  end)
+  click(StrFormat('%s/addValue', fields))
+  typeIn(StrFormat('%s_1/value', fields), 'dwemer')
+  assert(not shows 'Never matches until', 'typing one takes the warning away')
+  assert(shows 'dwemer', 'and shows in the summary')
+end
+
+local function testLeavingAsks()
+  click 'h3ui_scroll_content/Fields'
+  assert(shows 'Unsaved changes', 'leaving unsaved work asks first')
+  press 'cancel'
+  assert(not shows 'Unsaved changes', 'Cancel closes the question')
+  assert(shows 'Health fraction', 'and stays')
+
+  escape()
+  assert(Editor.isVisible(), 'Escape leaves the open condition before the window')
+  escape()
+  assert(shows 'Unsaved changes', 'and then asks')
+  assertEqual(uiModes[1], 'Interface', 'with the window back')
+  escape()
+  assert(Editor.isVisible() and not shows 'Unsaved changes', 'Escape answers no as well')
+
+  click 'h3ui_scroll_content/Fields'
+  click 'Dialog/discard'
+  assert(shows 'its own Lua code', 'Discard goes on to the other playlist')
+end
+
+local function testSwitchingOff()
+  click 'actions/active'
+  click 'actions/save'
+  assertEqual(Catalog.entry('Fields').properties.active, false, 'the switch is saved')
+  assert(shows 'Off', 'and the list shows it')
+end
+
+local function testTracks()
+  click 'tabs/tab_2'
+  assert(shows '1. music/explore/one.mp3', 'tracks are numbered')
+  click 'track_2/up'
+  assert(shows '1. music/explore/two.mp3', 'Up moves one')
+  click 'track_1/remove'
+  assert(not shows 'two.mp3', 'Remove takes one out')
+  click 'summary/addTracks'
+  click 'h3ui_scroll_content/music/battle/three.mp3'
+  assert(shows 'Added', 'the browser marks what is in')
+  press 'cancel'
+  assert(shows '2. music/battle/three.mp3', 'and Cancel goes back to the list')
+end
+
+local function testProperties()
+  click 'tabs/tab_3'
+  click 'priorityTier/open'
+  assert(not find 'tier_BattleMod/choice', 'a playlist cannot change its kind')
+  press 'cancel'
+  assert(not find 'tier_City/choice', 'Cancel closes the tiers')
+
+  click 'priorityTier/open'
+  click 'tier_CellMatch/choice'
+  assert(shows 'Cell match (700)', 'picking one shows it')
+  assert(not find 'tier_City/choice', 'and closes them')
+
+  -- The page is drawn again at each step, and the button that was pressed stays the one in focus.
+  Focus.focus(assert(Focus.top()), assert(find 'priorityStep/step-1'))
+  frame()
+  press 'activate'
+  press 'activate'
+  assert(shows '-2', 'the steps count from the tier')
+  assert(shows 'Plays at 698.', 'and the number they come to is shown')
+  click 'actions/save'
+  assertEqual(Catalog.entry('Fields').properties.priority, 698, 'and saved')
+
+  click 'priorityTier/open'
+  click 'tier_Never/choice'
+  assert(not find 'priorityStep/step1', 'Never has nothing to step from')
+  click 'priorityTier/open'
+  click 'tier_Explore/choice'
+  local up = assert(find 'priorityStep/step1')
+  assert(not (up.events and up.events.mouseClick), 'nothing goes past the last tier')
+end
+
+---The arrows stay put while the value between them changes, and the pointer explains the value.
+---@return nil
+local function testInterruptModes()
+  click 'tabs/tab_3'
+  local value = assert(find 'interruptMode/value')
+  local width, text = value.props.size.x, value.props.text
+  local move = { position = vector(100, 100), offset = vector(0, 0) }
+
+  local selector = assert(find 'interruptMode/interruptMode')
+  selector.events.mouseMove(move, selector)
+  frame()
+  local help = assert(find 'Tooltip').props.position
+  assert(help.y > 100, 'the tooltip is clear of the pointer')
+
+  local seen = {}
+  for _ = 1, 4 do
+    click 'interruptMode/next'
+    value = assert(find 'interruptMode/value')
+    assertEqual(value.props.size.x, width, 'every value has the same width')
+    assert(not seen[value.props.text], 'each click shows another')
+    seen[value.props.text] = true
+  end
+  assertEqual(value.props.text, text, 'after the last comes the first')
+
+  selector = assert(find 'interruptMode/interruptMode')
+  click 'interruptMode/previous'
+  assert(shows 'Override: always cuts in', 'and before the first the last')
+  selector.events.mouseMove(move, selector)
+  frame()
+  assert(shows 'even over a playlist set to Never', 'the tooltip is about the value shown')
+  selector.events.focusLoss(nil, selector)
+  frame()
+  assert(not find 'Tooltip', 'and goes when the pointer does')
+
+  selector.events.mouseMove(move, selector)
+  click 'tabs/tab_2'
+  assert(not find 'Tooltip', 'or when the page does')
+  click 'actions/revert'
+  click 'Dialog/confirm'
+end
+
+---@return nil
+local function testListIsInOrderOfName()
+  -- By priority and ID these would be the other way round.
+  addSource('b playlist', 300)
+  addSource('A playlist', 1000)
+  Editor.refresh()
+  frame()
+  local order = {}
+  walk(function(layout, path)
+    if path:find('playlists/', 1, true) and path:find 'h3ui_scroll_content/[^/]+$' then
+      order[#order + 1] = layout.name
+    end
+  end)
+  assertEqual(table.concat(order, ', '), 'A playlist, b playlist, Fields, Halls', 'sorted by name')
+  Catalog.removeSource 'b playlist'
+  Catalog.removeSource 'A playlist'
+
+  click 'category/tab_2'
+  assert(not find 'h3ui_scroll_content/Halls', 'each category has its own list')
+  click 'category/tab_1'
+  assert(find 'h3ui_scroll_content/Halls', 'and it goes back')
+end
+
+---A name too long for its line takes as many as it needs, and the rows after it make room.
+---@return nil
+local function testLongNamesWrap()
+  local id = 'Project Cyrodiil - Abecean Shores/Kingdom of Anvil and the Gold Coast'
+  addSource(id, 1000)
+  Editor.refresh()
+  frame()
+  local long = assert(find(StrFormat('h3ui_scroll_content/%s', id)), 'the row is there')
+  local short = assert(find 'h3ui_scroll_content/Halls')
+  assertEqual(short.props.size.y, 20, 'a short name takes one line')
+  assertEqual(long.props.size.y, 52, 'this one breaks after Abecean and after Gold')
+  Catalog.removeSource(id)
+  Editor.refresh()
+  frame()
+end
+
+---Every nested group's card is inside the one around it, and every line inside the last.
+---@return nil
+local function testCardsNest()
+  click 'tabs/tab_1'
+  if find 'opaque/replace' then click 'opaque/replace' end
+  click 'add/group'
+  local cards = {}
+  walk(function(layout, path)
+    if layout.name == 'card' and path:find('conditions', 1, true) then
+      cards[#cards + 1] = layout
+    end
+  end)
+  assert(#cards >= 2, 'a group has a card of its own')
+  local outer = cards[#cards].props
+  for index = 1, #cards - 1 do
+    local inner = cards[index].props
+    assert(inner.position.x > outer.position.x, 'an inner card is set in')
+    assert(inner.position.y > outer.position.y, 'and starts below the top')
+    assert(
+      inner.position.x + inner.size.x < outer.position.x + outer.size.x
+        and inner.position.y + inner.size.y < outer.position.y + outer.size.y,
+      'and ends before the outer one does'
+    )
+  end
+  click 'actions/revert'
+  click 'Dialog/confirm'
+end
+
+local function testReverting()
+  click 'actions/revert'
+  assert(shows 'Throw away every edit', 'Revert asks')
+  click 'Dialog/confirm'
+  assertEqual(Catalog.entry 'Fields', nil, 'and then forgets the edits')
+end
+
+local function testMakingAPlaylist()
+  click 'new/new'
+  typeIn('playlistName', 'Halls')
+  assert(shows 'already has this name', 'names are taken once')
+  typeIn('playlistName', 'Caverns')
+  click 'actions/create'
+  assert(shows 'Export', 'a new playlist is not opaque')
+  click 'actions/save'
+  assertEqual(listed 'Explore', 'Fields Halls Caverns', 'it is listed with the others')
+  assertEqual(listed 'Missing', '', 'and is not missing a file it never had')
+  assert(find 'h3ui_scroll_content/Caverns', 'the window shows it')
+
+  click 'actions/export'
+  assert(find 'Close' or shows 'Close', 'its Lua is shown')
+  press 'cancel'
+
+  click 'actions/revert'
+  assert(shows 'Delete "Caverns"', 'nothing but the editor defines it, so reverting deletes')
+  click 'Dialog/confirm'
+  assertEqual(listed 'Explore', 'Fields Halls', 'and it is gone')
+end
+
+local function testMissingPlaylists()
+  Catalog.removeSource 'Halls'
+  assertEqual(listed 'Missing', 'Halls', 'edits whose playlist file is gone are listed as missing')
+  addSource('Halls', 900)
+  assertEqual(listed 'Missing', '', 'until the file is back')
+end
+
+local function testMovingWithoutAPointer()
+  assert(Focus.top(), 'the window takes intents')
+  for _ = 1, 12 do
+    press 'down'
+  end
+  assert(Focus.focused(assert(Focus.top())), 'Down finds a control')
+  press 'activate'
+  assert(Editor.isVisible(), 'and Activate works it')
+end
+
+local function testClosing()
+  if Editor.isVisible() then Editor.toggle() end
+  frame()
+  if find 'Dialog/discard' then click 'Dialog/discard' end
+  assert(not Editor.isVisible(), 'the window closes')
+  assertEqual(uiModes[1], nil, 'and the game goes on')
+  for index = 1, #elements do
+    assert(elements[index].destroyed, 'nothing of it is left on screen')
+  end
+
+  screen = vector(640, 360)
+  Editor.toggle()
+  frame()
+  assert(Editor.isVisible(), 'it opens on a screen smaller than it would like')
+  Editor.toggle()
+end
+
+testWindowOpensOnAPlaylist()
+testEditsSurviveChangesToTheTree()
+testInvalidValuesCannotBeSaved()
+testListValues()
+testLeavingAsks()
+testSwitchingOff()
+testTracks()
+testProperties()
+testReverting()
+testInterruptModes()
+testListIsInOrderOfName()
+testLongNamesWrap()
+testCardsNest()
+testMakingAPlaylist()
+testMissingPlaylists()
+testMovingWithoutAPointer()
+testClosing()
+
+print 'S3maphore playlist editor window tests passed'

@@ -16,6 +16,7 @@ local Focus = services.focus --[[@as H3UI.FocusManager]]
 local engineHandlers = {
   -- Focus is found again first, so the look it restores joins this frame's redraw.
   onFrame = function()
+    services.fieldKey = nil
     drag.flush()
     Focus.flush()
     updateQueue.flush()
@@ -37,7 +38,8 @@ local function receiving()
   return top ~= nil and top ~= 'MainMenu'
 end
 
----The engine does not send a key press that a text field used, so typing never moves focus.
+---The engine keeps only printable keys from scripts while a text field has key focus. The field
+---claims the rest, so Backspace in one is not also Cancel.
 ---@param device H3UI.InputBindingDevice
 ---@param button integer
 ---@return nil
@@ -50,7 +52,10 @@ end
 
 ---@param event openmw.input.KeyboardEvent
 ---@return nil
-local function onKeyPress(event) deliver('keyboard', event.code) end
+local function onKeyPress(event)
+  if services.fieldKey == event.code then return end
+  deliver('keyboard', event.code)
+end
 
 ---@param button integer
 ---@return nil

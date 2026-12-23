@@ -54,29 +54,176 @@ tes3 = tes3
 ---@field properties table<string, any>
 ---@field condition table?
 
----@class S3maphorePlaylistEditorPendingAction
----@field kind 'select'|'new'|'close'
----@field id string?
----@field callback fun()?
+---@class S3maphorePlaylistEditorSession
+---@field id string? The open playlist.
+---@field working S3maphorePlaylistEditorWorking? The copy being edited; nil when the playlist is read-only.
+---@field saved S3maphorePlaylistEditorWorking? What the working copy was opened as; nil for a playlist never saved.
+---@field readOnly string? Why the open playlist cannot be edited.
+---@field invalid table<string, string> Problems by field, for text that cannot be stored as typed.
+---@field open fun(id: string)
+---@field idProblem fun(id: string): string?
+---@field create fun(id: string, category: 'Explore'|'Battle'|'Special'): string?
+---@field dirty fun(): boolean
+---@field setInvalid fun(field: string, problem?: string)
+---@field clearInvalid fun()
+---@field problem fun(): string?
+---@field save fun(): boolean, string?
+---@field canRevert fun(): boolean
+---@field revertDeletes fun(): boolean
+---@field revert fun(): string?
+---@field discard fun()
+---@field refresh fun()
+---@field hasSource fun(): boolean
+---@field lockedCategory fun(): string?
+---@field condition fun(): S3maphoreConditionNode?
+---@field setCondition fun(root?: S3maphoreConditionNode)
+---@field export fun(): string?, string?
+---@field parseFadeOut fun(text: string): number?, string?
 
----@class S3maphorePlaylistEditorState
----@field selectedId string?
----@field tab string
----@field working S3maphorePlaylistEditorWorking?
----@field exportText string?
----@field newMode boolean
----@field newCategory string
----@field conditionPickerPath number[]?
----@field conditionPage integer
----@field trackPage integer
----@field pickerPage integer
----@field trackPicker boolean
----@field trackSearch string
----@field newId string?
----@field trackInput string?
----@field saved S3maphorePlaylistEditorWorking?
----@field readOnlyMessage string?
----@field pending S3maphorePlaylistEditorPendingAction?
+---@class S3maphorePlaylistCatalog
+---@field canCreate fun(id: string): boolean
+---@field canEdit fun(id: string): boolean
+---@field category fun(priority: number): string
+---@field commit fun(id: string, entry: S3maphorePlaylistEditorWorking)
+---@field copy fun(value: any): any
+---@field delete fun(id: string)
+---@field delta fun(id: string, draft: S3maphorePlaylistEditorWorking): S3maphorePlaylistEditorWorking?
+---@field documentDiagnostic fun(): string?
+---@field draft fun(id: string): S3maphorePlaylistEditorWorking
+---@field entry fun(id: string): S3maphorePlaylistEditorWorking?
+---@field equals fun(a: any, b: any): boolean
+---@field info fun(id: string): table?
+---@field source fun(id: string): { owner: string, playlist: S3maphorePlaylist }?
+
+---@class S3maphoreConditionNode
+---@field kind 'and'|'or'|'not'|'rule'|'state'
+---@field children S3maphoreConditionNode[]? The conditions of an `and` or `or`.
+---@field child S3maphoreConditionNode? What a `not` negates.
+---@field id string? The rule or state.
+---@field args any[]? What a rule is called with.
+---@field op string? How a state is compared.
+---@field value string|number|boolean? What a state is compared with.
+
+---@class S3maphoreConditionSpec
+---@field kind 'rule'|'state'
+---@field id string
+---@field label string
+---@field category string
+---@field arguments string[]
+---@field valueType 'boolean'|'number'|'string'?
+
+---@class S3maphoreConditionField
+---@field key string
+---@field kind 'boolean'|'choice'|'list'|'text'
+---@field label string
+---@field value any
+---@field choices string[]?
+---@field labels table<string, string>? What to call each choice, where that is not its value.
+---@field emptyHint string? What an empty list means for the condition.
+---@field parse (fun(text: string): any, string?)?
+---@field store fun(node: S3maphoreConditionNode, value: any)
+
+---@class S3maphoreConditionRow
+---@field kind 'condition'|'add'
+---@field path integer[] The condition, with any NOT around it.
+---@field innerPath integer[] The condition inside those NOTs.
+---@field depth integer
+---@field node S3maphoreConditionNode?
+---@field negated boolean?
+---@field summary string?
+
+---@class S3maphorePlaylistEditorPane
+---@field element openmw.ui.Element
+---@field rebuild fun()
+---@field destroy fun()
+
+---@class S3maphorePlaylistEditorPage
+---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field cancel fun(): boolean Closes what is open on the page. False when nothing is.
+---@field reset fun() Forgets where the player was, for another playlist.
+
+---@class S3maphorePlaylistEditorList
+---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field displayName fun(id: string): string
+---@field first fun(): string? The first playlist of the category on show.
+---@field reveal fun(id: string) Shows the category a playlist is in.
+
+---@class S3maphorePlaylistEditorContext
+---@field session S3maphorePlaylistEditorSession
+---@field changed fun() The working copy changed; the header may have something new to say.
+---@field rebuild fun() Draws the page and the header again.
+---@field rebuildList fun()
+---@field refocus fun(layout: openmw.ui.Layout) Moves keyboard focus, when the player is using it.
+---@field select fun(id: string)
+---@field startNew fun()
+
+---@class S3maphorePlaylistEditorSelectorOptions
+---@field events table<string, openmw.async.Callback>?
+---@field items string[]
+---@field name string
+---@field onSelect fun(index: integer)
+---@field selected integer
+
+---@class S3maphorePlaylistEditorLineOptions
+---@field centered boolean?
+---@field children openmw.ui.LayoutOrElement[]
+---@field name string
+---@field width number
+
+---@class S3maphorePlaylistEditorSheet
+---@field build fun(options: S3maphorePlaylistEditorSheetOptions): openmw.ui.Layout
+---@field close fun() Ends the card opened last.
+---@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean)
+---@field open fun(indent?: number, lineGap?: number) Starts a card around what comes next.
+---@field width fun(): number The width a line has inside the cards that are open.
+
+---@class S3maphorePlaylistEditorOpenCard
+---@field gap number What the lines around it go back to when it closes, as with `left` and `width`.
+---@field left number
+---@field top number
+---@field width number
+
+---@class S3maphorePlaylistEditorSheetOptions
+---@field name string
+---@field offset number
+---@field onScroll fun(offset: number)
+
+---@class S3maphorePriorityTier
+---@field label string
+---@field name string Its name in PlaylistPriority.
+---@field value number
+
+---@class S3maphorePriorityScale
+---@field shift fun(priority: number, by: number): number?
+---@field split fun(priority: number): S3maphorePriorityTier, number
+---@field tiers fun(category?: string): S3maphorePriorityTier[]
+
+---@class S3maphorePlaylistEditorActionOptions
+---@field enabled boolean?
+---@field label string
+---@field name string
+---@field onActivate fun()
+---@field tone string?
+
+---@class S3maphorePlaylistEditorTextFieldOptions
+---@field centered boolean? Whether the reason is centered in its width.
+---@field name string
+---@field onChange fun(text: string): string? Returns why the text cannot be used.
+---@field problem string? The reason to start with.
+---@field problemWidth number
+---@field value string
+---@field width number
+
+---@class S3maphorePlaylistEditorDialogAction
+---@field label string
+---@field name string
+---@field onActivate fun()?
+---@field tone string?
+
+---@class S3maphorePlaylistEditorDialogOptions
+---@field actions S3maphorePlaylistEditorDialogAction[]
+---@field body string[] One entry a line.
+---@field title string
 
 ---@class MusicManager
 ---@field Rules PlaylistRules
