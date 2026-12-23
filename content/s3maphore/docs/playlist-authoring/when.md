@@ -56,6 +56,9 @@ When.cellNameMatch { allowed = { 'vivec' }, disallowed = { 'sewer' } }
 When.timeOfDay(20, 4)
 When.journal { a1_1_findspymaster = { min = 1, max = 14 } }
 When.fightingVampires()
+When.nearObject({ 'a_siltstrider' }, 1500)
+When.tilesetShare(Tilesets.Dwemer, 0.5)
+When.peopleNearby(5, 1000)
 ```
 
 Names are compared in lower case, however you write them. A name set to `false` is a mistake: put what must not match in `When.isNot`.

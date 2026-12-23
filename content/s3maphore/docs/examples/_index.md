@@ -15,6 +15,7 @@ Examples are starting points, not substitutes for the API reference. Read the [P
 
 - [Contextual Combat Playlist](@/s3maphore/docs/examples/combat-playlist.md) — target types and reusable combat lookup data.
 - [Presence-Based Playlist](@/s3maphore/docs/examples/presence-based-playlist.md) — object records, types, and content files.
+- [Music Near Things](@/s3maphore/docs/examples/near-objects.md) — objects and people within a distance, and what a place is built from.
 - [Compound Context Playlist](@/s3maphore/docs/examples/compound-context.md) — combine several state and rule predicates.
 - [Fallback and Priority](@/s3maphore/docs/examples/fallback-and-priority.md) — priority ordering and fallback selection.
 - [Interface Control](@/s3maphore/docs/examples/interface-control.md) — register, inspect, and observe playback externally.

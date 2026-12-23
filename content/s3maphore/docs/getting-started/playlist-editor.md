@@ -47,7 +47,7 @@ The **Enabled** button under a playlist's name switches it off, and then says **
 
 A playlist plays when its rules are true. Each rule has a frame, and a group's frame goes around everything in the group. Click a rule to open it, change its values, turn it into its opposite, replace it or remove it.
 
-**+ Rule** adds one from a list, sorted by the question it answers: where you are, when it is, who you are fighting, and how you are doing. **Choose** lists what the game knows, such as its regions, quests and factions, and **Use where I am now** fills in the place you are standing in.
+**+ Rule** adds one from a list, sorted by the question it answers: where you are, when it is, who you are fighting, and how you are doing. **Choose** lists what the game knows, such as its regions, quests and factions, and **Use where I am now** fills in the place you are standing in. For a rule about an object near you, **Use what I am looking at** fills in what is in the middle of the screen.
 
 **+ Group** adds a set of rules of its own, so you can say "in a Dwemer ruin, and either at night or while fighting". Click a group to choose whether it needs all of its rules or just one.
 
