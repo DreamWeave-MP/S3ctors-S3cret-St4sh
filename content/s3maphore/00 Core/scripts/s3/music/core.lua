@@ -223,10 +223,6 @@ Stingers.connect {
 }
 
 StateMachine:state('update_playlist_state', function(dt)
-  -- When sound is enabled, check silence before doing state work.
-  -- When sound is disabled, skip the check entirely and proceed to state update.
-  if IsSoundEnabled and SilenceManager:silenceActive() then return end
-
   --- Explicitly advance the generator on each round-robin cycle to improve distribution
   randomGen.int()
 
@@ -319,7 +315,11 @@ local function realResolvePlaylist()
   -- silence on purpose.
   if
     newPlaylist
-    and (newPlaylist.silent or newPlaylist.interruptMode == MusicManager.INTERRUPT.Override)
+    and (
+      newPlaylist.silent
+      or newPlaylist.atMarker
+      or newPlaylist.interruptMode == MusicManager.INTERRUPT.Override
+    )
   then
     SilenceManager.time = 0
   end
@@ -473,6 +473,11 @@ StateMachine:state('handle_playback', function()
 
   if waitingOnPresence or Stingers.isReplacing() then return end
 
+  -- The world is still watched in a silence, for a playlist that starts at once would end it.
+  if IsSoundEnabled and not MusicManager.forceSkip and SilenceManager:silenceActive() then
+    return
+  end
+
   local musicPlaying = IsMusicPlaying()
 
   -- Resolver flagged a new playlist this tick
@@ -521,11 +526,6 @@ StateMachine:state('handle_playback', function()
   local pickNewTrack = not musicPlaying or MusicManager.forceSkip
 
   if not pickNewTrack then return end
-
-  -- A track can end on this state's turn, before the other has seen that silence is due.
-  if IsSoundEnabled and not MusicManager.forceSkip and SilenceManager:silenceActive() then
-    return
-  end
 
   MusicManager.forceSkip = false
 
