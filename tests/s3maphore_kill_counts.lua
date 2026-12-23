@@ -16,24 +16,6 @@ package.path = table.concat({
 
 local boot = require('support.s3maphoreCore').boot
 
--- The rules as they are shipped, asking the state of the game that is started below.
-local function noStat() end
-package.loaded['openmw.interfaces'] = {}
-package.loaded['openmw.core'] = { magic = { EFFECT_TYPE = {} } }
-package.loaded['openmw.nearby'] = { actors = {} }
-package.loaded['openmw.self'] = {
-  type = { quests = function() return {} end, stats = { level = noStat } },
-}
-package.loaded['openmw.types'] = {
-  Actor = { stats = { level = noStat } },
-  Creature = {},
-  NPC = { stats = { dynamic = {} } },
-}
-package.loaded['scripts.s3.music.playlistState'] = setmetatable({}, {
-  __index = function(_, key) return package.loaded['scripts.s3.music.playlistState'][key] end,
-})
-local PlaylistRules = require 'scripts.s3.music.playlistRules'
-
 local Playlists = {
   ['playlists/a.lua'] = [[return { { id = 'Explore', priority = 1000,
     tracks = { 'music/explore.mp3' }, isValidCallback = function() return true end } }]],
@@ -44,11 +26,11 @@ local Playlists = {
 local game = boot {
   plays = true,
   playlists = Playlists,
-  modules = { ['scripts.s3.music.playlistRules'] = PlaylistRules },
+  rules = true,
 }
 game.start()
 local PlaylistState = require 'scripts.s3.music.playlistState'
-local killCount = PlaylistRules.rules.killCount
+local killCount = require('scripts.s3.music.playlistRules').rules.killCount
 
 assert(not killCount { mudcrab = {} }, 'none died')
 assert(killCount { mudcrab = { max = 0 } }, 'which can be asked for')

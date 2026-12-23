@@ -28,24 +28,6 @@ local function assertEqual(actual, expected, message)
   )
 end
 
--- The rules as they are shipped, asking the state of whichever game was started last.
-local function noStat() end
-package.loaded['openmw.interfaces'] = {}
-package.loaded['openmw.core'] = { magic = { EFFECT_TYPE = {} } }
-package.loaded['openmw.nearby'] = { actors = {} }
-package.loaded['openmw.self'] = {
-  type = { quests = function() return {} end, stats = { level = noStat } },
-}
-package.loaded['openmw.types'] = {
-  Actor = { stats = { level = noStat } },
-  Creature = {},
-  NPC = { stats = { dynamic = {} } },
-}
-package.loaded['scripts.s3.music.playlistState'] = setmetatable({}, {
-  __index = function(_, key) return package.loaded['scripts.s3.music.playlistState'][key] end,
-})
-local PlaylistRules = require 'scripts.s3.music.playlistRules'
-
 local Explore = [[return { { id = 'Explore', priority = 1000, tracks = { 'music/explore.mp3' },
   isValidCallback = function() return true end } }]]
 
@@ -69,7 +51,7 @@ local function start(playlists, variables)
   local game = boot {
     plays = true,
     playlists = playlists,
-    modules = { ['scripts.s3.music.playlistRules'] = PlaylistRules },
+    rules = true,
   }
 
   game.reads, game.news = 0, 0
@@ -103,7 +85,7 @@ local function start(playlists, variables)
         game.script.eventHandlers.S3maphoreGlobalVariables(arrived[index])
       end
 
-      local events = game.globalEvents()
+      local events = game.globalEvents
       for index = #events, 1, -1 do
         if events[index].name == 'S3maphoreWatchGlobalVariables' then
           local request = table.remove(events, index).data
@@ -186,7 +168,7 @@ local function testFractions()
   assertEqual(game.music.track, 'music/explore.mp3', 'another fraction')
   variables.share = -5
   game.frames(60)
-  local rules = PlaylistRules.rules
+  local rules = require('scripts.s3.music.playlistRules').rules
   assert(rules.globalVariable { SHARE = { max = 0 } }, 'below zero, with no lower end')
   assert(rules.globalVariable { Other = 1, Share = -5 }, 'any one of them is enough')
   assert(not rules.globalVariable { Share = { min = -4 } }, 'out of range')

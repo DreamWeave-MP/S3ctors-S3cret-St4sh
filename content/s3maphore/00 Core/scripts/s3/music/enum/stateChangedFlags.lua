@@ -5,6 +5,7 @@ local StateChangedFlags = {
   MOVEMENT = 2,
   SPELL_SCHOOL = 4,
   STANCE = 8,
+  PLACE = 16,
   GLOBAL = 64,
   KILLS = 256,
 }

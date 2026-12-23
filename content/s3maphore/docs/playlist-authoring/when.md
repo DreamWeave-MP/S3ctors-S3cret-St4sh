@@ -54,6 +54,7 @@ When.combatTargetExact { 'ordinator', 'high ordinator' }
 When.combatTargetExact { ['ordinator'] = true, ['high ordinator'] = true }
 When.cellNameMatch { allowed = { 'vivec' }, disallowed = { 'sewer' } }
 When.timeOfDay(20, 4)
+When.musicMarker { 'Balmora' }
 When.journal { a1_1_findspymaster = { min = 1, max = 14 } }
 When.globalVariable { MyMod_Mood = 3 }
 When.fightingVampires()
@@ -69,7 +70,7 @@ There is also one for each of these fields of the [PlaylistState](@/s3maphore/do
 
 | Kind | Fields | Written as |
 | --- | --- | --- |
-| Yes or no | `cellIsExterior`, `cellIsWilderness`, `cellHasWater`, `cellHasHostileActors`, `areaHasHostileActors`, `isInCombat`, `isExploring` | `When.isInCombat()`, `When.isInCombat(false)` |
+| Yes or no | `cellIsExterior`, `cellIsWilderness`, `cellHasWater`, `cellHasHostileActors`, `areaHasHostileActors`, `atMarkerCenter`, `isInCombat`, `isExploring` | `When.isInCombat()`, `When.isInCombat(false)` |
 | A number | `normalizedHealth`, `normalizedMagicka`, `normalizedFatigue`, `objectCount`, `cellWaterLevel` | `When.normalizedHealth('<', 0.5)` |
 | One of a few | `playlistTimeOfDay`, `movementMode`, `selectedSpellSchool` | `When.movementMode 'sneaking'` |
 

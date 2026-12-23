@@ -68,6 +68,17 @@ add('Where', 'rule', {
   { id = 'exteriorGrid', arguments = { 'grids' }, here = 'grid' },
 })
 
+add('Where', 'rule', {
+  {
+    id = 'musicMarker',
+    arguments = { 'nameSet' },
+    here = 'marker',
+    options = 'MusicMarker',
+    titled = true,
+  },
+})
+add('Where', 'state', { { id = 'atMarkerCenter', valueType = 'boolean' } })
+
 add('When', 'rule', { { id = 'timeOfDay', arguments = { 'hour', 'hour' } } })
 add('When', 'state', {
   {

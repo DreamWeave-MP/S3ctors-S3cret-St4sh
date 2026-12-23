@@ -3,6 +3,7 @@
 
 ---One sentence on whether the open playlist plays at this moment, and if not, what it is waiting for.
 
+local Borrowing = require 'scripts.s3.music.borrowing'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local ConditionTree = require 'scripts.s3.music.playlistEditor.conditionTree'
 local MusicManager = require 'scripts.s3.music.musicManager'
@@ -12,7 +13,7 @@ local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local Text = require 'scripts.s3.music.text'
 
-local MathHuge, TableConcat, next, pcall = math.huge, table.concat, next, pcall
+local MathHuge, TableConcat, pcall = math.huge, table.concat, pcall
 
 ---@type S3maphorePlayback
 local Playback = {
@@ -93,13 +94,11 @@ function RightNow.describe(session, never)
   if not MusicSettings.MusicEnabled then return 'Idle', Text 'WhyMusicOff' end
 
   local playlist = MusicManager.registeredPlaylists[id]
-  if
-    not playlist
-    or not playlist.active
-    or next(playlist.tracks) == nil
-    or not PlaylistSets.allows(id)
-  then
+  if not playlist or not playlist.active or not PlaylistSets.allows(id) then
     return 'Idle', session.dirty() and Text 'WhyNotSaved' or nil
+  end
+  if not Borrowing.hasSongs(playlist) then
+    return 'Idle', Text(session.dirty() and 'WhyNotSaved' or 'WhyNothingToBorrow')
   end
   if playlist.priority == MathHuge then return 'Idle', Text 'WhyBorrowedOnly' end
 
