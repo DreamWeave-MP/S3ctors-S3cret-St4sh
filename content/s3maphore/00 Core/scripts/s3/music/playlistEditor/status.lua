@@ -7,6 +7,7 @@ local Catalog = require 'scripts.s3.music.playlistCatalog'
 local ConditionTree = require 'scripts.s3.music.playlistEditor.conditionTree'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local Text = require 'scripts.s3.music.text'
+local borrowsAlways = require 'scripts.s3.music.borrowsAlways'
 local vfs = require 'openmw.vfs'
 
 local MathHuge = math.huge
@@ -27,7 +28,7 @@ end
 ---@return boolean
 local function borrows(properties)
   local fallback = properties.fallback
-  return fallback ~= nil and (#(fallback.playlists or {}) > 0 or #(fallback.tracks or {}) > 0)
+  return borrowsAlways(properties) or fallback ~= nil and #(fallback.tracks or {}) > 0
 end
 
 ---@param session S3maphorePlaylistEditorSession

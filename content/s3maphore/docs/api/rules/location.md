@@ -100,6 +100,27 @@ end
 
 This example matches 08:00 through 17:59. A lower bound later than the upper bound crosses midnight: `timeOfDay(20, 6)` matches 20:00 through 05:59.
 
+## `musicMarker`
+
+{{ api_signature(value="Playback.rules.musicMarker(names) -> boolean") }}
+
+Returns `true` near a [music marker](@/s3maphore/docs/getting-started/music-markers.md) whose Name is a key with value `true` in `names`. Where several markers reach the player, only the smallest counts, and of those the nearest.
+
+```lua
+condition = When.musicMarker { 'Balmora', 'Pelagiad' }
+```
+
+With `Playback.rules` the keys must be lowercase. For the inner half of a marker, add the state `atMarkerCenter`, and for the outer half its opposite:
+
+```lua
+condition = When.all {
+    When.musicMarker { 'Balmora' },
+    When.atMarkerCenter(false),
+}
+```
+
+A `condition` that names a marker nobody has is listed under **Problems** in the playlist window. An `isValidCallback` cannot be checked.
+
 ## `exteriorGrid`
 
 {{ api_signature(value="Playback.rules.exteriorGrid(gridRules) -> boolean") }}

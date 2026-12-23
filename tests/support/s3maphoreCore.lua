@@ -30,6 +30,9 @@ end
 ---@field modules? table<string, any> Stand-ins that replace the usual ones.
 ---@field missing? table<string, true> Music that is not installed.
 ---@field yaml? table<string, table> What each YAML file holds, by path.
+---@field activators? { id: string, name: string, model: string? }[]
+---@field music? string[] What is in the music folder.
+---@field rules? boolean Whether the rules are the real ones, or there are none.
 ---@field plays? boolean Whether tracks play until game.endTrack, and events sent to the player arrive.
 
 ---Start S3maphore's player script.
@@ -53,13 +56,14 @@ local function bootCore(options)
   }
 
   local stat = function() return { base = 1, current = 1, modified = 1 } end
+  local player = { dead = false }
   local actor = {
     activeEffects = function()
       return { getEffect = function() return { magnitude = 0 } end }
     end,
     getSelectedSpell = noop,
     getStance = function() return 0 end,
-    isDead = function() return false end,
+    isDead = function() return player.dead end,
     isSwimming = function() return false end,
     stats = { dynamic = { health = stat }, level = stat },
   }
@@ -71,8 +75,10 @@ local function bootCore(options)
     controls = {},
     type = {
       isDead = actor.isDead,
+      quests = function() return {} end,
       stats = actor.stats,
     },
+    position = { x = 0, y = 0, z = 0 },
     sendEvent = function(_, name, data)
       localEvents[#localEvents + 1] = { name = name, data = data }
     end,
@@ -126,6 +132,7 @@ local function bootCore(options)
         return clock.real
       end,
       magic = { EFFECT_TYPE = { Levitate = 'levitate' } },
+      getSimulationTime = function() return clock.real end,
       quit = noop,
       sendGlobalEvent = function(name, data)
         globalEvents[#globalEvents + 1] = { name = name, data = data }
@@ -160,7 +167,12 @@ local function bootCore(options)
         return makeSection(sections[name])
       end,
     },
-    ['openmw.types'] = { Actor = actor },
+    ['openmw.types'] = {
+      Activator = { records = options.activators or {} },
+      Actor = actor,
+      Creature = { records = {} },
+      NPC = { objectIsInstance = noop, records = {}, stats = actor.stats },
+    },
     ['openmw.util'] = {
       bitAnd = Bit.band,
       bitXor = Bit.bxor,
@@ -185,11 +197,12 @@ local function bootCore(options)
         }
       end,
       pathsWithPrefix = function(prefix)
-        local index = 0
+        local index, paths = 0, prefix == 'playlists/' and files or options.music or {}
         return function()
-          if prefix ~= 'playlists/' then return end
-          index = index + 1
-          return files[index]
+          repeat
+            index = index + 1
+          until not paths[index] or paths[index]:sub(1, #prefix) == prefix
+          return paths[index]
         end
       end,
     },
@@ -225,6 +238,7 @@ local function bootCore(options)
     },
     ['scripts.s3.spellUtil'] = {},
   }
+  if options.rules then modules['scripts.s3.music.playlistRules'] = nil end
   for name, module in next, options.modules or {} do
     modules[name] = module
   end
@@ -240,8 +254,10 @@ local function bootCore(options)
 
   local game = {
     clock = clock,
+    globalEvents = globalEvents,
     held = held,
     sections = sections,
+    player = player,
     triggers = triggers,
     log = log,
     messages = messages,

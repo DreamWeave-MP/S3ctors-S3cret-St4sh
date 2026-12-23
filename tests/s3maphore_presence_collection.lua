@@ -50,6 +50,7 @@ package.preload['openmw.types'] = function() return types end
 package.preload['openmw.core'] = function()
   return {
     quit = function() quitCalled = true end,
+    getRealTime = function() return 1 end,
     getGMST = function(name)
       local values = {
         fFightDispMult = 0,
@@ -161,7 +162,9 @@ local player = {
   position = zeroPosition,
 }
 function player:isValid() return true end
-function player:sendEvent(eventName)
+local globalVariableNews
+function player:sendEvent(eventName, data)
+  if eventName == 'S3maphoreGlobalVariables' then globalVariableNews = data end
   if eventName == 'S3maphoreWeatherChanged' then weatherEvents = weatherEvents + 1 end
 end
 
@@ -542,6 +545,12 @@ assertEqual(
   '',
   'what is no longer watched is gone, even seen from inside'
 )
+staticCollection.eventHandlers.S3maphoreWatchGlobalVariables {
+  player = player,
+  watch = { 'PCKnownWerewolf' },
+}
+staticCollection.engineHandlers.onUpdate(0)
+assertEqual(globalVariableNews.values.PCKnownWerewolf, 0, 'variables are read while paused')
 assertEqual(quitCalled, false, 'presence collection should not quit')
 
 print 'S3maphore presence collection tests passed'

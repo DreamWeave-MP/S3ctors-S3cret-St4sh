@@ -11,6 +11,12 @@ package.path = root
 package.loaded['openmw.types'] = require 'support.recordStores'()
 package.loaded['openmw.core'] = { l10n = require('support.l10n').l10n }
 
+local function watcher()
+  return { watch = function() end }
+end
+package.preload['scripts.s3.music.globalVariables'] = watcher
+package.preload['scripts.s3.music.killCountWatcher'] = watcher
+
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local ConditionRegistry = PlaylistConditions.registry
 

@@ -2,6 +2,7 @@
 
 local Pairs, StrLower = pairs, string.lower
 
+local GlobalVariables = require 'scripts.s3.music.globalVariables'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
 local Placements = require 'scripts.s3.music.placements'
 local gameSelf = require 'openmw.self'
@@ -22,6 +23,7 @@ local PlaylistState = {
   cellHasHostileActors = false,
   areaHasHostileActors = false,
   killCounts = {},
+  globalVariables = GlobalVariables.values,
   objectCount = 0,
   cellId = '',
   cellWaterLevel = nil,
@@ -30,6 +32,9 @@ local PlaylistState = {
   isExploring = true,
   isInCombat = false,
   selectedSpellSchool = nil,
+  musicPlace = nil,
+  musicPlaceSince = nil,
+  atMarkerCenter = false,
 }
 
 -- Cached cell grid for updateCellMetadata, avoids creating new table objects each call
@@ -96,6 +101,7 @@ do
   local pairs = pairs
   local SendEvent, StorageGet = gameSelf.sendEvent, presenceSection.get
   local PresenceUpdatedData = { cellId = '', generation = 0 }
+  local killCountsKnown = false
 
   presenceSection:subscribe(async:callback(function(_, key)
     if key == gameSelf.id then
@@ -110,6 +116,12 @@ do
 
       PlaylistState.nearestRegion = presence.nearestRegion or thisCell.region
 
+      -- A save brings its counts before this script can hear of them.
+      if not killCountsKnown then
+        killCountsKnown = true
+        PlaylistState.killCounts = StorageGet(presenceSection, 'GlobalKillCounts') or {}
+      end
+
       CurrentPresence = presence
       Placements.set(presence.placements)
       refreshObjectPresenceScope(MusicSettings.ScanAdjacentExteriorCells ~= false)
@@ -120,6 +132,7 @@ do
       PresenceUpdatedData.generation = presence.generation
       SendEvent(gameSelf, 'S3maphoreCellPresenceUpdated', PresenceUpdatedData)
     elseif key == 'GlobalKillCounts' then
+      killCountsKnown = true
       PlaylistState.killCounts = StorageGet(presenceSection, key)
     end
   end))

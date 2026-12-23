@@ -92,6 +92,17 @@ add('Where', 'rule', {
   },
 })
 
+add('Where', 'rule', {
+  {
+    id = 'musicMarker',
+    arguments = { 'nameSet' },
+    here = 'marker',
+    options = 'MusicMarker',
+    titled = true,
+  },
+})
+add('Where', 'state', { { id = 'atMarkerCenter', valueType = 'boolean' } })
+
 add('When', 'rule', { { id = 'timeOfDay', arguments = { 'hour', 'hour' } } })
 add('When', 'state', {
   {
@@ -110,6 +121,10 @@ add('When', 'rule', {
     options = 'Weather',
   },
   { id = 'journal', arguments = { 'ranges' }, options = 'Quest' },
+})
+add('When', 'rule', {
+  { id = 'globalVariable', arguments = { 'ranges' }, exact = true, options = 'GlobalVariable' },
+  { id = 'killCount', arguments = { 'ranges' }, options = 'Actor' },
 })
 
 add('Fighting', 'state', { { id = 'isInCombat', valueType = 'boolean' } })

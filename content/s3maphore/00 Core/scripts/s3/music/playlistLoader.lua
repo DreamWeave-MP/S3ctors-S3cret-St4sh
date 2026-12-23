@@ -203,9 +203,11 @@ local function playlistCoroutineLoader()
     end
   end
 
+  local lastFile = LoadProgress.currentFile
   for index = 1, #PlaylistSources do
     loadPlaylistSource(PlaylistSources[index])
   end
+  LoadProgress.currentFile = lastFile
 end
 
 -- Create the coroutine

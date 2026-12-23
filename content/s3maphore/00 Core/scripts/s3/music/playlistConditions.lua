@@ -338,6 +338,24 @@ local function native(value, kind)
   return result
 end
 
+---A rule takes one range for a name. One that has several for it is as good as a rule for each.
+---@param node S3maphoreConditionNode
+---@return S3maphoreConditionNode? either Nil when no name has more than one.
+local function separated(node)
+  if ConditionRegistry.rules[node.id].arguments[1] ~= 'ranges' then return end
+
+  local rules, timesSeen = {}, {}
+  for i = 1, #node.args[1] do
+    local entry = node.args[1][i]
+    local times = (timesSeen[entry.name] or 0) + 1
+    timesSeen[entry.name] = times
+    rules[times] = rules[times] or { args = { {} }, id = node.id, kind = 'rule' }
+    local entries = rules[times].args[1]
+    entries[#entries + 1] = entry
+  end
+  if rules[2] then return { children = rules, kind = 'or' } end
+end
+
 local Comparisons = { eq = '==', ge = '>=', gt = '>', le = '<=', lt = '<', ne = '~=' }
 
 ---The items of a table over as many lines as there are.
@@ -398,6 +416,8 @@ function PlaylistConditions.source(node, indent)
     return 'When.' .. node.id .. '(' .. value .. ')'
   end
   assert(node.kind == 'rule', 'The code of a playlist file cannot be written out')
+  local either = separated(node)
+  if either then return PlaylistConditions.source(either, indent) end
 
   local kinds, args = ConditionRegistry.rules[node.id].arguments, {}
   for i = 1, #kinds do
@@ -435,6 +455,9 @@ local function generate(ast)
         .. lua(node.value)
         .. ')'
     end
+    local either = separated(node)
+    if either then return expression(either) end
+
     local args, spec = {}, ConditionRegistry.rules[node.id]
     for i = 1, #node.args do
       local arg = node.args[i]
