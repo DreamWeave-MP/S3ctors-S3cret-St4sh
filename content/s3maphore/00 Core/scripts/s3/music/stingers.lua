@@ -306,8 +306,8 @@ end
 
 ---@return S3maphoreStingersSave
 function Stingers.save()
-  -- Saved before the player was anywhere, there is nothing to say of any place.
-  return { places = ready and places or nil }
+  -- Saved before the player was anywhere, there is only what the last save said of any place.
+  return { places = (ready or wasSaved) and places or nil }
 end
 
 ---@param data? S3maphoreStingersSave

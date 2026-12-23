@@ -191,6 +191,7 @@ local function testDiscovery()
   assert(not places['balmora, guild of mages'] and not places[''], 'houses are of their town')
 
   local again = play(StrFormat('%s, %s', Score, stinger 'discovery'), { save = saved(world) })
+  assert(saved(again).stingers.places.balmora, 'a save made while the music loads forgets nothing')
   again.game.start()
   again.enter 'Balmora'
   assertEqual(again.heard(), '', 'found in the save')
