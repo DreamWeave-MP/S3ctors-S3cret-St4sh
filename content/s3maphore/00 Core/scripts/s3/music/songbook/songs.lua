@@ -5,6 +5,7 @@
 
 local vfs = require 'openmw.vfs'
 
+local Conditions = require 'scripts.s3.music.songbook.conditions'
 local Names = require 'scripts.s3.music.songbook.names'
 local SongbookText = require 'scripts.s3.music.songbook.text'
 local Text = require 'scripts.s3.music.text'
@@ -36,21 +37,24 @@ end
 ---Take in a credit such as "Artist: Jeremy Soule".
 ---@param entry S3maphoreSongbookEntry
 ---@param details S3maphoreDetails
+---@param lines table<string, integer> The line each credit is on.
 ---@param report S3maphoreSongbookReport
 ---@return boolean? isCredit Nil when the key is another one.
 ---@return boolean? ok
-function SongbookSongs.readCredit(entry, details, report)
+function SongbookSongs.readCredit(entry, details, lines, report)
   local field = Credits[Names.key(entry.key or '')]
   if not field then return end
 
-  -- A long description can go on over several lines.
-  local text = entry.text
-  for index = 1, #entry.entries do
-    local more = entry.entries[index]
-    if more.text and more.isItem then
-      text = text and StrFormat('%s %s', text, more.text) or more.text
-    end
+  if lines[field] then
+    report(entry.line, Text('SongbookTwice', { first = lines[field], key = entry.key }))
+    return true, false
   end
+  lines[field] = entry.line
+
+  local text = SongbookText.prose(entry)
+  -- Only a description is long enough to go on with a line that looks like a key.
+  if field ~= 'description' and not Conditions.noOthers(entry, report) then return true, false end
+
   local value = field == 'year' and ToNumber(text) or field ~= 'year' and text or nil
   if value then
     details[field] = value
@@ -66,7 +70,7 @@ end
 
 ---@param path string
 ---@return string[] tracks
----@return boolean isFile
+---@return boolean isFile It names one file, which may not be there.
 local function find(path)
   if StrFind(path, '*', 1, true) then
     local folder = StrLower(StrMatch(path, '^[^*]*'))
@@ -99,6 +103,49 @@ local function pathOf(written)
   return StrLower(path) == 'music' and 'music/' or musicUtil.trackPath(path)
 end
 
+---@param text string
+---@return string[] tracks
+---@return boolean isFile
+---@return boolean isThere
+local function songsOf(text)
+  local tracks, isFile = find(pathOf(text))
+  return tracks, isFile, #tracks > 0 and (not isFile or FileExists(tracks[1]))
+end
+
+---What a line names: one song or folder, which can have commas in its name, or several.
+---@param value S3maphoreSongbookValue
+---@return S3maphoreSongbookValue[]
+local function parts(value)
+  local _, _, isThere = songsOf(value.text)
+  local several = not isThere
+      and SongbookText.values {
+        entries = {},
+        line = value.line,
+        quoted = value.quoted,
+        text = value.text,
+      }
+    or {}
+  return #several > 1 and several or { value }
+end
+
+---The tracks a line names, for a playlist to borrow. One that is not there is reported.
+---@param value S3maphoreSongbookValue
+---@param report S3maphoreSongbookReport
+---@return string[]? tracks Nil when it names neither a file nor a folder with a *.
+function SongbookSongs.borrowed(value, report)
+  if not StrFind(value.text, '*', 1, true) and not musicUtil.isTrack(value.text) then return end
+
+  local result, songs = {}, parts(value)
+  for index = 1, #songs do
+    local tracks, _, isThere = songsOf(songs[index].text)
+    if not isThere then report(value.line, Text('SongbookNoSong', { song = songs[index].text })) end
+    for position = 1, #tracks do
+      result[#result + 1] = tracks[position]
+    end
+  end
+  return result
+end
+
 ---@param entry S3maphoreSongbookEntry
 ---@param songs table<string, S3maphoreDetails> What is said of each song, by path.
 ---@param report S3maphoreSongbookReport
@@ -110,17 +157,15 @@ function SongbookSongs.read(entry, songs, report)
   ---@param below? S3maphoreSongbookEntry[] The credits under it.
   ---@return nil
   local function add(value, below)
-    local tracks, isFile = find(pathOf(value.text))
-    if #tracks == 0 or isFile and not FileExists(tracks[1]) then
-      report(value.line, Text('SongbookNoSong', { song = value.text }))
-    end
+    local tracks, isFile, isThere = songsOf(value.text)
+    if not isThere then report(value.line, Text('SongbookNoSong', { song = value.text })) end
 
-    local details = {}
+    local details, lines = {}, {}
     for index = 1, below and #below or 0 do
       ---@cast below -nil
       local credit = below[index]
       if not credit.inline then
-        local isCredit, isRead = SongbookSongs.readCredit(credit, details, report)
+        local isCredit, isRead = SongbookSongs.readCredit(credit, details, lines, report)
         if not isCredit then
           report(
             credit.line,
@@ -134,6 +179,11 @@ function SongbookSongs.read(entry, songs, report)
       end
     end
 
+    if details.title and #tracks > 1 then
+      report(lines.title, Text('SongbookTitleOfSeveral', { song = value.text }))
+      details.title = nil
+    end
+
     for index = 1, #tracks do
       local track = tracks[index]
       local key = StrLower(track)
@@ -144,7 +194,7 @@ function SongbookSongs.read(entry, songs, report)
         if Next(details) ~= nil then
           songs[track] = songs[track] or {}
           for field, detail in Next, details do
-            if #tracks == 1 or field ~= 'title' then songs[track][field] = detail end
+            songs[track][field] = detail
           end
         end
       end
@@ -152,10 +202,9 @@ function SongbookSongs.read(entry, songs, report)
   end
 
   local isListed = entry.text ~= nil or entry.list ~= nil
-  local values = SongbookText.values(
-    { entries = {}, line = entry.line, list = entry.list, text = entry.text },
-    true
-  )
+  local values = entry.list
+    or entry.text and parts { line = entry.line, quoted = entry.quoted, text = entry.text }
+    or {}
   for index = 1, #values do
     add(values[index])
   end
@@ -168,7 +217,11 @@ function SongbookSongs.read(entry, songs, report)
       end
       isListed = true
     elseif item.isItem and item.text then
-      add({ line = item.line, text = item.text }, item.entries)
+      local value = { line = item.line, quoted = item.quoted, text = item.text }
+      values = #item.entries == 0 and parts(value) or { value }
+      for position = 1, #values do
+        add(values[position], item.entries)
+      end
       isListed = true
     elseif item.key then
       report(item.line, Text('SongbookMisplaced', { inside = entry.key, key = item.key }))

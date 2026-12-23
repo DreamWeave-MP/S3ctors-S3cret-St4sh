@@ -14,7 +14,6 @@ local Registry = require 'scripts.s3.music.playlistConditions.registry'
 local SongbookText = require 'scripts.s3.music.songbook.text'
 local Songs = require 'scripts.s3.music.songbook.songs'
 local Text = require 'scripts.s3.music.text'
-local musicUtil = require 'scripts.s3.music.util'
 local tierOf = require 'scripts.s3.music.playlistTier'
 
 local StrGsub, StrLower, StrMatch, ToNumber = string.gsub, string.lower, string.match, tonumber
@@ -144,15 +143,20 @@ local Fields = {
   end,
 
   borrow = function(entry, sheet, report)
-    local values = SongbookText.values(entry, true)
+    local values = SongbookText.values(entry, 'all')
     if #values == 0 then return Conditions.refuse(entry, report, 'SongbookTakesPlaylists') end
     for index = 1, #values do
-      local name = values[index].text
-      local kind = musicUtil.isTrack(name) and 'tracks' or 'playlists'
-      sheet.fallback[kind] = sheet.fallback[kind] or {}
-      sheet.fallback[kind][#sheet.fallback[kind] + 1] = name
+      local tracks = Songs.borrowed(values[index], report)
+      local kind = tracks and 'tracks' or 'playlists'
+      local lenders = sheet.fallback[kind] or {}
+      sheet.fallback[kind] = lenders
+
+      tracks = tracks or { values[index].text }
+      for position = 1, #tracks do
+        lenders[#lenders + 1] = tracks[position]
+      end
     end
-    return true
+    return Conditions.noOthers(entry, report)
   end,
 
   borrowChance = function(entry, sheet, report)
@@ -220,16 +224,28 @@ local HasLines = { borrow = true, songs = true, when = true }
 
 ---Whether the condition can only be true while fighting, or only while not.
 ---@param node S3maphoreConditionNode
+---@param isOpposite? boolean Whether it is what must not be true.
 ---@return boolean? inCombat Nil when it does not say.
-local function combatOf(node)
-  if node.kind == 'state' and node.id == 'isInCombat' and node.op == 'eq' then
-    return node.value == true
+local function combatOf(node, isOpposite)
+  if node.child then return combatOf(node.child, not isOpposite) end
+  if node.kind == 'state' and (node.id == 'isInCombat' or node.id == 'isExploring') then
+    local isTrue = (node.value == (node.op == 'eq')) ~= (isOpposite == true)
+    return isTrue == (node.id == 'isInCombat')
   end
-  if node.kind == 'rule' and Registry.rules[node.id].question == 'Fighting' then return true end
-  for index = 1, node.kind == 'and' and #node.children or 0 do
-    local inCombat = combatOf(node.children[index])
-    if inCombat ~= nil then return inCombat end
+  if node.kind == 'rule' and Registry.rules[node.id].question == 'Fighting' and not isOpposite then
+    return true
   end
+
+  -- One of them is enough where all have to be true. Where any will do, they have to agree.
+  local children, needsAll = node.children or {}, (node.kind == 'and') ~= (isOpposite == true)
+  local agreed
+  for index = 1, #children do
+    local inCombat = combatOf(children[index], isOpposite)
+    if needsAll and inCombat ~= nil then return inCombat end
+    if not needsAll and (inCombat == nil or index > 1 and inCombat ~= agreed) then return end
+    agreed = inCombat
+  end
+  return agreed
 end
 
 ---@param entries S3maphoreSongbookEntry[]
@@ -245,13 +261,13 @@ local function readPlaylist(entries, report)
     silence = {},
     songs = {},
   }
-  local lines, ok = {}, true
+  local lines, creditLines, ok = {}, {}, true
 
   for index = 1, #entries do
     local entry = entries[index]
     local key = Names.key(entry.key)
     local field = FieldByKey[key]
-    local isCredit, isRead = Songs.readCredit(entry, sheet.details, report)
+    local isCredit, isRead = Songs.readCredit(entry, sheet.details, creditLines, report)
     if isCredit then
       isRead = isRead == true
     elseif not field then
@@ -317,18 +333,33 @@ function SongbookReader.read(text, report)
 
   -- Each name is the start of another playlist.
   local parts, part, isNamed, isClear = {}, {}, false, #unclear == 0
+
+  ---@param entry S3maphoreSongbookEntry
+  ---@return nil
+  local function add(entry)
+    if not entry.key then
+      report(entry.line, Text('SongbookUnclear', { text = entry.text or entry.written or '-' }))
+      isClear = false
+      return
+    end
+
+    local isName = FieldByKey[Names.key(entry.key)] == 'name'
+    if isName and isNamed then
+      parts[#parts + 1], part = part, {}
+    end
+    isNamed = isNamed or isName
+    part[#part + 1] = entry
+  end
+
   for index = 1, #root.entries do
     local entry = root.entries[index]
-    if entry.key then
-      local isName = FieldByKey[Names.key(entry.key)] == 'name'
-      if isName and isNamed then
-        parts[#parts + 1], part = part, {}
+    if entry.isItem and #entry.entries > 0 then
+      -- A dash in front of a key is one too many, and no harm.
+      for position = 1, #entry.entries do
+        add(entry.entries[position])
       end
-      isNamed = isNamed or isName
-      part[#part + 1] = entry
     else
-      report(entry.line, Text('SongbookUnclear', { text = entry.text or '-' }))
-      isClear = false
+      add(entry)
     end
   end
   if #part > 0 then parts[#parts + 1] = part end

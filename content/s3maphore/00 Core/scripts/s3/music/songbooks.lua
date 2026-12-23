@@ -12,8 +12,16 @@ local MetadataRegistry = require 'scripts.s3.music.musicMetadata'
 local Template = require 'scripts.s3.music.songbook.template'
 local Text = require 'scripts.s3.music.text'
 
-local Next, PCall, StrFind, StrFormat, StrGsub, StrLower, StrSub, TableSort =
-  next, pcall, string.find, string.format, string.gsub, string.lower, string.sub, table.sort
+local Next, PCall, StrFind, StrFormat, StrGsub, StrLower, StrMatch, StrSub, TableSort =
+  next,
+  pcall,
+  string.find,
+  string.format,
+  string.gsub,
+  string.lower,
+  string.match,
+  string.sub,
+  table.sort
 
 local Prefix = 's3m_songbook'
 
@@ -62,7 +70,8 @@ local function addDetails(origin, sheet)
     for field, value in Next, details do
       known[field] = value
     end
-    known.title = known.title or MetadataRegistry.getTrackDisplayName(track)
+    -- What the player calls it is theirs to undo.
+    known.title = known.title or StrMatch(track, '([^/\\]+)%.%w+$')
     songs[track] = known
   end
   if Next(songs) == nil and Next(sheet.details) == nil then return end
@@ -70,6 +79,52 @@ local function addDetails(origin, sheet)
   local yaml = MetadataExport(sheet.playlist.id, sheet.details, songs)
   local ok, failure = PCall(MetadataRegistry.loadYamlFile, origin, yaml)
   if not ok then LoadProblems.add(origin, Text 'MetadataUnreadable', failure) end
+end
+
+---Find the playlists that are borrowed from by what their names look like. One that is not there may
+---still come from another source, and is reported once all are.
+---@param result S3maphoreSourcedPlaylist[]
+---@param ids string[] The playlists there are besides these.
+---@return nil
+local function findLenders(result, ids)
+  local Names = require 'scripts.s3.music.songbook.names'
+  local SongbookText = require 'scripts.s3.music.songbook.text'
+  local exact, alike = {}, {}
+
+  ---@param id string
+  ---@return nil
+  local function add(id)
+    local key = Names.key(id)
+    exact[id], alike[key] = id, alike[key] or id
+  end
+  for index = 1, #ids do
+    add(ids[index])
+  end
+  for index = 1, #result do
+    add(result[index].playlist.id)
+  end
+
+  ---@param name string
+  ---@return string?
+  local function find(name) return exact[name] or alike[Names.key(name)] end
+
+  for index = 1, #result do
+    local fallback = result[index].playlist.fallback
+    local lenders, found = fallback and fallback.playlists, {}
+    for position = 1, lenders and #lenders or 0 do
+      ---@cast lenders -nil
+      local name = lenders[position]
+      local names = find(name) and { { text = name } }
+        or SongbookText.values { entries = {}, line = 0, text = name }
+      for part = 1, #names do
+        found[#found + 1] = find(names[part].text) or names[part].text
+      end
+    end
+    if lenders then
+      ---@cast fallback -nil
+      fallback.playlists = found
+    end
+  end
 end
 
 ---@return S3maphoreSourcedPlaylist[]
@@ -108,6 +163,7 @@ local function playlists()
       end
     end
   end
+  findLenders(result, Catalog.ids())
   return result
 end
 

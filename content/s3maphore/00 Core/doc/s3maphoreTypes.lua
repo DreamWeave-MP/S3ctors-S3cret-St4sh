@@ -741,6 +741,7 @@ tes3 = tes3
 ---@field list S3maphoreSongbookValue[]? What it says in [square brackets].
 ---@field quoted boolean?
 ---@field text string? What is after the colon, or the item itself.
+---@field written string? A list in brackets as it stands there.
 
 ---@class S3maphoreSongbookRange
 ---@field isPercent boolean?

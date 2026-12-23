@@ -5,8 +5,15 @@
 ---like YAML, but a tab, a colon in a name or the markup of a book is no mistake, and every entry
 ---knows the line it is on.
 
-local StrFind, StrFormat, StrGsub, StrLower, StrMatch, StrSub, TableRemove =
-  string.find, string.format, string.gsub, string.lower, string.match, string.sub, table.remove
+local StrFind, StrFormat, StrGsub, StrLower, StrMatch, StrSub, TableConcat, TableRemove =
+  string.find,
+  string.format,
+  string.gsub,
+  string.lower,
+  string.match,
+  string.sub,
+  table.concat,
+  table.remove
 
 local BreakTags = { br = true, div = true, p = true }
 local StyleTags = { b = true, center = true, font = true, i = true, img = true, u = true }
@@ -53,8 +60,9 @@ local AmountWords = {
 ---@param text string
 ---@param line integer
 ---@param words? boolean Whether `or` separates too.
+---@param keepsCommas? boolean Whether a comma is part of a name.
 ---@return S3maphoreSongbookValue[]
-local function split(text, line, words)
+local function split(text, line, words, keepsCommas)
   local result, start, position = {}, 1, 1
 
   ---@param finish integer
@@ -70,7 +78,7 @@ local function split(text, line, words)
     local after = words and StrMatch(text, '^%s[oO][rR]%s+(%a*)', position)
     if closing then
       position = closing
-    elseif character == ',' then
+    elseif character == ',' and not keepsCommas then
       add(position - 1)
       start = position + 1
     elseif after and not AmountWords[StrLower(after)] then
@@ -90,7 +98,7 @@ local function setValue(entry, text)
   if text == '' then return end
   local inside = StrMatch(text, '^%[(.*)%]$')
   if inside then
-    entry.list = split(inside, entry.line)
+    entry.list, entry.written = split(inside, entry.line), text
     return
   end
   local value = valueOf(text, entry.line)
@@ -200,18 +208,18 @@ end
 
 ---Everything an entry lists: what is after its colon, and the items under it.
 ---@param entry S3maphoreSongbookEntry
----@param isWhole? boolean Its names can have commas in them.
+---@param keeps? 'commas'|'all' What does not separate names on the line of the key.
 ---@return S3maphoreSongbookValue[]
-function SongbookText.values(entry, isWhole)
+function SongbookText.values(entry, keeps)
   local result = {}
   if entry.list then
     for index = 1, #entry.list do
       result[index] = entry.list[index]
     end
-  elseif entry.text and (isWhole or entry.quoted) then
+  elseif entry.text and (keeps == 'all' or entry.quoted) then
     result[1] = { line = entry.line, quoted = entry.quoted, text = entry.text }
   elseif entry.text then
-    result = split(entry.text, entry.line, true)
+    result = split(entry.text, entry.line, true, keeps == 'commas')
   end
 
   for index = 1, #entry.entries do
@@ -245,6 +253,32 @@ function SongbookText.strays(entry, isSingle)
     end
   end
   return result
+end
+
+---A text that goes on over the lines below its key, whatever is on them.
+---@param entry S3maphoreSongbookEntry
+---@return string?
+function SongbookText.prose(entry)
+  local parts = { entry.text or entry.written }
+
+  ---@param entries S3maphoreSongbookEntry[]
+  ---@return nil
+  local function add(entries)
+    for index = 1, #entries do
+      local child = entries[index]
+      local said = child.text or child.written
+      if child.key and not child.inline then
+        said = StrFormat('%s: %s', child.key, said or '')
+      elseif child.inline then
+        said = nil
+      end
+      parts[#parts + 1] = said
+      add(child.entries)
+    end
+  end
+
+  add(entry.entries)
+  return #parts > 0 and TableConcat(parts, ' ') or nil
 end
 
 ---The entries under one that have a key of their own.

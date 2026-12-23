@@ -74,7 +74,7 @@ function SongbookConditions.yesNo(text) return YesNo[StrLower(text)] end
 ---@param takes string What it takes, as a message.
 ---@return nil
 local function refuse(entry, report, takes)
-  local given = entry.text
+  local given = entry.text or entry.written
   if given then
     report(
       entry.line,
@@ -128,7 +128,7 @@ SongbookConditions.refuse = refuse
 ---@param report S3maphoreSongbookReport
 ---@return string[]?
 local function namesOf(entry, spec, report)
-  local values = SongbookText.values(entry, WholeNames[spec.here])
+  local values = SongbookText.values(entry, WholeNames[spec.here] and 'commas' or nil)
   local first = entry.entries[1]
   local isEmpty = entry.list or first and first.isItem and first.list
   if #values == 0 and not isEmpty then return refuse(entry, report, 'SongbookTakesNames') end
@@ -207,6 +207,20 @@ local function rangeOf(row, report, takes, isWhole)
   return range
 end
 
+---How much of something is left. It is next to never exactly half, so that is said to be a mistake.
+---@param range S3maphoreSongbookRange
+---@param entry S3maphoreSongbookEntry
+---@param report S3maphoreSongbookReport
+---@return S3maphoreSongbookRange
+local function shareOf(range, entry, report)
+  range = Amount.shares(range)
+  if range.min and range.min == range.max and range.min > 0 and range.min < 1 then
+    local value = Amount.written(range.min, true)
+    report(entry.line, Text('SongbookExactShare', { key = entry.key, value = value }))
+  end
+  return range
+end
+
 ---What each kind of argument is written as. One that is not here is a list of names. Those that also
 ---return true return several arguments, of which any will do.
 ---@type table<string, fun(entry: S3maphoreSongbookEntry, spec: S3maphoreConditionSpec, report: S3maphoreSongbookReport, known: table<string, true>): any, boolean?>
@@ -232,7 +246,7 @@ local Arguments = {
   end,
 
   grids = function(entry, _, report)
-    local values, result = SongbookText.values(entry, true), {}
+    local values, result = SongbookText.values(entry, 'all'), {}
     if entry.list and #entry.list > 0 then return refuse(entry, report, 'SongbookTakesSquares') end
     for index = 1, #values do
       local value = values[index]
@@ -357,9 +371,9 @@ local Arguments = {
       local stat = EnemyStats[StrLower(row.key)]
       if not stat then return refuse(row, report, 'SongbookTakesStats') end
       local range = Amount.range(row.text or '')
-      if not range then return refuse(row, report, 'SongbookTakesPercent') end
+      if not range then return refuse(row, report, 'SongbookTakesShare') end
       if not SongbookConditions.isSingle(row, report) then return end
-      range = Amount.shares(range)
+      range = shareOf(range, row, report)
       result[stat] = { max = range.max, min = range.min }
     end
     return result
@@ -416,7 +430,9 @@ local function readTime(entry, spec, report)
     local value = values[index]
     local from, to = hoursOf(value.text)
     local found = not from and Names.find(period, value.text)
-    if from and to then
+    if from and to and from % 24 == to % 24 and from >= to then
+      return report(value.line, Text('SongbookSameHours', { key = entry.key, value = value.text }))
+    elseif from and to then
       nodes[index] = PlaylistConditions.rule(spec.id, from, to)
     elseif found then
       nodes[index] = PlaylistConditions.state(period.id, 'eq', found[1])
@@ -538,9 +554,9 @@ local function readState(entry, spec, report)
   if spec.valueType == 'number' then
     local range = Amount.range(entry.text or '')
     if not range or not range.min and not range.max then
-      return refuse(entry, report, spec.percent and 'SongbookTakesPercent' or 'SongbookTakesRange')
+      return refuse(entry, report, spec.percent and 'SongbookTakesShare' or 'SongbookTakesRange')
     end
-    if spec.percent then range = Amount.shares(range) end
+    if spec.percent then range = shareOf(range, entry, report) end
     if range.min == range.max then return PlaylistConditions.state(spec.id, 'eq', range.min) end
 
     local nodes = {}
@@ -572,6 +588,25 @@ local function isExclusive(node)
   return spec ~= nil and spec.valueType == 'string' and node.op == 'eq'
 end
 
+---Whether no hour is part of both of two times.
+---@param left S3maphoreConditionNode
+---@param right S3maphoreConditionNode
+---@return boolean
+local function areApart(left, right)
+  ---@param node S3maphoreConditionNode
+  ---@param hour integer
+  ---@return boolean
+  local function has(node, hour)
+    local from, to = node.args[1], node.args[2]
+    if from > to then return hour >= from or hour < to end
+    return hour >= from and hour < to
+  end
+  for hour = 0, 23 do
+    if has(left, hour) and has(right, hour) then return false end
+  end
+  return true
+end
+
 ---Everything of a group at once. Two regions on lines of their own are said to be a mistake: the
 ---player is never in both.
 ---@param children S3maphoreConditionNode[]
@@ -582,12 +617,14 @@ local function allOf(children, entry, report)
   local seen = {}
   for index = 1, #children do
     local node = children[index]
-    if node.id and isExclusive(node) then
-      if seen[node.id] then
+    local isTime = node.id == 'timeOfDay'
+    if node.id and (isTime or isExclusive(node)) then
+      local other = seen[node.id]
+      if other and (not isTime or areApart(other, node)) then
         local spec = Registry.rules[node.id] or Registry.states[node.id]
         report(entry.line, Text('SongbookBoth', { key = Names.condition(spec) }))
       end
-      seen[node.id] = true
+      seen[node.id] = node
     end
   end
   return PlaylistConditions.all(children)

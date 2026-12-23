@@ -110,13 +110,20 @@ package.loaded['scripts.s3.music.util'] = {
 ---@type table<string, true>
 local Taken = {}
 package.loaded['scripts.s3.music.playlistCatalog'] = {
+  ids = function()
+    local ids = {}
+    for id in next, Taken do
+      ids[#ids + 1] = id
+    end
+    return ids
+  end,
   source = function(id) return Taken[id] end,
 }
 ---@type table<string, string>
 local Loaded = {}
 package.loaded['scripts.s3.music.musicMetadata'] = {
   getDetails = function() return {} end,
-  getTrackDisplayName = function(path) return path end,
+  getTrackDisplayName = function() return 'What the player calls it' end,
   loadYamlFile = function(path, text) Loaded[path] = text end,
 }
 
@@ -316,6 +323,74 @@ complains(
   'There is no song or folder "music/my songs/*"'
 )
 
+-- Several songs on one line, though a song can have a comma in its name.
+local start = 'Name: A\nImportance: City\nWhen: always\n'
+for songs, expected in
+  next,
+  {
+    ['Songs: balmora/one.mp3, coast/*'] = 'balmora/one.mp3 coast/dawn, and dusk.mp3 coast/song #1.mp3 coast/waves.ogg',
+    ['Songs: coast/dawn, and dusk.mp3'] = 'coast/dawn, and dusk.mp3',
+    ['Songs:\n  - "balmora/one.mp3", coast/waves'] = 'balmora/one.mp3 coast/waves.ogg',
+  }
+do
+  local tracks = table.concat(readOne(StrFormat('%s%s', start, songs)).tracks, ' ')
+  assert(tracks:gsub('music/', '') == expected, tracks)
+end
+
+-- What it borrows from, however that is written.
+Taken = { Explore = true, ['Halls, and more'] = true }
+local lent = readOne(
+  StrFormat('%sSongs: balmora\nBorrow songs from: explore, Later\nBorrow how often: 25%%', start)
+)
+assert(table.concat(lent.fallback.playlists, '|') == 'Explore|Later' and not lent.fallback.tracks)
+lent = readOne(
+  StrFormat(
+    '%sSongs: balmora\nBorrow songs from:\n  - halls, and more\n  - coast/*.ogg\n  - balmora/one.mp3',
+    start
+  )
+)
+assert(table.concat(lent.fallback.playlists, '|') == 'Halls, and more')
+assert(table.concat(lent.fallback.tracks, '|') == 'music/coast/waves.ogg|music/balmora/one.mp3')
+Taken = {}
+complains(
+  read(StrFormat('%sSongs: balmora\nBorrow songs from: gone/*, balmora/one.mp3', start)),
+  1,
+  'Line 5: There is no song or folder "gone/*"'
+)
+
+-- Credits.
+readOne(StrFormat('%sSongs:\n  - coast/waves.ogg\n    Artist: Somebody', start))
+assert(
+  Loaded['the book s3m_songbook_test']:find('title: "waves"', 1, true),
+  'not the player\'s name'
+)
+readOne(StrFormat('%sSongs: balmora\nDescription: One\n  Two: three\n  - four: five\n  six', start))
+details = Loaded['the book s3m_songbook_test']
+assert(details:find('description: "One Two: three four: five six"', 1, true), details)
+complains(
+  read(StrFormat('%sSongs:\n  - balmora/*\n    Title: Walls\n    Artist: Somebody', start)),
+  1,
+  'Line 6: "balmora/*" is more than one song'
+)
+details = Loaded['the book s3m_songbook_test']
+assert(details:find('artist: "Somebody"', 1, true) and not details:find('Walls', 1, true), details)
+complains(
+  read(StrFormat('%sSongs: balmora\nArtist: Somebody\n  Region: West Gash Region', start)),
+  0,
+  'Line 6: "Region" cannot be under "Artist"'
+)
+complains(
+  read(StrFormat('%sSongs: balmora\nArtist: Somebody\nArtist: Else', start)),
+  0,
+  'Line 6: "Artist" is there already, on line 5'
+)
+
+-- A dash in front of every key does no harm.
+local dashed =
+  readOne '- Name: A\n- Importance: City\n- Songs:\n  - balmora\n- When:\n    In combat: no'
+assert(#dashed.tracks == 3 and PlaylistConditions.equals(dashed.condition, When.isInCombat(false)))
+complains(read '- Name: A\n- hello', 0, 'Line 2: "hello"', 'Songs', 'Importance', 'When')
+
 -- What is under When.
 local Night = When.playlistTimeOfDay 'night'
 plays(
@@ -343,6 +418,8 @@ plays(
     disallowed = { 'sewers' },
   }
 )
+plays('  Place: Balmora or Caldera', When.cellNameExact { 'balmora', 'caldera' })
+plays('  Place: "This or That"', When.cellNameExact { 'this or that' })
 plays('  Indoors: yes', When.cellIsExterior(false))
 plays(
   '  - indoors\n  - not in combat',
@@ -517,6 +594,18 @@ plays(
     When.region { 'ascadian isles region' },
   })
 )
+complains(readWhen '  Map square: [-3, -2]', 0, '"Map square" cannot be "[-3, -2]"')
+complains(readWhen '  Time: 8 to 8', 0, 'Line 5: "Time" cannot be "8 to 8"')
+complains(readWhen '  Time: midnight to midnight', 0, 'no time at all')
+complains(
+  readWhen '  Time: 20 to 23\n  Time: 5 to 8',
+  1,
+  'Line 4: "Time" is there more than once, and all'
+)
+plays('  Time: 20 to 6\n  Time: 5 to 8', When.all { When.timeOfDay(20, 6), When.timeOfDay(5, 8) })
+complains(readWhen '  Health: 50%', 1, 'Write "below 50%" or "above 50%"')
+complains(readWhen '  Enemy stats: magicka exactly 0.5', 1, '"magicka" is hardly ever exactly 50%')
+plays('  Health: 100%', When.normalizedHealth(1))
 complains(readWhen '  Any of:', 0, '"Any of" has nothing after it')
 complains(readWhen '  Regionn: a\n  Wether: b', 0, 'Line 5', 'Line 6')
 complains(
@@ -552,6 +641,31 @@ complains(
   read 'Name: A\nSongs: balmora\nImportance: Battle\nWhen: not in combat',
   1,
   'Line 3: It plays only while not fighting'
+)
+for condition, expected in
+  next,
+  {
+    ['Exploring: yes'] = 'not fighting',
+    ['Not: in combat'] = 'not fighting',
+    ['Not:\n    In combat: yes\n    Weather: rain'] = 'not fighting',
+    ['Any of:\n    In combat: no\n    Exploring: yes'] = 'not fighting',
+    ['Any of:\n    In combat: no\n    Weather: rain'] = false,
+    ['Not: fighting vampires'] = false,
+    ['Not:\n    All of:\n      In combat: yes\n      Weather: rain'] = false,
+  }
+do
+  local result =
+    read(StrFormat('Name: A\nSongs: balmora\nImportance: Battle\nWhen:\n  %s', condition))
+  if expected then
+    complains(result, 1, expected)
+  else
+    complains(result, 1)
+  end
+end
+complains(
+  read 'Name: A\nSongs: balmora\nImportance: City\nWhen:\n  Not: exploring',
+  1,
+  'Line 3: It plays only while fighting'
 )
 complains(
   read 'Name: A\nSongs: balmora\nImportance: City\nSufle: yes\nShuffle: 3\nShuffle: no\nWhen: always',
@@ -631,7 +745,7 @@ readsBack {
   fallback = {
     playlistChance = 0.33,
     playlists = { 'ms/region/odd: "name"' },
-    tracks = { 'coast/waves.ogg' },
+    tracks = { 'music/coast/waves.ogg' },
   },
   id = 'not, a "simple" name: at all',
   interruptMode = 3,
@@ -741,9 +855,11 @@ if io then
     handle:close()
     for _, playlist in ipairs(setfenv(assert(loadstring(code, path)), environment)()) do
       playlist.tracks = playlist.tracks or { 'music/balmora/one.mp3' }
-      for index, track in ipairs(playlist.tracks) do
-        playlist.tracks[index] = track:lower():sub(1, 6) == 'music/' and track
-          or StrFormat('music/%s', track)
+      for _, tracks in ipairs { playlist.tracks, playlist.fallback and playlist.fallback.tracks } do
+        for index, track in ipairs(tracks) do
+          tracks[index] = track:lower():sub(1, 6) == 'music/' and track
+            or StrFormat('music/%s', track)
+        end
       end
       -- Its default is not written.
       if playlist.interruptMode == 0 and playlist.priority ~= PlaylistPriority.Never then
