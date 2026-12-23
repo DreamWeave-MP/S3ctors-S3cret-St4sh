@@ -143,7 +143,9 @@ local function canSwitchPlaylist(oldPlaylist, newPlaylist)
   elseif oldPlaylist.interruptMode == MusicManager.INTERRUPT.Never then
     return false
   elseif
-    MusicSettings.ForceFinishTrack and oldPlaylist.interruptMode == newPlaylist.interruptMode
+    MusicSettings.ForceFinishTrack
+    and oldPlaylist.interruptMode == newPlaylist.interruptMode
+    and not (oldPlaylist.atMarker or newPlaylist.atMarker)
   then
     return false
   elseif oldPlaylist.interruptMode <= MusicManager.INTERRUPT.Other then

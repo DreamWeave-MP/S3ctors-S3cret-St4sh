@@ -20,7 +20,7 @@ The player changes these under **Settings** in the [playlist window](@/s3maphore
 | `StingersEnabled` | `true` | Allows [stingers](@/s3maphore/docs/getting-started/stingers.md). They are also off while `MusicEnabled` is. |
 | `ExploreEnabled` | `true` | Allows exploration playlists to become active. |
 | `BannerEnabled` | `false` | Shows current playlist and track titles in the music banner. |
-| `ForceFinishTrack` | `true` | Prevents playlists with the same interrupt mode from replacing the current track before it finishes. |
+| `ForceFinishTrack` | `true` | Prevents playlists with the same interrupt mode from replacing the current track before it finishes. Playlists that only play at [music markers](@/s3maphore/docs/getting-started/music-markers.md) do not wait. |
 | `FadeOutDuration` | `1.0` | Global fade-out duration in seconds, from `0.0` to `30.0`. A playlist-level `fadeOut` overrides it. |
 
 ## Transition settings

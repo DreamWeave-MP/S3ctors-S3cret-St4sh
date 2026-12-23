@@ -674,7 +674,7 @@ Setting_DebugEnable: "Debug messages"
 Setting_DebugEnable_Help: "Writes what S3maphore does to openmw.log, which F10 shows too."
 
 Setting_ForceFinishTrack: "Finish the song first"
-Setting_ForceFinishTrack_Help: "A new playlist waits for the song to end when both are of the same kind, such as two exploration playlists. Battle music still cuts off exploration music."
+Setting_ForceFinishTrack_Help: "A new playlist waits for the song to end when both are of the same kind, such as two exploration playlists. Battle music still cuts off exploration music, and music markers do not wait."
 Setting_ForcePlaylistChangeOnOverworldTransition: "Except outdoors"
 Setting_ForcePlaylistChangeOnOverworldTransition_Help: "Outdoors, a more important playlist starts at once: a city's takes over from its region's, but not the other way around."
 Setting_ForcePlaylistChangeOnHostileExteriorTransition: "Except in dangerous places"

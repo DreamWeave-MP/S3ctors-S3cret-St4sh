@@ -56,7 +56,7 @@ local Anywhere = [[return { { id = 'Explore', priority = PlaylistPriority.Explor
 local function start(options)
   options.plays, options.rules = true, true
   options.playlists = options.playlists or { ['playlists/explore.lua'] = Anywhere }
-  options.settings = { ForceFinishTrack = false }
+  options.settings = options.settings or { ForceFinishTrack = false }
   options.activators = activators(options.activators)
   local game = boot(options)
   game.script.engineHandlers.onLoad(options.saved)
@@ -175,6 +175,56 @@ local function testAFolder()
   assertEqual(game.music.track, 'music/balmora/combat/fight.mp3', 'and in battle')
   walkTo(game, -4000, 4096)
   assertEqual(manager.desiredPlaylist, nil, 'but only there')
+end
+
+---Neither a song nor a silence has to end first, but a playlist that finishes its songs still does.
+---@return nil
+local function testAtOnce()
+  local game = start {
+    activators = { { id = 's3m_marker_small_a', name = 'A' } },
+    music = { 'music/a/one.mp3' },
+    playlists = {
+      ['playlists/explore.lua'] = [=[return {
+        { id = 'Explore', priority = 1000, tracks = { 'music/explore.mp3' }, condition = When.all {} },
+        { id = 'Late', priority = 900, tracks = { 'music/late.mp3' },
+          condition = When.timeOfDay(20, 24) },
+        { id = 'Away', priority = 800, tracks = { 'music/away.mp3' },
+          condition = When.all { When.timeOfDay(2, 4), When.isNot(When.musicMarker { 'a' }) } },
+        { id = 'Quest', priority = 700, interruptMode = INTERRUPT.Never,
+          tracks = { 'music/quest.mp3' }, condition = When.timeOfDay(5, 6) },
+      }]=],
+    },
+    settings = { ForceFinishTrack = true },
+  }
+  game.clock.hour = 12
+  goTo(game, outdoors(0, 0), { { recordId = 's3m_marker_small_a', x = 0, y = 0 } }, 5000, 0)
+  assertEqual(game.music.track, 'music/explore.mp3', 'away from the marker')
+  game.clock.hour = 21
+  walkTo(game, 5001, 0)
+  assertEqual(game.music.track, 'music/explore.mp3', 'other playlists wait for the song')
+  game.clock.hour = 3
+  walkTo(game, 5002, 0)
+  assertEqual(game.music.track, 'music/explore.mp3', 'also one for everywhere but a marker')
+
+  game.clock.hour = 12
+  walkTo(game, 0, 0)
+  assertEqual(game.music.track, 'music/a/one.mp3', 'a marker does not')
+  walkTo(game, 5000, 0)
+  assertEqual(game.music.track, 'music/explore.mp3', 'and neither does what comes after it')
+
+  local silence = require 'scripts.s3.music.silenceManager'
+  silence.time, game.music.track = 1000, nil
+  game.tick(4)
+  game.clock.hour = 21
+  walkTo(game, 5001, 0)
+  assertEqual(game.music.track, nil, 'other playlists wait for a silence to end')
+  walkTo(game, 0, 0)
+  assertEqual(game.music.track, 'music/a/one.mp3', 'a silence ends too')
+
+  local manager = require 'scripts.s3.music.musicManager'
+  local select = require 'scripts.s3.music.trackSelection'
+  local made = manager.registeredPlaylists
+  assertEqual(select.canSwitchPlaylist(made.Quest, made.A), false, 'one that finishes its songs')
 end
 
 ---Only ones that say something else than before get playlists picked again.
@@ -611,6 +661,7 @@ testIndoors()
 testDoors()
 testNoWrongSongFirst()
 testAfterSilence()
+testAtOnce()
 testAPlaylist()
 testATitle()
 testSavedEdits()

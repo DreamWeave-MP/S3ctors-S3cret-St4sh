@@ -40,6 +40,22 @@ function AskedPlaces.needs(node, place)
   return false
 end
 
+---Whether a condition is never true away from the music markers.
+---@param node S3maphoreConditionNode
+---@param own boolean? What to say of the playlist file's own condition.
+---@return boolean
+function AskedPlaces.onlyAtMarkers(node, own)
+  if node.id == 'musicMarker' then return true end
+  if node.kind == 'own' then return own or false end
+  if node.kind ~= 'and' and node.kind ~= 'or' then return false end
+
+  local isAnd = node.kind == 'and'
+  for index = 1, #node.children do
+    if AskedPlaces.onlyAtMarkers(node.children[index], own) == isAnd then return isAnd end
+  end
+  return not isAnd and #node.children > 0
+end
+
 ---Have a condition ask for a place by another ID.
 ---@param node S3maphoreConditionNode Is changed.
 ---@param from string
