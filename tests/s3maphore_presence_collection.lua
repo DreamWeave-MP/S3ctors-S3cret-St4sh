@@ -53,6 +53,7 @@ local said = {}
 package.preload['openmw.core'] = function()
   return {
     quit = function() quitCalled = true end,
+    getRealTime = function() return 1 end,
     sound = {
       isEnabled = function() return true end,
       isSayActive = function(object) return said[object.id] ~= nil end,
@@ -170,7 +171,9 @@ local player = {
   position = zeroPosition,
 }
 function player:isValid() return true end
-function player:sendEvent(eventName)
+local globalVariableNews
+function player:sendEvent(eventName, data)
+  if eventName == 'S3maphoreGlobalVariables' then globalVariableNews = data end
   if eventName == 'S3maphoreWeatherChanged' then weatherEvents = weatherEvents + 1 end
 end
 
@@ -207,6 +210,7 @@ local function transition(cell, oldCell, generation)
   return waitForGeneration(generation)
 end
 
+assert(staticCollection.eventHandlers.S3maphoreFindCells, 'names of places are not looked up')
 staticCollection.eventHandlers.S3maphoreInitializationComplete { player, nil, 1 }
 local initial = waitForGeneration(1)
 assertEqual(
@@ -551,6 +555,12 @@ assertEqual(
   '',
   'what is no longer watched is gone, even seen from inside'
 )
+staticCollection.eventHandlers.S3maphoreWatchGlobalVariables {
+  player = player,
+  watch = { 'PCKnownWerewolf' },
+}
+staticCollection.engineHandlers.onUpdate(0)
+assertEqual(globalVariableNews.values.PCKnownWerewolf, 0, 'variables are read while paused')
 
 -- An object that plays music plays once it was found, and stops when its cell is left.
 types.Actor.objectIsInstance = function() return false end

@@ -5,7 +5,17 @@ package.path = root
   .. '/content/s3maphore/00 Core/?.lua;'
   .. root
   .. '/content/s3maphore/00 Core/?/init.lua;'
+  .. root
+  .. '/tests/?.lua;'
   .. package.path
+package.loaded['openmw.types'] = require 'support.recordStores'()
+package.loaded['openmw.core'] = { l10n = require('support.l10n').l10n }
+
+local function watcher()
+  return { watch = function() end }
+end
+package.preload['scripts.s3.music.globalVariables'] = watcher
+package.preload['scripts.s3.music.killCountWatcher'] = watcher
 
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local ConditionRegistry = PlaylistConditions.registry
@@ -52,6 +62,8 @@ local function randomRuleArgument(kind)
   if kind == 'ranges' then return { { min = randomInteger(9), name = randomString 'name-' } } end
   if kind == 'stats' then return { [StatNames[randomInteger(3)]] = { max = randomInteger(9) } } end
   if kind == 'hour' then return randomInteger(25) - 1 end
+  if kind == 'distance' or kind == 'people' then return randomInteger(8192) end
+  if kind == 'share' then return randomInteger(100) / 100 end
   if kind == 'patterns' then
     return {
       allowed = { randomString 'allowed-' },

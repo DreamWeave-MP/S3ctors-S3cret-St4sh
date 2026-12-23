@@ -18,6 +18,7 @@ S3maphore's public events live in the OpenMW `Player` scope. They are useful whe
 | `S3maphoreToggleMusic` | `boolean?` | Enables or disables music. `nil` toggles the current setting. |
 | `S3maphoreSetPlaylistActive` | `{ playlist: string, state: boolean }` | Enables or disables a registered playlist, then reevaluates selection. |
 | `S3maphoreSpecialTrack` | `{ trackPath: string, reason?: S3maphoreStateChangeReason }` | Plays one VFS track as a one-shot special track. |
+| `S3maphoreStinger` | `{ trigger: string }` | Sets off a trigger: one [stinger](@/s3maphore/docs/getting-started/stingers.md) that waits for it plays, if there is one and it is not too soon after another. |
 | `S3maphoreSetDeathTrack` | `string` | Sets the death-track VFS path if the file exists. |
 | `S3maphoreResetDeathTrack` | none | Restores the default death-track path. |
 
@@ -139,11 +140,18 @@ The payload is an integer bitmask. It requests playlist reevaluation after one o
 
 | Flag | Value |
 | --- | ---: |
-| `S3maphore.const.STATE_FLAGS.TOD` | `1` |
+| `S3maphore.const.STATE_FLAGS.TOD`, every hour of the game | `1` |
 | `S3maphore.const.STATE_FLAGS.MOVEMENT` | `2` |
 | `S3maphore.const.STATE_FLAGS.SPELL_SCHOOL` | `4` |
 | `S3maphore.const.STATE_FLAGS.STANCE` | `8` |
-| `S3maphore.const.STATE_FLAGS.WORLD_MUSIC` | `256` |
+| `S3maphore.const.STATE_FLAGS.PLACE` | `16` |
+| `S3maphore.const.STATE_FLAGS.SPEAKER` | `32` |
+| `S3maphore.const.STATE_FLAGS.GLOBAL` | `64` |
+| `S3maphore.const.STATE_FLAGS.NEARBY` | `128` |
+| `S3maphore.const.STATE_FLAGS.KILLS` | `256` |
+| `S3maphore.const.STATE_FLAGS.WORLD_MUSIC` | `512` |
+
+`PLACE` is a change of `musicPlace` or `atMarkerCenter` in the [PlaylistState](@/s3maphore/docs/api/playlist-state.md#music-markers).
 
 Use bitwise checks when handling a combined value. Most playlist authors should not send this event; S3maphore's own state producers send it when appropriate.
 
@@ -173,6 +181,8 @@ These events exist between S3maphore's global and player scripts. They are not a
 | `S3maphoreDeathCountIncrement` | Killed actor record ID |
 | `S3maphoreClearTargetCache` | Hit actor object |
 | `S3maphoreInitializationComplete` | Initialization data |
+| `S3maphoreWatchGlobalVariables` | Names of the global variables to look at |
+| `S3maphoreGlobalVariables` | Global variables that changed |
 | `S3maphoreWorldMusicSources` | What each record plays, by record ID |
 | `S3maphoreWorldMusicListener` | `{ player: GObject, isListening: boolean }` |
 | `S3maphoreWorldMusicNear` | Whether an object that plays music is in hearing range |

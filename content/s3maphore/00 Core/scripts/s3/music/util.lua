@@ -4,6 +4,7 @@ local isOpenMW = require 'scripts.s3.isOpenMW'
 
 ---@type PlaylistPriority
 local PlaylistPriority = require 'doc.playlistPriority'
+local StingerTriggers = require 'scripts.s3.music.stingerTriggers'
 local tierOf = require 'scripts.s3.music.playlistTier'
 
 local async, fileExists, musicSettings, pathsMatching, playlistsSection, signatureSection, storage, storageGet, vfs
@@ -188,11 +189,19 @@ local function isTrack(path)
   return extension ~= nil and TrackExtensions[StrLower(extension)] == true
 end
 
-local function getTracksFromDirectory(path, exclusions)
+-- The songs of stingers, which only a stinger finds by their folder.
+local StingerFolder = 'music/stingers/'
+
+---@param path string
+---@param exclusions S3maphorePlaylistExclusions?
+---@param forStinger boolean?
+---@return string[]
+local function getTracksFromDirectory(path, exclusions, forStinger)
   local result = {}
 
   for fileName in pathsMatching(path) do
     local includeTrack = isTrack(fileName)
+      and (forStinger or StrSub(fileName, 1, #StingerFolder) ~= StingerFolder)
 
     if includeTrack and exclusions then
       local excludedPlaylists, excludedTracks = exclusions.playlists, exclusions.tracks
@@ -250,6 +259,8 @@ end
 ---@param playlist S3maphorePlaylist
 local function initMissingPlaylistFields(playlist, INTERRUPT)
   if type(playlist) ~= 'table' then error 'Can not register playlist: playlist must be a table' end
+
+  StingerTriggers.complete(playlist)
 
   if not playlist.id or not playlist.priority then
     error 'Can not register playlist: \'id\' and \'priority\' are mandatory fields'
@@ -324,8 +335,11 @@ local function initMissingPlaylistFields(playlist, INTERRUPT)
   elseif playlist.silent then
     playlist.tracks = {}
   else
-    playlist.tracks =
-      getTracksFromDirectory(StrFormat('music/%s/', playlist.id), playlist.exclusions)
+    playlist.tracks = getTracksFromDirectory(
+      StrFormat('music/%s/', playlist.id),
+      playlist.exclusions,
+      playlist.trigger ~= nil
+    )
   end
 
   local fallback = playlist.fallback
@@ -372,13 +386,14 @@ end
 ---@param deck S3maphorePlaylist[]
 ---@param playback S3maphorePlayback
 ---@param allows fun(playlistId: string): boolean
+---@param canPlay fun(playlist: S3maphorePlaylist): boolean
 ---@return S3maphorePlaylist?
-local function firstActivePlaylist(deck, playback, allows)
+local function firstActivePlaylist(deck, playback, allows, canPlay)
   for i = 1, #deck do
     local playlist = deck[i]
     if
       playlist.active
-      and (playlist.silent or next(playlist.tracks) ~= nil)
+      and canPlay(playlist)
       and allows(playlist.id)
       and playlist.isValidCallback(playback)
     then
@@ -391,10 +406,17 @@ end
 ---@param playback S3maphorePlayback
 ---@param activePlaydeck S3maphorePlaylist[] sorted deck for the current combat state
 ---@param allows fun(playlistId: string): boolean Whether the set a playlist is in is switched on
+---@param canPlay fun(playlist: S3maphorePlaylist): boolean Whether it has a song to play, or is silent on purpose
 ---@return S3maphorePlaylist?
-local function getActivePlaylistByPriority(specialPlaylists, playback, activePlaydeck, allows)
-  return firstActivePlaylist(specialPlaylists, playback, allows)
-    or firstActivePlaylist(activePlaydeck, playback, allows)
+local function getActivePlaylistByPriority(
+  specialPlaylists,
+  playback,
+  activePlaydeck,
+  allows,
+  canPlay
+)
+  return firstActivePlaylist(specialPlaylists, playback, allows, canPlay)
+    or firstActivePlaylist(activePlaydeck, playback, allows, canPlay)
 end
 
 ---@param groupName string

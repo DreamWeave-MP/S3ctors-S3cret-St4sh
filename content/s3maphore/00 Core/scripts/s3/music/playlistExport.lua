@@ -10,6 +10,8 @@ local MathHuge, StrFormat, TableConcat = math.huge, string.format, table.concat
 
 local Fields = {
   'id',
+  'trigger',
+  'stinger',
   'priority',
   'active',
   'randomize',

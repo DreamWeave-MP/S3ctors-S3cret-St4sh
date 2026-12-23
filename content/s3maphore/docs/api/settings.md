@@ -17,6 +17,7 @@ The player changes these under **Settings** in the [playlist window](@/s3maphore
 | `DebugEnable` | `false` | Enables verbose `[ S3MAPHORE ]` diagnostics in `openmw.log`. |
 | `MusicEnabled` | `true` | Enables S3maphore playback. Disabling it stops the current track. |
 | `BattleEnabled` | `true` | Allows combat playlists to become active. |
+| `StingersEnabled` | `true` | Allows [stingers](@/s3maphore/docs/getting-started/stingers.md). They are also off while `MusicEnabled` is. |
 | `ExploreEnabled` | `true` | Allows exploration playlists to become active. |
 | `BannerEnabled` | `false` | Shows current playlist and track titles in the music banner. |
 | `ForceFinishTrack` | `true` | Prevents playlists with the same interrupt mode from replacing the current track before it finishes. |

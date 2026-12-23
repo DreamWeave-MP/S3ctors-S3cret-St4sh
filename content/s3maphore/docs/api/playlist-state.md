@@ -42,6 +42,16 @@ end
 
 `currentGrid` is the actual exterior coordinate, not a 3×3 area. The area used by presence collection is described in [CellPresence](@/s3maphore/docs/api/cell-presence.md).
 
+## Music markers
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `musicPlace` | `string?` | The Name of the [music marker](@/s3maphore/docs/getting-started/music-markers.md) the player is near, in lower case. `nil` when there is none. Markers of the same Name are one place, and only one place is current at a time. |
+| `musicPlaceSince` | `number?` | The simulation time, as `core.getSimulationTime()` gives it, at which the player came to `musicPlace`. It starts over when a save is loaded. |
+| `atMarkerCenter` | `boolean` | Whether the player is in the inner half of a marker of `musicPlace`. |
+
+They are updated a few times a second while the game is not paused, and `S3maphoreStateChanged` is sent with the `PLACE` flag when `musicPlace` or `atMarkerCenter` changed. They keep what they said while the player goes through a door, until the cell behind it was looked through.
+
 ## Presence
 
 | Field | Type | Meaning |
@@ -67,6 +77,24 @@ For actual exterior cells, the default `ScanAdjacentExteriorCells = true` uses t
 | `isExploring` | `boolean` | Music-adjusted exploration state. It is distinct from `not isInCombat` because settings can disable exploration music. |
 
 `I.S3maphore.isInCombat()` is the raw combat query and does not apply the music setting. `state.isInCombat` is the value intended for playlist selection.
+
+## Conversation
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `isTalking` | `boolean` | A conversation is open, though another window, such as barter, may be on top of it. |
+| `speaker` | `S3maphoreSpeaker?` | Who it is with, or `nil` when none is open. |
+
+`speaker` has these, all in lower case:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `recordId` | `string` | The record ID of the NPC or creature. |
+| `class` | `string?` | The ID of their class. Creatures have none. |
+| `race` | `string?` | The ID of their race. Creatures have none. |
+| `factions` | `table<string, true>` | The IDs of the factions they are in. |
+
+The [conversation rules](@/s3maphore/docs/api/rules/conversation.md) read these for you.
 
 ## Player state
 
@@ -102,7 +130,26 @@ isValidCallback = function()
 end
 ```
 
+[`When.killCount`](@/s3maphore/docs/api/rules/quest-and-services.md#killcount) does the same without code.
+
 These are world/death observations, not a player-kill ledger. Counts may include actors killed by other actors, scripted effects, or other causes that produce the same death event.
+
+## Global variables
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `globalVariables` | `table<string, number>` | What the global variables of MWScript are, by name. |
+
+Only the variables somebody asks for are read. Asking for one starts that, so it is `nil` the first time and has its value a moment later, when playlists are picked again. It stays `nil` when there is no such variable. Names may be written in upper or lower case.
+
+```lua
+isValidCallback = function()
+    local mood = Playback.state.globalVariables.MyMod_Mood
+    return mood ~= nil and mood >= 3
+end
+```
+
+[`When.globalVariable`](@/s3maphore/docs/api/rules/quest-and-services.md#globalvariable) does the same without code. A copy from `getState()` holds what was known when it was made, and asks for nothing.
 
 State tables are read-only at the top level. Treat nested maps and arrays as engine-owned data: read them, do not mutate them or retain assumptions about their identity between updates.
 
