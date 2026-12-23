@@ -94,13 +94,11 @@ function RightNow.describe(session, never)
   if not MusicSettings.MusicEnabled then return 'Idle', Text 'WhyMusicOff' end
 
   local playlist = MusicManager.registeredPlaylists[id]
-  if
-    not playlist
-    or not playlist.active
-    or not Borrowing.hasSongs(playlist)
-    or not PlaylistSets.allows(id)
-  then
+  if not playlist or not playlist.active or not PlaylistSets.allows(id) then
     return 'Idle', session.dirty() and Text 'WhyNotSaved' or nil
+  end
+  if not Borrowing.hasSongs(playlist) then
+    return 'Idle', Text(session.dirty() and 'WhyNotSaved' or 'WhyNothingToBorrow')
   end
   if playlist.priority == MathHuge then return 'Idle', Text 'WhyBorrowedOnly' end
 

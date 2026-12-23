@@ -76,13 +76,13 @@ Folders inside of your music folder have a meaning. All of them are optional:
 | `music/Balmora/day/` | From 6 in the morning to 8 in the evening |
 | `music/Balmora/night/` | From 8 in the evening to 6 in the morning |
 
-When more than one fits, the first in this order that has songs plays: `inner`, `outer`, `day`, `night`, and then the songs right in the folder. With only `inner` and `night`, the market square keeps its own music after dark, and the rest of town goes quiet for the night.
+When more than one fits, the first in this order that has songs plays: `inner`, `outer`, `day`, `night`, and then the songs right in the folder. With only `inner` and `night`, the middle of town keeps its own music after dark, and the rest of town changes to its night songs.
 
 A folder with any other name, such as `music/Balmora/Album one/`, only helps you sort. Its songs play with the ones right in the folder.
 
 ## Music that is already there
 
-The Name can also be a playlist, exactly as it is called in the `F6` window: type `Explore`, and the game's own exploration music plays around your marker. If there are both a playlist and a folder of that name, the playlist wins. A battle playlist plays there when you fight.
+The Name can also be a playlist, exactly as it is called in the `F6` window: type `Explore`, and the game's own exploration music plays around your marker. A battle playlist plays there when you fight. Give your own music folders names that no playlist has, because a playlist of the same name can win over the folder.
 
 ## Which marker wins
 
@@ -103,6 +103,7 @@ Start the game, press `F6` and open **Add-ons**. Under **Problems**, at the top 
 | It has no Name | Type one into the Name column of your clone. |
 | The ID must start with... | Give your clone an ID such as `s3m_marker_large_balmora`. |
 | There are no songs in the folder | Compare the Name with the folder, letter by letter, and check that the folder with `music` in it is one of your data directories. |
+| None of the songs in the playlist are installed | The Name is a playlist for music from another mod. Install that music, or use another playlist or a folder. |
 | It was placed without a Name | You placed one of the four markers that come with S3maphore. Place your clone instead. |
 | The songs in day and night leave no time for the others | Move the songs that are right in the folder into `day` or `night`. |
 

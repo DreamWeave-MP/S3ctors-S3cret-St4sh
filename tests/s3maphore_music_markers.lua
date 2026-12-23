@@ -411,6 +411,59 @@ local function testAPlaylist()
   end
 end
 
+---The window shows a playlist by its title, so that is what an author types.
+---@return nil
+local function testATitle()
+  local game = start {
+    activators = {
+      { id = 's3m_marker_small_ruin', name = 'dwemer Ruins' },
+      { id = 's3m_marker_small_id', name = 'ms/dwemer' },
+      { id = 's3m_marker_small_temple', name = 'Temples' },
+      { id = 's3m_marker_small_silent', name = 'Traders' },
+    },
+    missing = { ['music/gone.mp3'] = true },
+    music = { 'music/temples/mine.mp3' },
+    playlists = {
+      ['playlists/a.lua'] = Anywhere,
+      ['playlists/b.lua'] = [[return {
+        { id = 'ms/dwemer', priority = PlaylistPriority.Never, interruptMode = INTERRUPT.Me,
+          tracks = { 'music/dwemer.mp3' }, condition = When.all {} },
+        { id = 'ms/temple', priority = PlaylistPriority.Never, interruptMode = INTERRUPT.Me,
+          tracks = { 'music/temple.mp3' }, condition = When.all {} },
+        { id = 'ms/traders', priority = PlaylistPriority.Never, interruptMode = INTERRUPT.Me,
+          tracks = { 'music/gone.mp3' }, condition = When.all {} },
+      }]],
+    },
+    yaml = {
+      ['playlists/b_metadata.yaml'] = {
+        playlists = {
+          ['ms/dwemer'] = 'Dwemer Ruins',
+          ['ms/temple'] = 'Temples',
+          ['ms/traders'] = 'Traders',
+        },
+      },
+    },
+  }
+
+  local made = require('scripts.s3.music.musicManager').registeredPlaylists
+  assertEqual(made['dwemer Ruins (marker)'].fallback.playlists[1], 'ms/dwemer', 'by its title')
+  assertEqual(made['ms/dwemer (marker)'].fallback.playlists[1], 'ms/dwemer', 'or by its ID')
+  assertEqual(made.Temples.tracks[1], 'music/temples/mine.mp3', 'songs of the author come first')
+
+  local said = problems()
+  assertEqual(#said, 1, 'one of them has no music')
+  assert(said[1]:find '^s3m_marker_small_silent: .*"Traders"', said[1])
+  local _, reason = require('scripts.s3.music.playlistEditor.rightNow').describe {
+    dirty = function() return false end,
+    id = 'Traders (marker)',
+    saved = {},
+  }
+  assertEqual(reason, 'Nothing it borrows from can play.', 'which the window says too')
+
+  goTo(game, outdoors(0, 0), { { recordId = 's3m_marker_small_ruin', x = 0, y = 0 } }, 0, 0)
+  assertEqual(game.music.track, 'music/dwemer.mp3', 'its songs play')
+end
+
 ---@return nil
 local function testMistakes()
   local game = start {
@@ -518,6 +571,7 @@ testDoors()
 testNoWrongSongFirst()
 testAfterSilence()
 testAPlaylist()
+testATitle()
 testMistakes()
 testWithoutMarkers()
 testPlaylistsOfOthers()

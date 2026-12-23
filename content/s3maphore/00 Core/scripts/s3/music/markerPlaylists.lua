@@ -2,11 +2,14 @@
 ---@omw-context player
 
 ---The playlists that music markers make: those of the folder a marker names, or one that borrows from
----the playlist it names. A playlist comes before a folder.
+---the playlist it names. The ID of a playlist comes before a folder, and a folder before a title, of
+---which there are some for music that few have installed.
 
+local Borrowing = require 'scripts.s3.music.borrowing'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local FolderPlaylists = require 'scripts.s3.music.folderPlaylists'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
+local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicMarkers = require 'scripts.s3.music.musicMarkers'
 local MusicPlaces = require 'scripts.s3.music.musicPlaces'
 local PlaylistPriority = require 'doc.playlistPriority'
@@ -40,13 +43,15 @@ local function eachMarkerAsked(node, visit)
   end
 end
 
----The places that other playlists ask for, and the playlists there are, by name as it is and in lower
----case.
+---The places that other playlists ask for, and the playlists there are: by ID, as it is and in lower
+---case, and by the title they came with, which is what the window shows.
 ---@return table<string, true> asked
 ---@return table<string, string> playlistIds
+---@return table<string, string> titled In lower case.
 local function readPlaylists()
-  local places = MusicMarkers.all().places
-  local asked, playlistIds = {}, {}
+  local all = MusicMarkers.all()
+  local places, isNamed = all.places, #all.places + #all.strays > 0
+  local asked, playlistIds, titled = {}, {}, {}
 
   local ids = Catalog.ids()
   for index = 1, #ids do
@@ -58,6 +63,9 @@ local function readPlaylists()
     -- Edits to a playlist that a marker is yet to make have no source either.
     if source or isOwn or record.transient then
       playlistIds[StrLower(id)], playlistIds[id] = id, id
+      local details = isNamed and MusicManager.playlistMetadata.getDetails('playlists', id, true)
+      local title = details and details.title
+      if title and not titled[StrLower(title)] then titled[StrLower(title)] = id end
     end
 
     local edited = type(entry) == 'table' and entry.condition
@@ -72,18 +80,24 @@ local function readPlaylists()
       end)
     end
   end
-  return asked, playlistIds
+  return asked, playlistIds, titled
 end
 
 ---@param place S3maphoreMusicPlace
 ---@param lender string
+---@param name string What the lender is called.
 ---@return S3maphorePlaylist
-local function borrowing(place, lender)
+local function borrowing(place, lender, name)
+  local registered = MusicManager.registeredPlaylists[lender]
+  if registered and not Borrowing.hasSongs(registered) then
+    LoadProblems.add(place.recordId, Text('MarkerSilent', { playlist = name }))
+  end
+
   local isBattle = Catalog.categoryFor(lender) == 'Battle'
   return {
     condition = When.musicMarker { place.id },
     fallback = { playlistChance = 1, playlists = { lender } },
-    id = StrFormat('%s (marker)', lender),
+    id = StrFormat('%s (marker)', name),
     priority = isBattle and PlaylistPriority.BattleMarker or PlaylistPriority.Marker,
     tracks = {},
   }
@@ -134,17 +148,22 @@ local function playlists()
   MusicPlaces.watch()
 
   local all, result = MusicMarkers.all(), {}
-  local asked, playlistIds = readPlaylists()
+  local asked, playlistIds, titled = readPlaylists()
 
   for index = 1, #all.places do
     local place = all.places[index]
     local lender = playlistIds[place.name] or playlistIds[place.id]
-    local made = lender and { borrowing(place, lender) } or ofFolder(place)
-
-    if next(made) == nil and not asked[place.id] then
-      LoadProblems.add(place.recordId, Text('MarkerNothing', { name = place.name }))
-    end
+    local made = lender and { borrowing(place, lender, lender) } or ofFolder(place)
     if not lender then reportCovered(place, made) end
+
+    if next(made) == nil then
+      lender = titled[place.id]
+      if lender then
+        made = { borrowing(place, lender, place.name) }
+      elseif not asked[place.id] then
+        LoadProblems.add(place.recordId, Text('MarkerNothing', { name = place.name }))
+      end
+    end
 
     for playlistIndex = 1, #made do
       local playlist = made[playlistIndex]
@@ -163,7 +182,7 @@ local function playlists()
 
   for index = 1, #all.strays do
     local stray = all.strays[index]
-    if playlistIds[stray.id] or next(ofFolder(stray)) ~= nil then
+    if playlistIds[stray.id] or titled[stray.id] or next(ofFolder(stray)) ~= nil then
       LoadProblems.add(stray.recordId, Text 'MarkerWrongId')
     end
   end
