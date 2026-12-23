@@ -443,6 +443,11 @@ local function testWindowedListBuildsOnlyTheView()
   controller.refresh()
   assertEqual(renders - before, 5, 'refresh rebuilds the rows in view')
 
+  controller.setItemCount(0)
+  assertEqual(#body.content, 0, 'no items leave no rows behind')
+  controller.setItemCount(5)
+  assertEqual(#body.content, 5, 'and they come back')
+
   assertFails(
     function() controller.setItems {} end,
     'builds its own rows',
