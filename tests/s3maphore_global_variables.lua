@@ -155,6 +155,24 @@ local function testDialogueSetsTheMood()
 end
 
 ---@return nil
+local function testTheDead()
+  local variables = { mymod_mood = 0 }
+  local game = start({
+    ['playlists/mood.lua'] = [[return { { id = 'dread', priority = 50, tracks = { 'music/dread.mp3' },
+      interruptMode = INTERRUPT.Override, condition = When.globalVariable { MyMod_Mood = 3 } } }]],
+  }, variables)
+
+  game.player.dead = true
+  game.script.eventHandlers.Died()
+  game.frames(5)
+  assertEqual(game.music.track, 'music/special/mw_death.mp3', 'the death track plays')
+
+  variables.mymod_mood = 3
+  game.frames(60)
+  assertEqual(game.music.track, 'music/special/mw_death.mp3', 'and no variable cuts it off')
+end
+
+---@return nil
 local function testFractions()
   -- What the engine makes of 0.1 and 0.7.
   local variables = { share = 0.10000000149011612 }
@@ -265,6 +283,7 @@ local function testNames()
 end
 
 testDialogueSetsTheMood()
+testTheDead()
 testFractions()
 testNobodyAsks()
 testMissingVariable()

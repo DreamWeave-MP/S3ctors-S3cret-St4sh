@@ -53,13 +53,14 @@ local function bootCore(options)
   }
 
   local stat = function() return { base = 1, current = 1, modified = 1 } end
+  local player = { dead = false }
   local actor = {
     activeEffects = function()
       return { getEffect = function() return { magnitude = 0 } end }
     end,
     getSelectedSpell = noop,
     getStance = function() return 0 end,
-    isDead = function() return false end,
+    isDead = function() return player.dead end,
     isSwimming = function() return false end,
     stats = { dynamic = { health = stat }, level = stat },
   }
@@ -242,6 +243,7 @@ local function bootCore(options)
     clock = clock,
     held = held,
     sections = sections,
+    player = player,
     triggers = triggers,
     log = log,
     messages = messages,

@@ -805,7 +805,7 @@ local scriptInterface = {
 
     ---@param flags S3maphoreStateChangedFlag
     S3maphoreStateChanged = function(flags)
-      if waitingOnPresence or PlaylistState.cellId ~= self.cell.id then return end
+      if IsDead(self) or waitingOnPresence or PlaylistState.cellId ~= self.cell.id then return end
       musicUtil.debugLog('Performing playlist resolution after state change! Flags: %s', flags)
       resolvePlaylist()
       if MusicSettings.MusicEnabled then StateMachine:transition 'update_playlist_state' end
