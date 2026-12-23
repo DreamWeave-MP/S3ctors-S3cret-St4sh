@@ -29,8 +29,9 @@ local TemplateSound = 's3m_score_template'
 local Parent = 'regions'
 local Owner = 'music/regions/'
 
--- Playlist files come first among equals, and a region has a score because somebody gave it one.
-local Priority = PlaylistPriority.Region - 1
+-- A region has a score because somebody gave it one, so it comes before the region playlists of files.
+-- Some of those are a little above the others.
+local Priority = PlaylistPriority.Region - 10
 local BattlePriority = PlaylistPriority.BattleVanilla - 1
 
 ---@param region openmw.core.RegionRecord

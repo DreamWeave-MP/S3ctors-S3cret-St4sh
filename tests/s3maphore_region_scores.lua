@@ -148,7 +148,7 @@ local function checkProblems(problems, expected)
   assert(#problems == #expected, StrFormat('%d of %d problems', #problems, #expected))
 end
 
-local Region = PlaylistPriority.Region - 1
+local Region = PlaylistPriority.Region - 10
 local WestGash = When.region { 'west gash region' }
 
 -- Nothing is made and nothing is said without a score.
@@ -457,7 +457,7 @@ local function testInGame()
   local Files = { 'playlists/pack.lua' }
   local Playlist = [[return { {
     id = 'pack',
-    priority = PlaylistPriority.Region,
+    priority = PlaylistPriority.Region - 1,
     tracks = { 'music/pack.mp3' },
     condition = When.region { 'west gash region' },
   } }]]

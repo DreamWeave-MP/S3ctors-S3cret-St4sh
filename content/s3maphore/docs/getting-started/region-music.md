@@ -78,7 +78,7 @@ The game uses a region as the last mod in the load order has it, with its whole 
 | Battles in a place from `Music/Cells` | `160` |
 | Battles in a region | `199` |
 | A place from `Music/Cells` | `499` |
-| A region | `899` |
+| A region | `890` |
 
 The lowest number that matches the moment plays. Day and night songs have a number just below that of the songs around them. So a region's music plays instead of what comes with S3maphore for that region, and a town, a tomb or a tavern with music of its own still has it. Behind a door that leads outside, the music of the region goes on when nothing else belongs there. [Priority](@/s3maphore/docs/playlist-authoring/priority.md) has the numbers of everything else.
 
