@@ -524,6 +524,43 @@ local function testInterruptModes()
   click 'Dialog/confirm'
 end
 
+---A search made from far down a list shows its few matches from the top.
+---@return nil
+local function testSearchingAfterScrolling()
+  for index = 1, 60 do
+    addSource(StrFormat('Filler %02d', index), 1000)
+  end
+  Editor.refresh()
+  frame()
+
+  local view = assert(
+    walk(
+      function(layout, path)
+        return path:find('playlists', 1, true)
+          and layout.events ~= nil
+          and layout.events.mouseWheel ~= nil
+      end
+    )
+  )
+  local at = { position = vector(100, 300), offset = vector(100, 200), delta = -1 }
+  view.events.mouseMove(at, view)
+  for _ = 1, 60 do
+    view.events.mouseWheel(at, view)
+  end
+  frame()
+  assert(not find 'h3ui_scroll_content/Fields', 'the list was not scrolled')
+
+  typeIn('playlists', 'fields')
+  assert(find 'h3ui_scroll_content/Fields', 'the one match is not shown')
+  typeIn('playlists', '')
+
+  for index = 1, 60 do
+    Catalog.removeSource(StrFormat('Filler %02d', index))
+  end
+  Editor.refresh()
+  frame()
+end
+
 ---@return nil
 local function testListIsInOrderOfName()
   -- By priority and ID these would be the other way round.
@@ -664,6 +701,7 @@ testTracks()
 testProperties()
 testReverting()
 testInterruptModes()
+testSearchingAfterScrolling()
 testListIsInOrderOfName()
 testLongNamesWrap()
 testCardsNest()

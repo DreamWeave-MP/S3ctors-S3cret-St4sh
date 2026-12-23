@@ -128,14 +128,15 @@ local function searchableList(ctx, spec)
   local function applyQuery(value, layout)
     if spec.onQueryChange then spec.onQueryChange(value, layout) end
 
-    local entries = matchingEntries(value)
     if not spec.scroll then
-      resultsUi.setChildren(resultsLayout, entries)
+      resultsUi.setChildren(resultsLayout, matchingEntries(value))
       return
     end
 
+    -- Back to the top while the rows are still those of the last query: moving builds rows.
     local scroller = resultsUi.scroller(resultsLayout)
     scroller.scrollTo(0)
+    local entries = matchingEntries(value)
     if windowed then
       scroller.setItemCount(#matches)
     else
