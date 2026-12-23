@@ -2,6 +2,7 @@
 
 local appearance = require 'scripts.h3.ui.appearance'
 local button = require 'scripts.h3.components.button'
+local eventHandlers = require 'scripts.h3.components.eventHandlers'
 local intents = require 'scripts.h3.components.intents'
 local row = require 'scripts.h3.components.row'
 
@@ -68,13 +69,16 @@ local function tabs(options)
   local selected = MathFloor(options.selected or 1)
   selected = MathMax(1, MathMin(selected, MathMax(#items, 1)))
 
-  local selectedPrefix = options.selectedPrefix or '[ '
-  local selectedSuffix = options.selectedSuffix or ' ]'
-  local onSelect = options.onSelect
+  local selectedPrefix, selectedSuffix = options.selectedPrefix or '', options.selectedSuffix or ''
+  local onHover, onSelect = options.onHover, options.onSelect
   local children = {}
   local baseButtonProps = {}
   local baseLabelProps = {}
   local focused = false
+  -- The tab the pointer is on, and whether it is held down.
+  ---@type integer?
+  local hovered
+  local pressed = false
 
   ---@param target table
   ---@param base table
@@ -108,16 +112,39 @@ local function tabs(options)
 
     labelTextLayout.props.text = label
 
-    -- The selected tab shows focus. A theme rule cannot: this function rewrites the same colour
-    -- whenever the selection changes.
+    -- The selected tab shows focus, and each shows the pointer. A theme rule cannot: this function
+    -- rewrites the same colour whenever the selection changes.
     local selectedLabelProps = options.selectedLabelProps
     local color = baseLabelProps[index].textColor
     if isSelected and focused then
       color = appearance.token 'color.textPressed'
-    elseif isSelected and selectedLabelProps and selectedLabelProps.textColor ~= nil then
-      color = selectedLabelProps.textColor
+    elseif index == hovered then
+      color = appearance.token(
+        isSelected and (pressed and 'color.activePressed' or 'color.activeHover')
+          or pressed and 'color.textPressed'
+          or 'color.textHover'
+      )
+    elseif isSelected then
+      color = selectedLabelProps and selectedLabelProps.textColor or appearance.token 'color.active'
     end
     labelTextLayout.props.textColor = color
+  end
+
+  ---@param index integer
+  ---@param isHovered boolean
+  ---@param isPressed boolean
+  ---@return nil
+  local function setPointer(index, isHovered, isPressed)
+    -- The next tab may hear that it gained the pointer before this one hears that it lost it.
+    if not isHovered and hovered ~= index then return end
+
+    local previous = hovered
+    hovered, pressed = isHovered and index or nil, isPressed
+    if previous and previous ~= index then
+      setTabState(children[previous], previous, previous == selected)
+    end
+    setTabState(children[index], index, index == selected)
+    if onHover then onHover(hovered) end
   end
 
   ---@param index integer
@@ -141,6 +168,27 @@ local function tabs(options)
       return true
     end
 
+    local events = {}
+    eventHandlers.add(events, 'focusGain', function() setPointer(itemIndex, true, false) end)
+    eventHandlers.add(events, 'focusLoss', function() setPointer(itemIndex, false, false) end)
+    eventHandlers.add(
+      events,
+      'mousePress',
+      ---@param event? openmw.ui.MouseEvent
+      ---@return nil
+      function(event)
+        if event and event.button == 1 then setPointer(itemIndex, true, true) end
+      end
+    )
+    eventHandlers.add(
+      events,
+      'mouseRelease',
+      ---@return nil
+      function()
+        if hovered == itemIndex then setPointer(itemIndex, true, false) end
+      end
+    )
+
     local label = itemLabel(item)
     if index == selected then label = StrFormat('%s%s%s', selectedPrefix, label, selectedSuffix) end
 
@@ -149,6 +197,7 @@ local function tabs(options)
       label = label,
       props = mergeInto({}, options.buttonProps),
       labelProps = mergeInto({}, options.labelProps),
+      events = events,
       onActivate = activate,
     }
 

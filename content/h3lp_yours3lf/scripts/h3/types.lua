@@ -515,11 +515,12 @@
 ---@field items? (string|H3.TabItem)[]
 ---@field labelProps? table
 ---@field name? string
+---@field onHover? fun(index?: integer) Receives the tab the pointer is on, or nil when it leaves.
 ---@field onSelect? fun(index: number, item: string|H3.TabItem)
 ---@field props? table
 ---@field selected? number
 ---@field selectedLabelProps? table
----@field selectedPrefix? string
+---@field selectedPrefix? string Put before the selected tab's label. Nothing by default.
 ---@field selectedProps? table
 ---@field selectedSuffix? string
 ---@field userData? H3.UserData

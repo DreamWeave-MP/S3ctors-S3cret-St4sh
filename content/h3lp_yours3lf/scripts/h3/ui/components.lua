@@ -284,7 +284,7 @@ return {
     isPublic = true,
     builder = tabs,
     focusable = true,
-    invalidateOn = 'onSelect',
+    invalidateOn = { 'onSelect', 'onHover' },
     slots = {
       root = root(false),
       button = { props = 'buttonProps' },

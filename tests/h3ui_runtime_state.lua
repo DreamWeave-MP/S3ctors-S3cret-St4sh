@@ -736,6 +736,44 @@ local function testTabStyleRetention()
   assert(labelProps(second).textColor == 'selected')
 end
 
+local function testTabsShowThePointer()
+  local token = require('scripts.h3.ui.appearance').token
+  local hovers = 0
+  local layout = tabs {
+    items = { 'First', 'Second' },
+    onHover = function() hovers = hovers + 1 end,
+  }
+  local first, second = layout.content[1], layout.content[2]
+
+  ---@param tab openmw.ui.Layout
+  ---@param color string
+  ---@param when string
+  ---@return nil
+  local function shows(tab, color, when) assert(labelProps(tab).textColor == token(color), when) end
+
+  assert(labelProps(first).text == 'First', 'the selected tab has no brackets')
+  shows(first, 'color.active', 'selected')
+  shows(second, 'color.text', 'at rest')
+
+  second.events.focusGain(nil, second)
+  shows(second, 'color.textHover', 'under the pointer')
+  second.events.mousePress({ button = 1 }, second)
+  shows(second, 'color.textPressed', 'held down')
+  second.events.mouseRelease({ button = 1 }, second)
+  second.events.mouseClick(nil, second)
+  shows(second, 'color.activeHover', 'selected under the pointer')
+  shows(first, 'color.text', 'no longer selected')
+
+  -- The engine may tell the tab gained before it tells the one that was left.
+  first.events.focusGain(nil, first)
+  shows(second, 'color.active', 'left while selected')
+  second.events.focusLoss(nil, second)
+  shows(first, 'color.textHover', 'still under the pointer')
+  first.events.focusLoss(nil, first)
+  shows(first, 'color.text', 'left')
+  assert(hovers == 5, 'each change is told once')
+end
+
 local function testTabbedWindowControlledSelection()
   local selectedIndex
   local onSelect
@@ -1557,6 +1595,7 @@ testFocusedState()
 testProtectionAndTraversal()
 testToggleLabelMutation()
 testTabStyleRetention()
+testTabsShowThePointer()
 testTabbedWindowControlledSelection()
 testSelectorAlignment()
 testSearchInputHeight()

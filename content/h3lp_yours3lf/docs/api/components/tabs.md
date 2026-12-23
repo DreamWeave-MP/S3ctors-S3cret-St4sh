@@ -6,7 +6,7 @@ extra:
   kind: api
 ---
 
-Builds a horizontal row of buttons. The selected tab gets its selected button and label properties plus the default `[ label ]` decoration. It does not create, hide, or update page content.
+Builds a horizontal row of buttons. The selected tab has the theme's active color, and a tab under the pointer its hover color, as in a list. It does not create, hide, or update page content.
 
 ## Example
 
@@ -39,12 +39,13 @@ ui.column {
 | `items` | table | Tab labels or value entries. |
 | `selected` | integer? | Initial selected index. |
 | `onSelect` | function? | Receives the index and selected item. |
+| `onHover` | function? | Receives the index of the tab the pointer is on, or `nil` when it leaves. |
 | `buttonProps` | table? | Base button properties. |
 | `selectedProps` | table? | Properties merged onto the selected button. |
 | `labelProps` | table? | Base label properties. |
 | `selectedLabelProps` | table? | Properties merged onto the selected label. |
-| `selectedPrefix` | string? | Prefix for the selected label. |
-| `selectedSuffix` | string? | Suffix for the selected label. |
+| `selectedPrefix` | string? | Put before the selected label. Nothing by default. |
+| `selectedSuffix` | string? | Put after the selected label. Nothing by default. |
 
 Common layout fields are documented on the [UI Components overview](@/h3lp_yours3lf/docs/api/components/_index.md). Page content and durable selection remain caller-owned.
 
