@@ -29,6 +29,7 @@ StateMachine:state('idle', {})
 ---@type CombatState
 local CombatState = require 'scripts.s3.music.combatState'
 local Keys = require 'scripts.s3.music.keys'
+local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
 local PlaylistLoading = require 'scripts.s3.music.playlistLoader'
@@ -241,6 +242,31 @@ local function validatePlaylistReferences()
   if dirty then musicUtil.debugLog 'Fallback reference cleanup completed.' end
 end
 
+---What to press to see more of something, for the end of a message.
+---@param toDo string
+---@return string
+local function howToOpen(toDo)
+  local key = Keys.label(Keys.Open)
+  if key then return StrFormat('Press %s to %s.', key, toDo) end
+  return StrFormat('Pick a key for the playlist window in S3maphore\'s settings to %s.', toDo)
+end
+
+---Tell the player what loading the playlists turned up.
+---@return nil
+local function announceLoading()
+  local problems = LoadProblems.all()
+  if #problems > 0 then
+    ui.showMessage(
+      StrFormat(
+        #problems == 1 and 'S3maphore could not use everything in %s. %s'
+          or 'S3maphore could not use everything in %s and other playlist files. %s',
+        problems[1].file,
+        howToOpen 'see why'
+      )
+    )
+  end
+end
+
 StateMachine:state('init_player', function()
   if not PlaylistLoader then error 'Playlist loader not found during initialization!' end
 
@@ -305,6 +331,7 @@ StateMachine:state('init_player', function()
   updateCellMetadata()
 
   validatePlaylistReferences()
+  announceLoading()
 
   musicUtil.debugLog 'Coroutine load complete, initializing cell presence'
   StateMachine:transition 'idle'

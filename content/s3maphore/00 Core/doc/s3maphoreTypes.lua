@@ -506,6 +506,11 @@ tes3 = tes3
 
 ---@class S3maphorePlaylistMetadata: S3maphoreMusicMetadataBase
 
+---@class S3maphoreLoadProblem
+---@field detail? string the error, on one line
+---@field file string
+---@field reason string what is wrong, for a player to read
+
 ---@class S3maphoreKeySlot
 ---@field default? openmw.input.KeyCode the key that is bound on first install
 ---@field id string the ID of the binding in OpenMW's own list

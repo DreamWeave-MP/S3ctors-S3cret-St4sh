@@ -199,8 +199,13 @@ function PlaylistReconciler.new(adapter)
     assert(playlist.id ~= 'Special', 'Special is reserved for runtime playback')
     local source = copy(playlist)
     if adapter.prepare then adapter.prepare(source) end
+    local previous = sources[source.id]
     sources[source.id] = { owner = owner, playlist = source }
-    reconciler.reconcile(source.id)
+    local ok, failure = pcall(reconciler.reconcile, source.id)
+    if not ok then
+      sources[source.id] = previous
+      error(failure, 0)
+    end
   end
 
   function reconciler.removeSource(id)

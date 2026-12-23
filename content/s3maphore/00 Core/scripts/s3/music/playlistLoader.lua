@@ -1,17 +1,20 @@
+---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
-local coCreate, coResume, coStatus, coYield, error, next, print, type, ToString =
+local coCreate, coResume, coStatus, coYield, error, next, pcall, print, type, ToString =
   coroutine.create,
   coroutine.resume,
   coroutine.status,
   coroutine.yield,
   error,
   next,
+  pcall,
   print,
   type,
   tostring
 
-local StrFormat, StrMatch = string.format, string.match
+local StrFormat, StrGsub, StrLower, StrMatch =
+  string.format, string.gsub, string.lower, string.match
 
 local core = require 'openmw.core'
 local util = require 'openmw.util'
@@ -20,14 +23,13 @@ local vfs = require 'openmw.vfs'
 local musicUtil = require 'scripts.s3.music.util'
 
 local Catalog = require 'scripts.s3.music.playlistCatalog'
+local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
 
-local GetRealTime, Quit = core.getRealTime, core.quit
+local GetRealTime = core.getRealTime
 
 -- How long a frame may spend loading playlists, in seconds.
 local FrameBudget = 0.002
-
-local FAILED_TO_LOAD_PLAYLIST = 'Failed to load playlist file: %s\nErr: %s'
 
 --- Takes any number of paramaters and deep prints them, if debug logging is enabled
 local function printOverride(...) musicUtil.debugLog(musicUtil.deepToString({ ... }, 3)) end
@@ -61,6 +63,94 @@ local PlaylistEnvironment = {
 ---@type S3maphoreLoadProgress
 local LoadProgress = { currentFile = 'Playlists/ discovery', playlistCount = 0 }
 
+---Stop reading a file, and say why.
+---@param reason string
+---@param failure? any
+---@return nil
+local function reject(reason, failure) error({ failure = failure, reason = reason }, 0) end
+
+---@param reason string
+---@param failure any
+---@return string
+local function atLine(reason, failure)
+  local line = LoadProblems.lineOf(failure)
+  return line and StrFormat('%s, near line %s.', reason, line) or StrFormat('%s.', reason)
+end
+
+---@param file string
+---@return S3maphorePlaylist[]
+local function readPlaylists(file)
+  local handle, openError = vfs.open(file)
+  if not handle then reject('It cannot be opened.', openError) end
+
+  local code, readError = handle:read '*a'
+  handle:close()
+  if code == nil then reject('It cannot be read.', readError) end
+
+  local compiled, chunk = pcall(util.loadCode, code, PlaylistEnvironment)
+  if not compiled then reject(atLine('There is a mistake in how it is written', chunk), chunk) end
+
+  local ran, result = pcall(chunk)
+  if not ran then reject(atLine('It stopped with an error', result), result) end
+  if type(result) ~= 'table' then reject 'It does not return a list of playlists.' end
+
+  local count = #result
+  for key in next, result do
+    if type(key) ~= 'number' or key < 1 or key % 1 ~= 0 or key > count then
+      reject(
+        'It returns something other than a plain list of playlists.',
+        StrFormat('unexpected key %s', ToString(key))
+      )
+    end
+  end
+  return result
+end
+
+---A name for one playlist of a file, for a player to find it by.
+---@param playlist any
+---@param index integer
+---@return string
+local function nameOf(playlist, index)
+  local id = type(playlist) == 'table' and playlist.id
+  if type(id) == 'string' then return StrFormat('"%s"', id) end
+  return StrFormat('number %d', index)
+end
+
+---@param file string
+---@return nil
+local function loadPlaylistFile(file)
+  musicUtil.debugLog('reading playlist file: %s', file)
+
+  local read, result = pcall(readPlaylists, file)
+  if not read then
+    local rejected = type(result) == 'table'
+    LoadProblems.add(
+      file,
+      rejected and result.reason or 'It cannot be read.',
+      rejected and result.failure or not rejected and result or nil
+    )
+    return
+  end
+
+  local owner = StrLower((StrGsub(file, '\\', '/')))
+  for index = 1, #result do
+    local playlist = result[index]
+    local ok, failure = pcall(Catalog.registerSource, playlist, owner)
+    if ok then
+      musicUtil.debugLog('Registered playlist: %s', playlist.id)
+      LoadProgress.playlistCount = LoadProgress.playlistCount + 1
+    else
+      LoadProblems.add(
+        file,
+        StrFormat('Its playlist %s cannot be used.', nameOf(playlist, index)),
+        failure
+      )
+    end
+    coYield()
+  end
+end
+
+---@return nil
 local function playlistCoroutineLoader()
   local files = musicUtil.getAllPlaylistFiles()
 
@@ -69,65 +159,13 @@ local function playlistCoroutineLoader()
     LoadProgress.currentFile = file
 
     if StrMatch(file, '%.ya?ml$') then
-      MusicManager.playlistMetadata.loadYamlFile(file)
+      local ok, failure = pcall(MusicManager.playlistMetadata.loadYamlFile, file)
+      if not ok then
+        LoadProblems.add(file, 'The names and descriptions in it cannot be read.', failure)
+      end
       coYield()
     elseif StrMatch(file, '%.lua$') then
-      musicUtil.debugLog('reading playlist file: %s', file)
-
-      local fileHandle, openError = vfs.open(file)
-      if not fileHandle then
-        error(StrFormat(FAILED_TO_LOAD_PLAYLIST, file, ToString(openError)))
-      end
-
-      local codeString, readError = fileHandle:read '*a'
-      local closed, closeError = fileHandle:close()
-
-      if codeString == nil then
-        error(StrFormat(FAILED_TO_LOAD_PLAYLIST, file, ToString(readError)))
-      end
-
-      if not closed then error(StrFormat(FAILED_TO_LOAD_PLAYLIST, file, ToString(closeError))) end
-
-      local playlistChunk = util.loadCode(codeString, PlaylistEnvironment)
-      if type(playlistChunk) ~= 'function' then
-        error(StrFormat(FAILED_TO_LOAD_PLAYLIST, file, 'chunk did not compile to a function'))
-      end
-
-      local result = playlistChunk()
-      if type(result) ~= 'table' then
-        error(StrFormat(FAILED_TO_LOAD_PLAYLIST, file, 'chunk must return a playlist table'))
-      end
-
-      local playlistCount = #result
-      for key in next, result do
-        if type(key) ~= 'number' or key < 1 or key % 1 ~= 0 or key > playlistCount then
-          error(
-            StrFormat(
-              FAILED_TO_LOAD_PLAYLIST,
-              file,
-              StrFormat(
-                'playlist return value must be a contiguous array; invalid key %s',
-                ToString(key)
-              )
-            )
-          )
-        end
-      end
-
-      for playlistIndex = 1, playlistCount do
-        local playlist = result[playlistIndex]
-        if type(playlist) ~= 'table' then
-          error(
-            StrFormat(
-              FAILED_TO_LOAD_PLAYLIST,
-              file,
-              StrFormat('playlist %d must be a table, got %s', playlistIndex, type(playlist))
-            )
-          )
-        end
-        Catalog.registerSource(playlist, string.lower(file:gsub('\\', '/')))
-        coYield(playlist)
-      end
+      loadPlaylistFile(file)
     end
   end
 end
@@ -137,26 +175,18 @@ local playlistLoaderCo = coCreate(playlistCoroutineLoader)
 
 ---@return S3maphorePlaylistEnv? PlaylistEnvironment once non-nil, loading has finished and playback can start
 local function loadNext()
-  local status = coStatus(playlistLoaderCo)
-  if status == 'dead' then return end
+  if coStatus(playlistLoaderCo) == 'dead' then return end
 
   local ok, failure = coResume(playlistLoaderCo)
-
   if not ok then
-    local message = StrFormat(
-      'S3maphore playlist initialization failed while processing %s:\n%s',
-      ToString(LoadProgress.currentFile),
-      ToString(failure)
+    LoadProblems.add(
+      LoadProgress.currentFile,
+      'S3maphore stopped here, and read no more playlist files.',
+      failure
     )
-    print(StrFormat('[ S3MAPHORE ]: Fatal initialization error: %s', message))
-    Quit()
-    error(message, 0)
   end
 
-  if failure then
-    musicUtil.debugLog('Registered playlist: %s', failure.id)
-    LoadProgress.playlistCount = LoadProgress.playlistCount + 1
-  elseif coStatus(playlistLoaderCo) == 'dead' then
+  if coStatus(playlistLoaderCo) == 'dead' then
     Catalog.finishLoading()
     print(
       StrFormat(
