@@ -1,126 +1,246 @@
+---@module 'doc.s3maphoreTypes'
 ---@omw-context player
+
+---The Tracks tab: the playlist's files in order, and a browser for the installed music.
+
+local util = require 'openmw.util'
 local vfs = require 'openmw.vfs'
 
-local find = string.find
+local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
+local StrFormat, StrLower, StrMatch, TableInsert, TableRemove, TableSort =
+  string.format, string.lower, string.match, table.insert, table.remove, table.sort
+
+local UtilVector2 = util.vector2
+
+local MusicFolder = 'music/'
+local Extensions = { flac = true, mp3 = true, ogg = true, wav = true, xwm = true }
+
+local ButtonsWidth = 216
+local ClearWidth, RowHeight, SearchHeight = 28, 20, 24
+
+---@type string[]?
+local musicFiles
+
+---@return string[]
+local function installedMusic()
+  if musicFiles then return musicFiles end
+
+  musicFiles = {}
+  for path in vfs.pathsWithPrefix(MusicFolder) do
+    local extension = StrMatch(path, '%.(%w+)$')
+    if extension and Extensions[StrLower(extension)] then musicFiles[#musicFiles + 1] = path end
+  end
+  TableSort(musicFiles)
+  return musicFiles
+end
+
+---@param context S3maphorePlaylistEditorContext
+---@return S3maphorePlaylistEditorPage
 return function(context)
-  local state, button, input, paged, rebuild =
-    context.state, context.button, context.input, context.paged, context.rebuild
-  local trackPaths
+  local session = context.session
 
-  local function getTrackPaths()
-    if trackPaths then return trackPaths end
+  local browsing = false
+  -- The buttons of the tracks that are built, for focus to follow a track that moves.
+  local moveButtons = {}
+  local browserOffset, offset, query = 0, 0, ''
 
-    trackPaths = {}
-    for path in vfs.pathsWithPrefix 'music/' do
-      if
-        path:match '%.flac$'
-        or path:match '%.mp3$'
-        or path:match '%.ogg$'
-        or path:match '%.wav$'
-        or path:match '%.xwm$'
-      then
-        trackPaths[#trackPaths + 1] = path
-      end
-    end
-    table.sort(trackPaths)
-    return trackPaths
+  local page = {}
+
+  ---@return nil
+  function page.reset()
+    browsing, browserOffset, offset, query = false, 0, 0, ''
   end
 
-  local function pickerLayout()
-    local search = state.trackSearch or ''
-    local matches = {}
-    local paths = getTrackPaths()
+  ---@param open boolean
+  ---@return nil
+  local function browse(open)
+    browsing, browserOffset, query = open, 0, ''
+    context.rebuild()
+  end
 
-    for i = 1, #paths do
-      local path = paths[i]
-      if search == '' or find(path, search, 1, true) then matches[#matches + 1] = path end
+  ---@return boolean
+  function page.cancel()
+    if not browsing then return false end
+    browse(false)
+    return true
+  end
+
+  ---@param ui H3UI.Scope
+  ---@param size openmw.util.Vector2
+  ---@return openmw.ui.LayoutOrElement[]
+  local function buildBrowser(ui, size)
+    local tracks = session.working.properties.tracks
+    local files = installedMusic()
+
+    local used, items = {}, {}
+    for index = 1, #tracks do
+      used[StrLower(tracks[index])] = index
+    end
+    for index = 1, #files do
+      items[index] = {
+        name = files[index],
+        label = files[index]:sub(#MusicFolder + 1),
+        secondary = used[StrLower(files[index])] and 'Added' or '',
+      }
     end
 
-    local output = {
-      context.text 'Track browser',
-      input(state.trackSearch, function(value) state.trackSearch = value or '' end),
-      button('Search', function()
-        state.pickerPage = 0
-        rebuild()
-      end),
-      button('Cancel', function()
-        state.trackPicker = false
-        state.trackSearch = ''
-        state.pickerPage = 0
-        rebuild()
-      end),
+    local listHeight = size.y - Widgets.LineHeight - SearchHeight - 2 * Widgets.Gap
+
+    return {
+      Widgets.line(ui, {
+        name = 'browser',
+        width = size.x,
+        children = {
+          Widgets.action(ui, {
+            name = 'done',
+            label = 'Done',
+            onActivate = function() browse(false) end,
+          }),
+          ui.text {
+            text = #files == 0 and 'No music files are installed.'
+              or 'Pick files to add them. Pick one again to take it out.',
+          },
+        },
+      }),
+      ui.searchableList {
+        name = 'files',
+        gap = Widgets.Gap,
+        items = items,
+        query = query,
+        scroll = true,
+        windowed = true,
+        itemHeight = RowHeight,
+        offset = browserOffset,
+        inputProps = { size = UtilVector2(size.x - ClearWidth, SearchHeight) },
+        listProps = { size = UtilVector2(size.x, listHeight) },
+        ---@param value string
+        ---@return nil
+        onQueryChange = function(value) query = value end,
+        ---@param value number
+        ---@return nil
+        onScroll = function(value) browserOffset = value end,
+        ---@param _ H3UI.ListItemOptions
+        ---@param index integer
+        ---@return boolean
+        onActivate = function(_, index)
+          local at = used[StrLower(files[index])]
+          if at then
+            TableRemove(tracks, at)
+          else
+            TableInsert(tracks, files[index])
+          end
+          context.changed()
+          context.rebuild()
+          return true
+        end,
+      },
     }
-    local page = paged(#matches, state.pickerPage, function(first, last)
-      local items = {}
-      for i = first, last do
-        local path = matches[i]
-        items[#items + 1] = button(path, function()
-          state.working.properties.tracks[#state.working.properties.tracks + 1] = path
-          state.trackPicker = false
-          state.trackSearch = ''
-          state.pickerPage = 0
-          rebuild()
-        end)
-      end
-      return items
-    end, function(value) state.pickerPage = value end)
-    for i = 1, #page do
-      output[#output + 1] = page[i]
-    end
-    return output
   end
 
-  local function layout()
-    if state.trackPicker then return pickerLayout() end
+  ---@param ui H3UI.Scope
+  ---@param size openmw.util.Vector2
+  ---@return openmw.ui.LayoutOrElement[]
+  local function buildTracks(ui, size)
+    local tracks = session.working.properties.tracks
+    local width = size.x - Widgets.ScrollBarSpace
 
-    local output = { context.text 'Tracks' }
-    local trackPage = paged(#state.working.properties.tracks, state.trackPage, function(first, last)
-      local page = {}
-      for i = first, last do
-        local index = i
-        page[#page + 1] = context.row {
-          context.text(string.format('%d. %s', index, state.working.properties.tracks[index])),
-          button('Up', function()
-            if index > 1 then
-              local tracks = state.working.properties.tracks
-              tracks[index], tracks[index - 1] = tracks[index - 1], tracks[index]
-              rebuild()
-            end
-          end),
-          button('Down', function()
-            local tracks = state.working.properties.tracks
-            if index < #tracks then
-              tracks[index], tracks[index + 1] = tracks[index + 1], tracks[index]
-              rebuild()
-            end
-          end),
-          button('Remove', function()
-            table.remove(state.working.properties.tracks, index)
-            rebuild()
-          end),
-        }
+    ---@param index integer
+    ---@param by integer
+    ---@return nil
+    local function move(index, by)
+      tracks[index], tracks[index + by] = tracks[index + by], tracks[index]
+      context.changed()
+      context.rebuild()
+      -- Keyboard focus goes with the track, so the same button can be pressed again.
+      local at = index + by
+      local buttons = moveButtons[at]
+      if buttons then
+        local up = by < 0 and at > 1 or at == #tracks
+        context.refocus(up and buttons.up or buttons.down)
       end
-      return page
-    end, function(value) state.trackPage = value end)
-    for i = 1, #trackPage do
-      output[#output + 1] = trackPage[i]
     end
-    output[#output + 1] = input(state.trackInput or '', context.setTrackInput)
-    output[#output + 1] = button('Add Track', function()
-      if state.trackInput and state.trackInput ~= '' then
-        state.working.properties.tracks[#state.working.properties.tracks + 1] = state.trackInput
-        state.trackInput = ''
-        rebuild()
-      end
-    end)
-    output[#output + 1] = button('Browse Tracks', function()
-      state.trackPicker = true
-      state.pickerPage = 0
-      rebuild()
-    end)
-    return output
+
+    ---@param index integer
+    ---@return openmw.ui.Layout
+    local function renderTrack(index)
+      local path = tracks[index]
+      local missing = not vfs.fileExists(path)
+      local label = StrFormat(missing and '%d. %s (missing)' or '%d. %s', index, path)
+      local up = Widgets.action(ui, {
+        name = 'up',
+        label = 'Up',
+        enabled = index > 1,
+        onActivate = function() move(index, -1) end,
+      })
+      local down = Widgets.action(ui, {
+        name = 'down',
+        label = 'Down',
+        enabled = index < #tracks,
+        onActivate = function() move(index, 1) end,
+      })
+      moveButtons[index] = { up = up, down = down }
+
+      return Widgets.line(ui, {
+        name = StrFormat('track_%d', index),
+        width = width,
+        children = {
+          Widgets.clipped(ui, label, width - ButtonsWidth, missing and 'negative' or nil),
+          up,
+          down,
+          Widgets.action(ui, {
+            name = 'remove',
+            label = 'Remove',
+            onActivate = function()
+              TableRemove(tracks, index)
+              context.changed()
+              context.rebuild()
+            end,
+          }),
+        },
+      })
+    end
+
+    moveButtons = {}
+
+    local summary = 'No tracks yet. An empty playlist never plays.'
+    if #tracks > 0 then summary = StrFormat(#tracks == 1 and '%d track' or '%d tracks', #tracks) end
+
+    return {
+      Widgets.line(ui, {
+        name = 'summary',
+        width = size.x,
+        children = {
+          Widgets.action(ui, {
+            name = 'add',
+            label = 'Add tracks',
+            onActivate = function() browse(true) end,
+          }),
+          ui.text { text = summary },
+        },
+      }),
+      ui.list {
+        name = 'tracks',
+        scroll = true,
+        itemHeight = Widgets.LineHeight,
+        itemCount = #tracks,
+        renderItem = renderTrack,
+        offset = offset,
+        ---@param value number
+        ---@return nil
+        onScroll = function(value) offset = value end,
+        props = { size = UtilVector2(size.x, size.y - Widgets.LineHeight - Widgets.Gap) },
+      },
+    }
   end
 
-  return { layout = layout }
+  ---@param ui H3UI.Scope
+  ---@param size openmw.util.Vector2
+  ---@return openmw.ui.LayoutOrElement[]
+  function page.build(ui, size)
+    if browsing then return buildBrowser(ui, size) end
+    return buildTracks(ui, size)
+  end
+
+  return page
 end

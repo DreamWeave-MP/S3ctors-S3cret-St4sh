@@ -79,6 +79,6 @@ local opaque = {
 local ok, message = pcall(export, 'source/opaque', opaque, {
   playlist = { id = 'source/opaque', priority = 900, isValidCallback = function() end },
 })
-assert(not ok and tostring(message):find('opaque', 1, true))
+assert(not ok and tostring(message):find('own Lua condition', 1, true))
 
 print 'S3maphore playlist export torture tests passed'

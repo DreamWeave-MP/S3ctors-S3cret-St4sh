@@ -164,7 +164,6 @@ local function bootCore()
       resetPollCycle = noop,
     },
     ['scripts.s3.music.playlistEditor'] = { init = noop, refresh = noop },
-    ['scripts.s3.music.playlistEditor.displayTier'] = {},
     ['scripts.s3.music.playlistRules'] = {
       rules = {},
       clearCellCache = noop,
