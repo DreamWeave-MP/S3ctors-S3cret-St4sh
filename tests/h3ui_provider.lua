@@ -31,10 +31,17 @@ package.preload['openmw.ui'] = function()
   return { _getUiModeStack = function() return uiModes end }
 end
 
+local stateChanges = {}
+local SettingsPages = {
+  onStateChanged = function() stateChanges[#stateChanges + 1] = 'settings' end,
+  onViewportResized = function() stateChanges[#stateChanges + 1] = 'resized' end,
+  register = function() end,
+}
+
 local InputPage = {
   isRecording = function() return recording end,
   onControllerButtonPress = function(button) recorded[#recorded + 1] = button end,
-  onStateChanged = function() end,
+  onStateChanged = function() stateChanges[#stateChanges + 1] = 'input' end,
   onKeyPress = function(event) recorded[#recorded + 1] = event.code end,
   onMouseButtonPress = function(button) recorded[#recorded + 1] = button end,
   register = function()
@@ -62,6 +69,7 @@ package.preload['scripts.h3.settings'] = function()
 end
 package.preload['scripts.h3.input'] = function() return Input end
 package.preload['scripts.h3.inputPage'] = function() return InputPage end
+package.preload['scripts.h3.settingsPage.pages'] = function() return SettingsPages end
 package.preload['openmw.menu'] = function() return {} end
 
 local Provider = require 'scripts.h3.provider'
@@ -69,9 +77,17 @@ assert(settingsLoaded)
 assert(Provider.interfaceName == 'H3UI')
 assert(Provider.interface == H3UI)
 assert(type(Provider.engineHandlers.onFrame) == 'function')
+Provider.engineHandlers.onViewportResized(1280, 720)
+assert(stateChanges[1] == 'resized', 'the settings pages hear of a screen that changed size')
+stateChanges = {}
+Provider.engineHandlers.onStateChanged()
 assert(
-  Provider.engineHandlers.onStateChanged == InputPage.onStateChanged,
-  'the page hears of game starts'
+  table.concat(stateChanges, ' ') == 'input settings',
+  'the binding page and the settings pages hear of game starts'
+)
+assert(
+  H3UI.registerSettingsPage == SettingsPages.register,
+  'a menu script can register a settings page'
 )
 assert(registerCalls == 1)
 assert(registerActionsCalls == 1)

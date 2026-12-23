@@ -14,6 +14,7 @@ local newRegistry = require 'scripts.h3.ui.registry'
 local newResolver = require 'scripts.h3.ui.resolver'
 local newScope = require 'scripts.h3.ui.scope'
 local services = require 'scripts.h3.ui.services'
+local settingsDescription = require 'scripts.h3.settingsPage.description'
 local specModule = require 'scripts.h3.ui.spec'
 local themeModule = require 'scripts.h3.ui.theme'
 local token = require 'scripts.h3.ui.token'
@@ -65,6 +66,11 @@ function H3UI.slots(component) return Registry.slots(component) end
 ---@param options H3UI.NineSliceOptions
 ---@return openmw.ui.Layout
 function H3UI.nineSlice(options) return chrome.nineSlice(options) end
+
+---Check a settings group written as data. A mistake in it raises here, naming the field.
+---@param description H3UI.SettingsGroupOptions
+---@return H3UI.SettingsGroupDescription
+function H3UI.describeSettings(description) return settingsDescription.describe(description) end
 
 ---@param options? H3UI.ScopeOptions
 ---@return H3UI.Scope

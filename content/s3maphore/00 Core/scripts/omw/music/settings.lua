@@ -1,221 +1,223 @@
 ---@omw-context menu
 
-local async = require 'openmw.async'
-local storage = require 'openmw.storage'
-
 local I = require 'openmw.interfaces'
 
-I.Settings.registerPage {
-  key = 'S3Music',
-  l10n = 'S3Music',
-  name = 'Music',
-  description = 'settingsPageDescription',
-}
-
-I.Settings.registerGroup {
-  key = 'SettingsS3Music',
-  page = 'S3Music',
-  l10n = 'S3Music',
-  name = 'musicSettings',
-  permanentStorage = true,
-  order = 0,
-  settings = {
-    {
-      key = 'DebugEnable',
-      renderer = 'checkbox',
-      name = 'DebugEnabled',
-      description = 'DebugEnabledDescription',
-      default = false,
-    },
-    {
-      key = 'MusicEnabled',
-      renderer = 'checkbox',
-      name = 'MusicEnabled',
-      description = 'MusicEnabledDescription',
-      default = true,
-    },
-    {
-      key = 'BattleEnabled',
-      renderer = 'checkbox',
-      name = 'BattleEnabled',
-      description = 'BattleEnabledDescription',
-      default = true,
-    },
-    {
-      key = 'ExploreEnabled',
-      renderer = 'checkbox',
-      name = 'ExploreEnabled',
-      description = 'ExploreEnabledDescription',
-      default = true,
-    },
-    {
-      key = 'ScanAdjacentExteriorCells',
-      renderer = 'checkbox',
-      name = 'ScanAdjacentExteriorCells',
-      description = 'ScanAdjacentExteriorCellsDescription',
-      default = true,
-    },
-    {
-      key = 'BannerEnabled',
-      renderer = 'checkbox',
-      name = 'BannerEnabled',
-      description = 'BannerEnabledDescription',
-      default = false,
-    },
-    {
-      key = 'ForceFinishTrack',
-      renderer = 'checkbox',
-      name = 'NoInterrupt',
-      description = 'NoInterruptDescription',
-      default = true,
-    },
-    {
-      key = 'ForcePlaylistChangeOnFriendlyExteriorTransition',
-      renderer = 'checkbox',
-      name = 'ForcePlaylistChangeOnFriendlyExteriorTransition',
-      description = 'ForcePlaylistChangeOnFriendlyExteriorTransitionDescription',
-      default = false,
-    },
-    {
-      key = 'ForcePlaylistChangeOnHostileExteriorTransition',
-      renderer = 'checkbox',
-      name = 'ForcePlaylistChangeOnHostileExteriorTransition',
-      description = 'ForcePlaylistChangeOnHostileExteriorTransitionDescription',
-      default = true,
-    },
-    {
-      key = 'ForcePlaylistChangeOnOverworldTransition',
-      renderer = 'checkbox',
-      name = 'ForcePlaylistChangeOnOverworldTransition',
-      description = 'ForcePlaylistChangeOnOverworldTransitionDescription',
-      default = false,
-    },
-    {
-      key = 'FadeOutDuration',
-      renderer = 'number',
-      name = 'FadeOutDuration',
-      description = 'FadeOutDurationDescription',
-      argument = { min = 0.0, max = 30.0, integer = false },
-      default = 1.0,
-    },
-    {
-      key = 'PlayerTargetedCombatOnly',
-      renderer = 'checkbox',
-      name = 'PlayerTargetedCombatOnly',
-      description = 'PlayerTargetedCombatOnlyDescription',
-      default = true,
-    },
-    {
-      key = 'CombatHealthThreshold',
-      renderer = 'number',
-      name = 'CombatHealthThreshold',
-      description = 'CombatHealthThresholdDescription',
-      argument = { min = 0.0, max = 1.0, integer = false },
-      default = 0.0,
-    },
-    {
-      key = 'CombatLevelGap',
-      renderer = 'number',
-      name = 'CombatLevelGap',
-      description = 'CombatLevelGapDescription',
-      argument = { min = 0, max = 1000, integer = true },
-      default = 0,
-    },
+-- S3maphore's settings, described once. H3lp Yours3lf registers each group with the engine, which
+-- owns the defaults, and draws the page.
+local MusicSettings = {
+  {
+    key = 'DebugEnable',
+    kind = 'toggle',
+    name = 'DebugEnabled',
+    description = 'DebugEnabledDescription',
+    default = false,
+  },
+  {
+    key = 'MusicEnabled',
+    kind = 'toggle',
+    name = 'MusicEnabled',
+    description = 'MusicEnabledDescription',
+    default = true,
+  },
+  {
+    key = 'BattleEnabled',
+    kind = 'toggle',
+    name = 'BattleEnabled',
+    description = 'BattleEnabledDescription',
+    default = true,
+  },
+  {
+    key = 'ExploreEnabled',
+    kind = 'toggle',
+    name = 'ExploreEnabled',
+    description = 'ExploreEnabledDescription',
+    default = true,
+  },
+  {
+    key = 'ScanAdjacentExteriorCells',
+    kind = 'toggle',
+    name = 'ScanAdjacentExteriorCells',
+    description = 'ScanAdjacentExteriorCellsDescription',
+    default = true,
+  },
+  {
+    key = 'BannerEnabled',
+    kind = 'toggle',
+    name = 'BannerEnabled',
+    description = 'BannerEnabledDescription',
+    default = false,
+  },
+  {
+    key = 'ForceFinishTrack',
+    kind = 'toggle',
+    name = 'NoInterrupt',
+    description = 'NoInterruptDescription',
+    default = true,
+  },
+  {
+    key = 'ForcePlaylistChangeOnFriendlyExteriorTransition',
+    kind = 'toggle',
+    name = 'ForcePlaylistChangeOnFriendlyExteriorTransition',
+    description = 'ForcePlaylistChangeOnFriendlyExteriorTransitionDescription',
+    default = false,
+  },
+  {
+    key = 'ForcePlaylistChangeOnHostileExteriorTransition',
+    kind = 'toggle',
+    name = 'ForcePlaylistChangeOnHostileExteriorTransition',
+    description = 'ForcePlaylistChangeOnHostileExteriorTransitionDescription',
+    default = true,
+  },
+  {
+    key = 'ForcePlaylistChangeOnOverworldTransition',
+    kind = 'toggle',
+    name = 'ForcePlaylistChangeOnOverworldTransition',
+    description = 'ForcePlaylistChangeOnOverworldTransitionDescription',
+    default = false,
+  },
+  {
+    key = 'FadeOutDuration',
+    kind = 'numberInput',
+    name = 'FadeOutDuration',
+    description = 'FadeOutDurationDescription',
+    default = 1.0,
+    min = 0.0,
+    max = 30.0,
+  },
+  {
+    key = 'PlayerTargetedCombatOnly',
+    kind = 'toggle',
+    name = 'PlayerTargetedCombatOnly',
+    description = 'PlayerTargetedCombatOnlyDescription',
+    default = true,
+  },
+  {
+    key = 'CombatHealthThreshold',
+    kind = 'numberInput',
+    name = 'CombatHealthThreshold',
+    description = 'CombatHealthThresholdDescription',
+    default = 0.0,
+    min = 0.0,
+    max = 1.0,
+  },
+  {
+    key = 'CombatLevelGap',
+    kind = 'numberInput',
+    name = 'CombatLevelGap',
+    description = 'CombatLevelGapDescription',
+    default = 0,
+    min = 0,
+    max = 1000,
+    integer = true,
   },
 }
 
-local HUGE = math.huge
-
-I.Settings.registerGroup {
-  key = 'SettingsS3MusicSilenceConfig',
-  page = 'S3Music',
-  l10n = 'S3Music',
-  name = 'SilenceConfiguration',
-  permanentStorage = true,
-  order = 1,
-  settings = {
-    {
-      key = 'GlobalSilenceToggle',
-      renderer = 'checkbox',
-      argument = {},
-      name = 'GlobalSilenceToggle',
-      description = 'GlobalSilenceToggleDesc',
-      default = true,
-    },
-    {
-      key = 'GlobalSilenceChance',
-      renderer = 'number',
-      argument = { min = 0.0, max = 1.0, integer = false },
-      name = 'GlobalSilenceChanceName',
-      description = 'GlobalSilenceChanceDesc',
-      default = 0.15,
-    },
-    {
-      key = 'ExploreSilenceMin',
-      renderer = 'number',
-      argument = { min = 0, max = 119, integer = true },
-      name = 'ExploreSilenceMinDuration',
-      description = 'ExploreSilenceMinDesc',
-      default = 0,
-    },
-    {
-      key = 'ExploreSilenceMax',
-      renderer = 'number',
-      argument = { min = 0, max = HUGE, integer = true },
-      name = 'ExploreSilenceMaxDuration',
-      description = 'ExploreSilenceMaxDesc',
-      default = 120,
-    },
-    {
-      key = 'BattleSilenceMin',
-      renderer = 'number',
-      argument = { min = 0, max = HUGE, integer = true },
-      name = 'BattleSilenceMinDuration',
-      description = 'BattleSilenceMinDesc',
-      default = 0,
-    },
-    {
-      key = 'BattleSilenceMax',
-      renderer = 'number',
-      argument = { min = 0, max = HUGE, integer = true },
-      name = 'BattleSilenceMaxDuration',
-      description = 'BattleSilenceMaxDesc',
-      default = 120,
-    },
+-- A silence can be switched off as a whole, and each shortest silence stays under its longest.
+local SilenceSettings = {
+  {
+    key = 'GlobalSilenceToggle',
+    kind = 'toggle',
+    name = 'GlobalSilenceToggle',
+    description = 'GlobalSilenceToggleDesc',
+    default = true,
+  },
+  {
+    key = 'GlobalSilenceChance',
+    kind = 'numberInput',
+    name = 'GlobalSilenceChanceName',
+    description = 'GlobalSilenceChanceDesc',
+    default = 0.15,
+    min = 0.0,
+    max = 1.0,
+    enabledBy = 'GlobalSilenceToggle',
+  },
+  {
+    key = 'ExploreSilenceMin',
+    kind = 'numberInput',
+    name = 'ExploreSilenceMinDuration',
+    description = 'ExploreSilenceMinDesc',
+    default = 0,
+    min = 0,
+    max = 119,
+    integer = true,
+    enabledBy = 'GlobalSilenceToggle',
+    maxFrom = { key = 'ExploreSilenceMax', offset = -1 },
+  },
+  {
+    key = 'ExploreSilenceMax',
+    kind = 'numberInput',
+    name = 'ExploreSilenceMaxDuration',
+    description = 'ExploreSilenceMaxDesc',
+    default = 120,
+    min = 0,
+    integer = true,
+    enabledBy = 'GlobalSilenceToggle',
+    minFrom = { key = 'ExploreSilenceMin', offset = 1 },
+  },
+  {
+    key = 'BattleSilenceMin',
+    kind = 'numberInput',
+    name = 'BattleSilenceMinDuration',
+    description = 'BattleSilenceMinDesc',
+    default = 0,
+    min = 0,
+    integer = true,
+    enabledBy = 'GlobalSilenceToggle',
+    maxFrom = { key = 'BattleSilenceMax', offset = -1 },
+  },
+  {
+    key = 'BattleSilenceMax',
+    kind = 'numberInput',
+    name = 'BattleSilenceMaxDuration',
+    description = 'BattleSilenceMaxDesc',
+    default = 120,
+    min = 0,
+    integer = true,
+    enabledBy = 'GlobalSilenceToggle',
+    minFrom = { key = 'BattleSilenceMin', offset = 1 },
   },
 }
 
-local SilenceGroup = storage.playerSection 'SettingsS3MusicSilenceConfig'
-SilenceGroup:subscribe(async:callback(function(groupName, _)
-  local exploreSilenceMin, exploreSilenceMax =
-    SilenceGroup:get 'ExploreSilenceMin', SilenceGroup:get 'ExploreSilenceMax'
+---@return nil
+local function register()
+  I.H3UI.registerSettingsPage {
+    key = 'S3Music',
+    l10n = 'S3Music',
+    name = 'Music',
+    description = 'settingsPageDescription',
+    searchHints = 'S3maphore music playlist battle explore silence fade',
+    groups = {
+      { key = 'SettingsS3Music', l10n = 'S3Music', name = 'musicSettings', fields = MusicSettings },
+      {
+        key = 'SettingsS3MusicSilenceConfig',
+        l10n = 'S3Music',
+        name = 'SilenceConfiguration',
+        fields = SilenceSettings,
+      },
+    },
+  }
+end
 
-  local battleSilenceMin, battleSilenceMax =
-    SilenceGroup:get 'BattleSilenceMin', SilenceGroup:get 'BattleSilenceMax'
+local MissingH3 = table.concat({
+  'S3maphore needs H3lp Yours3lf for its settings, and did not find it or found one too old.',
+  'Without it S3maphore has no settings and plays no music.',
+  'Install or update H3lp Yours3lf and enable H3lp Yours3lf.esp.',
+}, ' ')
 
-  local disabled = not SilenceGroup:get 'GlobalSilenceToggle'
+-- This file takes the place of the engine's own music settings script, and the engine's scripts
+-- load before any mod's: H3lp Yours3lf is not there yet. By the first frame every script is.
+local registered = false
 
-  I.Settings.updateRendererArgument(groupName, 'GlobalSilenceChance', {
-    disabled = disabled,
-  })
+return {
+  engineHandlers = {
+    ---@return nil
+    onFrame = function()
+      if registered then return end
+      registered = true
 
-  I.Settings.updateRendererArgument(groupName, 'ExploreSilenceMin', {
-    max = exploreSilenceMax - 1,
-    disabled = disabled,
-  })
+      if not (I.H3UI and I.H3UI.registerSettingsPage) then error(MissingH3, 0) end
 
-  I.Settings.updateRendererArgument(groupName, 'ExploreSilenceMax', {
-    min = exploreSilenceMin + 1,
-    disabled = disabled,
-  })
-
-  I.Settings.updateRendererArgument(groupName, 'BattleSilenceMin', {
-    max = battleSilenceMax - 1,
-    disabled = disabled,
-  })
-
-  I.Settings.updateRendererArgument(groupName, 'BattleSilenceMax', {
-    min = battleSilenceMin + 1,
-    disabled = disabled,
-  })
-end))
+      register()
+    end,
+  },
+}
