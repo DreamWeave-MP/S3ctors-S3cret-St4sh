@@ -12,6 +12,7 @@ local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local H3UI = require 'scripts.h3.ui'
+local appearance = require 'scripts.h3.ui.appearance'
 local settingsDescription = require 'scripts.h3.settingsPage.description'
 
 local Error, MathFloor, MathMax, PCall, StrFormat, ToString, Type =
@@ -62,6 +63,8 @@ local function layoutOf(page)
     size = page.size or pageSize(),
     events = page.events,
     controlEvents = page.events,
+    offset = page.offset,
+    onScroll = function(offset) page.offset = offset end,
   }
 end
 
@@ -89,19 +92,38 @@ local function rebuild()
   end
 end
 
+---Lay a page out again where it stands. The element stays: the options window may be showing it,
+---and shows nothing once the page it had chosen is taken off its list.
+---@param page H3UI.RegisteredSettingsPage
+---@return nil
+local function redraw(page)
+  ---@diagnostic disable-next-line: inject-field
+  page.element.layout = layoutOf(page)
+  page.element:update()
+  page.surface.refresh()
+end
+
 ---The options window keeps its share of a screen that changes size, so each page is laid out
----again for the room it has now. The element stays: the window may be showing it, and shows
----nothing once the page it had chosen is taken off its list.
+---again for the room it has now.
 ---@return nil
 local function resize()
   for index = 1, #Pages do
-    local page = Pages[index]
-    if not page.size then
-      ---@diagnostic disable-next-line: inject-field
-      page.element.layout = layoutOf(page)
-      page.element:update()
-      page.surface.refresh()
-    end
+    if not Pages[index].size then redraw(Pages[index]) end
+  end
+end
+
+-- The theme the pages were last drawn with.
+local drawnTheme
+
+---A page may be on screen while the theme it is drawn with changes, H3UI's own above all.
+---@return nil
+local function followTheme()
+  local theme = appearance.current()
+  if theme == drawnTheme then return end
+
+  drawnTheme = theme
+  for index = 1, #Pages do
+    redraw(Pages[index])
   end
 end
 
@@ -144,7 +166,11 @@ local function register(options)
   -- The engine refuses a section that is registered already, so a group has one set of defaults.
   for index = 1, #groups do
     local group = groups[index]
-    local ok, problem = PCall(I.Settings.registerGroup, EngineGroup(group, options.key, index - 1))
+    local engineGroup = EngineGroup(group, options.key, index - 1)
+    local ok, problem = true, nil
+    if #engineGroup.settings > 0 then
+      ok, problem = PCall(I.Settings.registerGroup, engineGroup)
+    end
     if not ok then
       Error(
         StrFormat('H3 UI settings page %s: group %s: %s', options.key, group.key, ToString(problem)),
@@ -153,12 +179,12 @@ local function register(options)
     end
   end
 
-  local names = L10n(options.l10n)
-  if options.enginePage then
+  local names, enginePage = L10n(options.l10n), options.enginePage
+  if enginePage then
     I.Settings.registerPage {
       key = options.key,
       l10n = options.l10n,
-      name = options.name,
+      name = Type(enginePage) == 'string' and enginePage or options.name,
       description = options.description,
     }
   end
@@ -186,6 +212,7 @@ local function register(options)
   }
   page.ui = H3UI.scope { element = function() return page.element end }
 
+  drawnTheme = drawnTheme or appearance.current()
   create(page)
   page.surface = page.ui.surface()
   page.surface.close()
@@ -194,6 +221,7 @@ local function register(options)
 end
 
 return {
+  onFrame = followTheme,
   onStateChanged = rebuild,
   onViewportResized = resize,
   register = register,

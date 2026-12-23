@@ -81,8 +81,13 @@ if IsMenu then
     InputPage.onStateChanged()
     SettingsPages.onStateChanged()
   end
-
   engineHandlers.onViewportResized = SettingsPages.onViewportResized
+
+  local flushFrame = engineHandlers.onFrame
+  engineHandlers.onFrame = function()
+    SettingsPages.onFrame()
+    flushFrame()
+  end
 
   ---The binding page takes a press it is waiting for; that press is not also an intent.
   ---@generic T

@@ -74,6 +74,11 @@ package.preload['openmw.ui'] = function()
   }
 end
 
+local theme = {}
+package.preload['scripts.h3.ui.appearance'] = function()
+  return { current = function() return theme end }
+end
+
 -- H3UI as far as a page goes: a scope that builds the page and hands out one surface.
 local surfaces = {}
 package.preload['scripts.h3.ui'] = function()
@@ -254,6 +259,48 @@ local function testAScreenThatChangesSizeResizesEveryPage()
   screen.x, screen.y = 1920, 1080
 end
 
+local function testAPageFollowsTheThemeAndKeepsItsPlace()
+  local element = listed[1].element
+  local drawn = element.layout
+  drawn.page.onScroll(240)
+
+  pages.onFrame()
+  assertEqual(element.layout, drawn, 'nothing is drawn again while the theme stays')
+
+  theme = {}
+  pages.onFrame()
+  assert(element.layout ~= drawn, 'a new theme lays the page out again')
+  assertEqual(element.layout.page.offset, 240, 'where the player had scrolled to')
+
+  drawn = element.layout
+  pages.onFrame()
+  assertEqual(element.layout, drawn, 'once')
+end
+
+local function testAGroupTheEngineHasNothingToStoreForStaysOurs()
+  local groups = #engineGroups
+  pages.register {
+    key = 'Keys',
+    l10n = 'Test',
+    name = 'keys',
+    enginePage = 'keys_engine',
+    groups = {
+      {
+        key = 'SettingsKeys',
+        l10n = 'Test',
+        name = 'group',
+        fields = {
+          { key = 'jump', kind = 'custom', name = 'jump', width = 90, build = function() end },
+        },
+      },
+    },
+  }
+
+  assertEqual(#engineGroups, groups, 'the engine is given no empty group')
+  assertEqual(enginePages[#enginePages].name, 'keys_engine', 'its page may have its own name')
+  assertEqual(listed[#listed].name, 'Test:keys', 'beside ours')
+end
+
 local function testMistakesAreRefused()
   assertRefused(nil, 'options must be a table', 'no options')
   assertRefused({ l10n = 'Test', name = 'page', groups = {} }, 'has no key', 'no key')
@@ -303,5 +350,7 @@ testAGameStartReplacesEveryPage()
 testMistakesAreRefused()
 testTheEngineCanDrawAPageToo()
 testAScreenThatChangesSizeResizesEveryPage()
+testAPageFollowsTheThemeAndKeepsItsPlace()
+testAGroupTheEngineHasNothingToStoreForStaysOurs()
 
 print 'H3UI settings registration tests passed'

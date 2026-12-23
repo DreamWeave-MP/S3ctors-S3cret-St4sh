@@ -31,8 +31,9 @@ package.preload['openmw.ui'] = function()
   return { _getUiModeStack = function() return uiModes end }
 end
 
-local stateChanges = {}
+local stateChanges, frames = {}, 0
 local SettingsPages = {
+  onFrame = function() frames = frames + 1 end,
   onStateChanged = function() stateChanges[#stateChanges + 1] = 'settings' end,
   onViewportResized = function() stateChanges[#stateChanges + 1] = 'resized' end,
   register = function() end,
@@ -128,6 +129,7 @@ assert(#delivered == 4, 'a key typed in a field is not an intent')
 handlers.onFrame()
 handlers.onKeyPress { code = 10 }
 assert(#delivered == 5, 'the claim ends with the frame')
+assert(frames == 2, 'the settings pages look for a new theme each frame')
 
 frameLog = {}
 local updateQueue = require 'scripts.h3.ui.updateQueue'

@@ -88,7 +88,8 @@ end
 -- A recipe context that records what it was asked to build. The settings recipe is the real one,
 -- so a field reaches the test as the control the page would show.
 local function newContext()
-  local ctx = { replaced = 0 }
+  local sizes = { ['textSize.normal'] = 16, ['textSize.header'] = 18 }
+  local ctx = { replaced = 0, theme = { token = function(path) return sizes[path] end } }
 
   local function component(kind)
     return function(spec)
@@ -100,7 +101,7 @@ local function newContext()
     end
   end
 
-  for _, kind in next, { 'text', 'row', 'column', 'scroll', 'button' } do
+  for _, kind in next, { 'text', 'row', 'column', 'scroll', 'button', 'spacer' } do
     ctx[kind] = component(kind)
   end
   ctx.component = function(kind, spec) return component(kind)(spec) end
@@ -663,7 +664,7 @@ local function testACustomFieldFollowsOthers()
   section:set('on', false)
   settle()
   assertEqual(built[#built].enabled, false, 'a field switched off still draws itself')
-  assertEqual(resetOf(page, 'colour'), nil, 'and cannot be put back')
+  assertEqual(resetOf(page, 'colour').component, 'spacer', 'and cannot be put back')
 end
 
 local function testAGroupMayPutItselfBack()

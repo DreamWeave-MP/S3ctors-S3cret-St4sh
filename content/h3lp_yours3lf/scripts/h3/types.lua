@@ -702,6 +702,11 @@
 ---@field callback openmw.async.Callback
 ---@field targets table<openmw.ui.Layout, H3UI.ActivationBinding>
 
+---@class H3UI.AppearanceChoice An appearance setting picked from a list.
+---@field items fun(): H3UI.StringSelectorItem[]
+---@field current fun(): string
+---@field select fun(value: string, store: fun(value: string))
+
 ---@class H3UI.AppearanceState
 ---@field active? H3UI.Theme
 ---@field customSection openmw.storage.MutableStorageSection
@@ -1412,7 +1417,7 @@
 ---@field searchHints? string Words the options window's search finds the page by.
 ---@field groups (H3UI.SettingsGroupOptions|H3UI.SettingsGroupDescription)[]
 ---@field size? openmw.util.Vector2 The page's size in pixels. Defaults to the room the options window has as it first opens.
----@field enginePage? boolean Whether the engine also draws a page of its own for the groups. Defaults to false.
+---@field enginePage? boolean|string Whether the engine also draws a page of its own for the groups, and the localisation key of its name if that differs. Defaults to false.
 
 ---@class H3UI.RegisteredSettingsPage
 ---@field key string
@@ -1421,6 +1426,7 @@
 ---@field groups H3UI.SettingsGroupDescription[]
 ---@field size? openmw.util.Vector2
 ---@field events table
+---@field offset? number How far down the page is scrolled.
 ---@field ui H3UI.Scope
 ---@field element openmw.ui.Element
 ---@field options openmw.ui.SettingsPageOptions

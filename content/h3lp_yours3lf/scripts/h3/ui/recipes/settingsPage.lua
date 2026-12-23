@@ -36,9 +36,12 @@ local BarRoom, HeadingHeight, FieldHeight = 18, 36, 34
 -- reckoning errs on the side of room.
 local LineHeight, DescriptionGap, LetterWidth = 18, 4, 8.4
 
+-- The text sizes those numbers are for. The player chooses both, and every one of them follows.
+local DrawnTextSize, DrawnHeaderSize = 16, 18
+
 -- The room a field's control and its reset button take from the row; its name has the rest. A
 -- selector is as wide as its longest option, which is added to what its arrows take.
-local ResetRoom, NarrowestName = 106, 120
+local ResetRoom, ResetHeight, NarrowestName = 106, 26, 120
 local ControlGap = 10
 local ControlRoom = { toggle = 60, numberInput = 160, textInput = 160, slider = 210, selector = 70 }
 
@@ -56,19 +59,21 @@ end
 
 ---@param text? string
 ---@param width number
+---@param scale number How large text is drawn, against the size the numbers above are for.
 ---@return number
-local function descriptionHeight(text, width)
+local function descriptionHeight(text, width, scale)
   if not text then return 0 end
 
-  return linesOf(text, width) * LineHeight + DescriptionGap
+  return linesOf(text, width / scale) * LineHeight * scale + DescriptionGap
 end
 
 ---The width a field's name may take before it wraps.
 ---@param group H3UI.SettingsGroupDescription
 ---@param field H3UI.SettingsFieldDescription
 ---@param rowWidth number
+---@param scale number
 ---@return number
-local function nameWidth(group, field, rowWidth)
+local function nameWidth(group, field, rowWidth, scale)
   if field.kind == 'header' then return rowWidth end
 
   local room = ControlRoom[field.kind] or field.width + ControlGap
@@ -81,7 +86,7 @@ local function nameWidth(group, field, rowWidth)
     room = room + longest * LetterWidth
   end
 
-  return MathMax(NarrowestName, rowWidth - room - ResetRoom)
+  return MathMax(NarrowestName, rowWidth - (room + ResetRoom) * scale)
 end
 
 ---Whether a field has anything to be put back to. What only the engine's page draws is its own.
@@ -153,6 +158,11 @@ end
 local function settingsPage(ctx, spec)
   local groups = groupsOf(spec)
   local size = spec.size or DefaultSize
+  local token = ctx.theme.token
+  local scale = token 'textSize.normal' / DrawnTextSize
+  local headingHeight = HeadingHeight * MathMax(scale, token 'textSize.header' / DrawnHeaderSize)
+  local fieldHeight, lineHeight = FieldHeight * scale, LineHeight * scale
+  local resetSize = UtilVector2((ResetRoom - ControlGap) * scale, ResetHeight * scale)
   local rowWidth = size.x - BarRoom
   local interface, own = L10n 'Interface', L10n 'H3'
 
@@ -243,7 +253,7 @@ local function settingsPage(ctx, spec)
           ui = ctx,
           value = value,
           enabled = enabled,
-          width = field.width,
+          width = field.width * scale,
           height = row.controlHeight,
           events = spec.controlEvents,
           set = function(next) write(group, field, next) end,
@@ -380,7 +390,7 @@ local function settingsPage(ctx, spec)
           ctx.text {
             role = 'header',
             text = names(field.name),
-            props = { size = UtilVector2(rowWidth, HeadingHeight - DescriptionGap) },
+            props = { size = UtilVector2(rowWidth, headingHeight - DescriptionGap) },
           },
           field.description and ctx.text {
             role = 'description',
@@ -403,7 +413,7 @@ local function settingsPage(ctx, spec)
       autoSize = false,
       multiline = true,
       wordWrap = true,
-      size = UtilVector2(row.nameWidth, row.nameLines * LineHeight),
+      size = UtilVector2(row.nameWidth, row.nameLines * lineHeight),
     }
     described.rowName = field.key
     described.rowProps = { size = UtilVector2(rowWidth, 0) }
@@ -418,6 +428,7 @@ local function settingsPage(ctx, spec)
           role = 'reset',
           name = 'reset_field',
           label = own 'settings_reset_field',
+          props = { size = resetSize },
           events = spec.controlEvents,
           onActivate = function()
             reset(group, field)
@@ -425,6 +436,9 @@ local function settingsPage(ctx, spec)
           end,
         },
       }
+    elseif field.kind == 'custom' then
+      -- The button's room is kept, so columns of custom fields line up.
+      described.actions = { ctx.spacer { props = { size = resetSize } } }
     end
 
     return ctx.settings {
@@ -439,8 +453,8 @@ local function settingsPage(ctx, spec)
   for groupIndex = 1, #groups do
     local group = groups[groupIndex]
     local names = L10n(group.l10n)
-    local about = descriptionHeight(group.description and names(group.description), rowWidth)
-    local heading = HeadingHeight + about
+    local about = descriptionHeight(group.description and names(group.description), rowWidth, scale)
+    local heading = headingHeight + about
     rows[#rows + 1] = { group = group, top = top, height = heading, descriptionHeight = about }
     top = top + heading
 
@@ -448,13 +462,13 @@ local function settingsPage(ctx, spec)
     for fieldIndex = 1, #group.fields do
       local field = group.fields[fieldIndex]
       if field.kind ~= 'engine' then
-        local wide = nameWidth(group, field, rowWidth)
-        local lines = linesOf(names(field.name), wide)
+        local wide = nameWidth(group, field, rowWidth, scale)
+        local lines = linesOf(names(field.name), wide / scale)
         local fieldAbout =
-          descriptionHeight(field.description and names(field.description), rowWidth)
-        local line = field.kind == 'header' and HeadingHeight or FieldHeight
-        local controlHeight = field.height or line - ControlGap
-        local height = MathMax(line + (lines - 1) * LineHeight, controlHeight + ControlGap)
+          descriptionHeight(field.description and names(field.description), rowWidth, scale)
+        local line = field.kind == 'header' and headingHeight or fieldHeight
+        local controlHeight = field.height and field.height * scale or line - ControlGap
+        local height = MathMax(line + (lines - 1) * lineHeight, controlHeight + ControlGap)
           + fieldAbout
         local row = {
           group = group,
