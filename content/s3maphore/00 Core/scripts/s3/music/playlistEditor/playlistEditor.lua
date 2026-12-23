@@ -94,6 +94,8 @@ local tab, view = 1, 1
 local mode
 ---@type string?
 local exported
+-- Whether to share a playlist as the text of a book in a plugin.
+local asSongbook = false
 ---@type string?
 local failure
 -- Whether to say that the game has to be saved too.
@@ -448,9 +450,9 @@ end
 
 ---@return nil
 local function export()
-  local lua, problem = session.export()
-  if lua then
-    mode, exported = 'export', lua
+  local text, problem = session.export(asSongbook)
+  if text then
+    mode, exported = 'export', text
     context.rebuild()
   else
     failure = problem
@@ -711,7 +713,15 @@ local function buildExport(scope, size)
           label = Text 'Close',
           onActivate = context.leavePage,
         }),
-        scope.text { text = Text 'ShareHowTo' },
+        Widgets.action(scope, {
+          name = 'songbook',
+          label = asSongbook and Text 'ShareAsText' or Text 'ShareAsSongbook',
+          onActivate = function()
+            asSongbook = not asSongbook
+            export()
+          end,
+        }),
+        scope.text { text = asSongbook and Text 'ShareSongbookHowTo' or Text 'ShareHowTo' },
       },
     }),
     copyBox('lua', exported or '', room),

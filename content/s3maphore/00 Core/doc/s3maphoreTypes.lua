@@ -83,7 +83,7 @@ tes3 = tes3
 ---@field lockedCategory fun(): string?
 ---@field condition fun(): S3maphoreConditionNode
 ---@field setCondition fun(root: S3maphoreConditionNode)
----@field export fun(): string?, string?
+---@field export fun(isSongbook?: boolean): string?, string?
 ---@field paste fun(text: string): string? Opens a playlist from what `export` gave someone. Returns why it cannot.
 ---@field parseSeconds fun(text: string): number?, string?
 

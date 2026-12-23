@@ -964,6 +964,11 @@ local function testMakingAPlaylist()
   assert(shows 'title: "Caverns"', 'its name goes along')
   assert(shows 'Needs 1 music file', 'and what else a friend needs')
   local shared = find('lua/text').props.text
+  click 'share/songbook'
+  assert(shows 'Name: Caverns', 'or the text of a book')
+  assert(not shows 'condition =' and shows 'into a book in OpenMW-CS')
+  click 'share/songbook'
+  assertEqual(find('lua/text').props.text, shared, 'and back')
   press 'cancel'
 
   click 'actions/revert'

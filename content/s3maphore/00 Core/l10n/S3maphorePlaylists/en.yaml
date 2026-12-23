@@ -148,6 +148,9 @@ ProblemYear: "Enter a year, such as 2002."
 
 # Sharing
 ShareHowTo: "Copy all of it, to paste under New playlist"
+ShareAsSongbook: "As a songbook"
+ShareAsText: "As a playlist file"
+ShareSongbookHowTo: "Copy all of it into a book in OpenMW-CS"
 PasteTitle: "Paste a shared one"
 PasteOpen: "Open"
 ProblemPaste: "This is not a playlist. Copy all of what Share shows."

@@ -9,6 +9,7 @@ local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistExport = require 'scripts.s3.music.playlistExport'
 local PlaylistImport = require 'scripts.s3.music.playlistImport'
 local SharedDetails = require 'scripts.s3.music.sharedDetails'
+local SongbookWriter = require 'scripts.s3.music.songbook.writer'
 local Text = require 'scripts.s3.music.text'
 
 local MathHuge, Next, PCall, StrFormat, StrLower, TableInsert, ToNumber, ToString, Type =
@@ -305,9 +306,9 @@ local function new(catalog, registry)
   ---@return nil
   function session.setCondition(root) session.working.condition = PlaylistConditions.serialize(root) end
 
-  ---The names and credits that go along with the playlist, as a metadata file.
-  ---@return string yaml
-  local function exportDetails()
+  ---What the player wrote about the songs of the playlist.
+  ---@return table<string, S3maphoreDetails> songs By track path.
+  local function editedSongs()
     local songs = {}
     local tracks = session.working.properties.tracks
     for index = 1, #tracks do
@@ -317,21 +318,31 @@ local function new(catalog, registry)
         songs[path].title = songs[path].title or registry.getTrackDisplayName(path)
       end
     end
-    return MetadataExport(session.id, session.details.playlist, songs)
+    return songs
   end
 
   ---The open playlist as one text, for someone else to paste or keep as a playlist file.
+  ---@param isSongbook? boolean As the text of a book in a plugin.
   ---@return string? text
   ---@return string? problem
-  function session.export()
+  function session.export(isSongbook)
     local problem = session.problem()
     if problem then return nil, problem end
     if PlaylistConditions.usesOwn(session.condition()) then return nil, Text 'ProblemShareOwn' end
 
-    local ok, result =
-      PCall(PlaylistExport, session.id, session.working, catalog.source(session.id))
-    if ok then return SharedDetails.add(result, exportDetails()) end
-    return nil, plainMessage(result)
+    local id, details, songs = session.id, session.details.playlist, editedSongs()
+    ---@cast id -nil
+    local ok, result = PCall(
+      isSongbook and SongbookWriter or PlaylistExport,
+      id,
+      session.working,
+      catalog.source(id),
+      details,
+      songs
+    )
+    if not ok then return nil, plainMessage(result) end
+    if isSongbook then return result end
+    return SharedDetails.add(result, MetadataExport(id, details, songs))
   end
 
   ---An ID like this one that no playlist has yet.
