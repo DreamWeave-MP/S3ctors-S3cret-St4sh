@@ -69,8 +69,6 @@ local function storageSection(name)
   return section
 end
 
-local settingsPages = {}
-
 package.preload['openmw.core'] = function()
   return {
     l10n = function()
@@ -80,22 +78,7 @@ package.preload['openmw.core'] = function()
 end
 package.preload['openmw.input'] = function() return Input end
 package.preload['openmw.storage'] = function() return { playerSection = storageSection } end
-package.preload['openmw.ui'] = function()
-  return {
-    ALIGNMENT = { Center = 'Center' },
-    create = function(layout)
-      local element = { layout = layout }
-      element.update = function() end
-      return element
-    end,
-    registerSettingsPage = function(options) settingsPages[#settingsPages + 1] = options end,
-    removeSettingsPage = function(options)
-      for index = #settingsPages, 1, -1 do
-        if settingsPages[index] == options then table.remove(settingsPages, index) end
-      end
-    end,
-  }
-end
+package.preload['openmw.ui'] = function() return { ALIGNMENT = { Center = 'Center' } } end
 package.preload['openmw.util'] = function()
   return { vector2 = function(x, y) return { x = x, y = y } end }
 end
@@ -108,34 +91,35 @@ local function component(kind)
   end
 end
 
-package.preload['openmw.async'] = function()
-  return { callback = function(_, fn) return fn end }
-end
+-- The page as the settings pages draw it: each field built, and built again when it asks.
+local PageEvents = {}
+local registered, page = {}, {}
 
--- The page's surface, as the focus manager would keep it.
-local PageSurface = { open = false, refreshes = 0 }
-
-package.preload['scripts.h3.ui'] = function()
+package.preload['scripts.h3.settingsPage.pages'] = function()
   return {
-    scope = function(options)
-      PageSurface.element = options.element
-      -- The page's controls come from its own scope: one made elsewhere would redraw nothing
-      -- when its look changes.
-      return {
-        button = component 'button',
-        column = component 'column',
-        row = component 'row',
-        text = component 'text',
-        surface = function()
-          PageSurface.open = true
-          return {
-            close = function() PageSurface.open = false end,
-            isOpen = function() return PageSurface.open end,
-            open = function() PageSurface.open = true end,
-            refresh = function() PageSurface.refreshes = PageSurface.refreshes + 1 end,
+    register = function(options)
+      registered[#registered + 1] = options
+      local fields = options.groups[1].fields
+      for index = 1, #fields do
+        local field = fields[index]
+        local function draw()
+          page[index] = field.build {
+            ui = {
+              button = component 'button',
+              column = component 'column',
+              row = component 'row',
+              text = component 'text',
+            },
+            enabled = true,
+            width = field.width,
+            height = field.height,
+            events = PageEvents,
+            redraw = function() page[index].draw() end,
           }
-        end,
-      }
+          page[index].draw = draw
+        end
+        draw()
+      end
     end,
   }
 end
@@ -250,8 +234,9 @@ local function testRegisterActionsBeforePage()
   actions[Intent.Cancel] = { key = Intent.Cancel }
   InputPage.register()
 
-  assert(#settingsPages == 1)
-  assert(settingsPages[1].name == 'H3UIInputPageName')
+  assert(#registered == 1)
+  assert(registered[1].name == 'H3UIInputPageName')
+  require('scripts.h3.settingsPage.description').describe(registered[1].groups[1])
   assert(#registeredActions == #ExpectedDefinitions - 1)
 
   local firstLayout
@@ -264,7 +249,7 @@ local function testRegisterActionsBeforePage()
 
   InputPage.register()
   H3Input.registerActions()
-  assert(#settingsPages == 1)
+  assert(#registered == 1)
   assert(#registeredActions == #ExpectedDefinitions - 1)
 end
 
@@ -288,36 +273,28 @@ local function testDefaultsInitialised()
 end
 
 local function slotControls(definitionIndex, slotIndex)
-  local page = settingsPages[1].element.layout
-  local bindingRow = page.children[3 + definitionIndex]
-  local slot = bindingRow.children[1 + slotIndex]
-  local slotActions = slot[2].children
+  local slot = page[1 + definitionIndex].children[slotIndex]
 
-  return {
-    clear = slotActions[1],
-    default = slotActions[2],
-    label = slot[1].label,
-    record = slot[1],
-  }
+  return { clear = slot.children[2], label = slot.children[1].label, record = slot.children[1] }
 end
 
+---@param definitionIndex integer
+local function restore(definitionIndex) registered[1].groups[1].fields[1 + definitionIndex].reset() end
+
 local function testColumnsAlign()
-  local page = settingsPages[1].element.layout
-  local headings = page.children[3]
+  local fields = registered[1].groups[1].fields
 
-  for index = 3, #page.children do
-    local row = page.children[index]
-    assert(row.kind == 'row')
-    assert(row.props.size.x == page.props.size.x)
-    assert(row.children[1].external.grow == 1)
-
-    for slotIndex = 2, #row.children do
-      local column = row.children[slotIndex]
+  for index = 1, #page do
+    assert(page[index].kind == 'row')
+    assert(fields[index].width == fields[1].width, 'every row has the headings\' width')
+    for slotIndex = 1, #page[index].children do
+      local column = page[index].children[slotIndex]
       assert(column.kind == 'column')
       assert(column.props.arrange == 'Center')
-      assert(column.props.size.x == headings.children[slotIndex].props.size.x)
+      assert(column.props.size.x == page[1].children[slotIndex].props.size.x)
     end
   end
+  assert(fields[1].reset == nil, 'the headings have nothing to put back')
 end
 
 local function activate(control)
@@ -391,15 +368,16 @@ local function testEscapeCancelsRecording()
 end
 
 local function testClearAndRestoreDefault()
-  local controls = slotControls(4, 1)
-  assert(controls.default)
-  activate(controls.clear)
+  activate(slotControls(4, 1).clear)
 
   assert(Bindings.values['H3UI.NavigateRight.keyboard'] == nil)
   assert(BindingStates.values['H3UI.NavigateRight.keyboard'] == 'cleared')
   assert(slotControls(4, 1).label == 'None')
 
-  activate(slotControls(4, 1).default)
+  -- The mouse slot has no default: putting the action back empties it.
+  activate(slotControls(4, 2).record)
+  InputPage.onMouseButtonPress(5)
+  restore(4)
   assertEngineRecord(
     Bindings.values['H3UI.NavigateRight.keyboard'],
     'keyboard',
@@ -407,9 +385,20 @@ local function testClearAndRestoreDefault()
     Intent.Right
   )
   assert(BindingStates.values['H3UI.NavigateRight.keyboard'] == 'configured')
+  assert(slotControls(4, 1).label == 'D')
+  assert(Bindings.values['H3UI.NavigateRight.mouse'] == nil)
+  assert(slotControls(4, 2).label == 'None')
+end
 
-  local mouse = slotControls(4, 2)
-  assert(mouse.clear and mouse.default == nil)
+local function testTheWholePageIsPutBack()
+  activate(slotControls(1, 1).clear)
+  activate(slotControls(6, 1).clear)
+  activate(slotControls(2, 1).record)
+  registered[1].groups[1].reset()
+
+  assert(not InputPage.isRecording(), 'a press being waited for is no longer wanted')
+  assert(slotControls(1, 1).label == 'W' and slotControls(2, 1).label == 'S')
+  assert(H3Input.intentFor('keyboard', KEY.Backspace) == 'cancel')
 end
 
 -- Runs before the page exists: nothing is stored, so each slot answers with its default.
@@ -457,67 +446,20 @@ local function testIntentsFollowTheStoredBindings()
   assert(H3Input.intentFor('mouse', 5) == 'cancel')
 
   activate(slotControls(6, 2).clear)
-  activate(slotControls(4, 1).default)
+  restore(4)
   assert(H3Input.intentFor('mouse', 5) == nil)
   assert(H3Input.intentFor('keyboard', KEY.D) == 'right')
   assert(H3Input.intentFor('keyboard', UnusedKey) == nil)
 end
 
--- The engine does not say when a settings page is on screen. The pointer resting on the page
--- proves it is, so the page takes intents exactly while one of its widgets has the pointer.
-local function testThePageTakesIntentsOnlyUnderThePointer()
-  local page = settingsPages[1].element.layout
-  assert(PageSurface.element() == settingsPages[1].element, 'the surface is the page Element')
-  assert(not PageSurface.open, 'a page nobody is pointing at takes no intents')
-
-  page.events.focusGain()
-  assert(PageSurface.open, 'the pointer on the page opens it')
-  page.events.focusLoss()
-  assert(not PageSurface.open, 'and the pointer leaving closes it')
-
-  -- A button takes the pointer from the page around it, so each one reports it too.
+-- The page takes intents only while one of its widgets has the pointer, so each says so.
+local function testEveryButtonReportsThePointer()
   for definitionIndex = 1, 6 do
     for slotIndex = 1, 3 do
       local controls = slotControls(definitionIndex, slotIndex)
-      for _, control in next, { controls.record, controls.clear, controls.default } do
-        control.events.focusGain()
-        assert(PageSurface.open, 'the pointer on a button keeps the page open')
-        control.events.focusLoss()
-        assert(not PageSurface.open)
-      end
+      assert(controls.record.events == PageEvents and controls.clear.events == PageEvents)
     end
   end
-
-  -- Clearing a binding rebuilds every control; the surface is told to find its focus again.
-  local refreshes = PageSurface.refreshes
-  activate(slotControls(3, 1).clear)
-  assert(PageSurface.refreshes == refreshes + 1, 'a rebuilt page keeps its focus')
-  activate(slotControls(3, 1).default)
-  assert(
-    settingsPages[1].element.layout.events.focusLoss,
-    'the rebuilt page still watches the pointer'
-  )
-  assert(slotControls(3, 1).record.events.focusGain, 'and so do its rebuilt buttons')
-end
-
--- Runs last: it replaces the page the other tests look at.
-local function testAChangeOfGameStateRebuildsThePage()
-  local options = settingsPages[1]
-  local old = options.element
-  local destroyed = false
-  old.destroy = function() destroyed = true end
-  local refreshes = PageSurface.refreshes
-
-  InputPage.onStateChanged()
-  assert(destroyed, 'the old Element is destroyed')
-  assert(#settingsPages == 1, 'one page is registered')
-  assert(settingsPages[1] ~= options, 'under fresh options')
-  assert(settingsPages[1].element ~= old, 'with a fresh Element')
-  assert(settingsPages[1].name == 'H3UIInputPageName')
-  assert(slotControls(1, 1).record, 'that holds the bindings')
-  assert(PageSurface.element() == settingsPages[1].element, 'the surface follows the new Element')
-  assert(PageSurface.refreshes == refreshes + 1, 'and looks for its focus again')
-  assert(not PageSurface.open, 'a rebuilt page waits for the pointer again')
 end
 
 local function testSecondRecordingCannotStart()
@@ -554,8 +496,8 @@ testBackspaceAndBackCancelRecording()
 testEscapeCancelsRecording()
 testClearAndRestoreDefault()
 testIntentsFollowTheStoredBindings()
-testThePageTakesIntentsOnlyUnderThePointer()
+testTheWholePageIsPutBack()
+testEveryButtonReportsThePointer()
 testSecondRecordingCannotStart()
-testAChangeOfGameStateRebuildsThePage()
 
 print 'H3UI input tests passed'

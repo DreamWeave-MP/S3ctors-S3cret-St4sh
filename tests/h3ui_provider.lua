@@ -42,7 +42,6 @@ local SettingsPages = {
 local InputPage = {
   isRecording = function() return recording end,
   onControllerButtonPress = function(button) recorded[#recorded + 1] = button end,
-  onStateChanged = function() stateChanges[#stateChanges + 1] = 'input' end,
   onKeyPress = function(event) recorded[#recorded + 1] = event.code end,
   onMouseButtonPress = function(button) recorded[#recorded + 1] = button end,
   register = function()
@@ -82,10 +81,7 @@ Provider.engineHandlers.onViewportResized(1280, 720)
 assert(stateChanges[1] == 'resized', 'the settings pages hear of a screen that changed size')
 stateChanges = {}
 Provider.engineHandlers.onStateChanged()
-assert(
-  table.concat(stateChanges, ' ') == 'input settings',
-  'the binding page and the settings pages hear of game starts'
-)
+assert(table.concat(stateChanges, ' ') == 'settings', 'the settings pages hear of game starts')
 assert(
   H3UI.registerSettingsPage == SettingsPages.register,
   'a menu script can register a settings page'

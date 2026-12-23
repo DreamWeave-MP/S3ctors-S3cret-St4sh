@@ -76,11 +76,7 @@ if IsMenu then
   local SettingsPages = require 'scripts.h3.settingsPage.pages'
   H3UI.registerSettingsPage = SettingsPages.register
 
-  ---@return nil
-  engineHandlers.onStateChanged = function()
-    InputPage.onStateChanged()
-    SettingsPages.onStateChanged()
-  end
+  engineHandlers.onStateChanged = SettingsPages.onStateChanged
   engineHandlers.onViewportResized = SettingsPages.onViewportResized
 
   local flushFrame = engineHandlers.onFrame

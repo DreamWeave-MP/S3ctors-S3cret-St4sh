@@ -1,7 +1,6 @@
 ---@omw-context menu
 ---@module 'scripts.h3.inputPage'
 
-local async = require 'openmw.async'
 local core = require 'openmw.core'
 local input = require 'openmw.input'
 local storage = require 'openmw.storage'
@@ -9,22 +8,18 @@ local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local H3Input = require 'scripts.h3.input'
-local H3UI = require 'scripts.h3.ui'
+local SettingsPages = require 'scripts.h3.settingsPage.pages'
 
-local StrFormat = string.format
+local Next, StrFormat = next, string.format
 
 local BindingSection = storage.playerSection 'OMWInputBindings'
 local BindingStateSection = storage.playerSection 'H3UIInputBindingState'
 local InterfaceL10n, L10n = core.l10n 'Interface', core.l10n 'H3'
-local UiAlignment, UiCreate, UtilVector2 = ui.ALIGNMENT, ui.create, util.vector2
+local UiAlignment, UtilVector2 = ui.ALIGNMENT, util.vector2
 
-local AsyncCallback = async.callback
-
-local PageSize = UtilVector2(900, 640)
-local RowSize = UtilVector2(PageSize.x, 0)
-local InputBindingColumnWidth = 128
-local InputBindingColumnSize = UtilVector2(InputBindingColumnWidth, 0)
-local RecordButtonSize = UtilVector2(InputBindingColumnWidth, 28)
+local ColumnGap, ColumnWidth, SlotHeight, HeadingHeight = 8, 128, 62, 20
+local ColumnSize = UtilVector2(ColumnWidth, 0)
+local RecordButtonSize = UtilVector2(ColumnWidth, 28)
 
 local BindingState = H3Input.BindingState
 
@@ -63,38 +58,16 @@ local ControllerButtonNames = {
 ---@type H3UI.InputBindingRecording?
 local inputBindingRecording
 
----@type openmw.ui.Element?
-local pageElement
+-- How each action's row is drawn again, by the action's key.
+---@type table<string, fun()>
+local Redraw = {}
 
----@type openmw.ui.SettingsPageOptions?
-local pageOptions
-local pageLayout
-
--- The page as a surface for intents. The engine does not say when a settings page is on screen,
--- and a page that is not must never act on a stray Activate: it would start recording and bind
--- the next key pressed. The pointer resting on the page is the one thing that proves it is
--- shown, so the surface is open exactly while a widget of the page has the pointer.
-local pageUi = H3UI.scope { element = function() return pageElement end }
-
----@type H3UI.Surface?
-local pageSurface
-
-local PageEvents = {
-  focusGain = AsyncCallback(
-    async,
-    ---@return nil
-    function()
-      if pageSurface and not pageSurface.isOpen() then pageSurface.open() end
-    end
-  ),
-  focusLoss = AsyncCallback(
-    async,
-    ---@return nil
-    function()
-      if pageSurface and pageSurface.isOpen() then pageSurface.close() end
-    end
-  ),
-}
+---@return nil
+local function refreshPage()
+  for _, redraw in Next, Redraw do
+    redraw()
+  end
+end
 
 ---@param binding? H3UI.InputBindingRecord
 ---@param slotDevice H3UI.InputBindingDevice
@@ -148,16 +121,6 @@ local function initializeInputBinding(slot, definition)
   end
 end
 
----@return nil
-local function refreshPage()
-  if not pageElement or not pageElement.layout then return end
-
-  pageElement.layout = pageLayout()
-  pageElement:update()
-  -- Every control is a new layout; focus goes to the one in the same place.
-  if pageSurface then pageSurface.refresh() end
-end
-
 ---@param slot H3UI.InputBindingSlot
 ---@param _ H3UI.InputActionDefinition
 ---@return nil
@@ -168,16 +131,20 @@ local function clearInputBinding(slot, _)
   refreshPage()
 end
 
----@param slot H3UI.InputBindingSlot
+---Put every binding of an action back: to its default, or to nothing where it has none.
 ---@param definition H3UI.InputActionDefinition
 ---@return nil
-local function restoreInputBinding(slot, definition)
-  if slot.default == nil then return end
-
-  inputBindingRecording = nil
-  BindingSection:set(slot.id, inputBindingRecord(slot, definition, slot.default))
-  BindingStateSection:set(slot.id, BindingState.Configured)
-  refreshPage()
+local function restoreInputBindings(definition)
+  for index = 1, #definition.bindings do
+    local slot = definition.bindings[index]
+    if slot.default == nil then
+      BindingSection:set(slot.id, nil)
+      BindingStateSection:set(slot.id, BindingState.Cleared)
+    else
+      BindingSection:set(slot.id, inputBindingRecord(slot, definition, slot.default))
+      BindingStateSection:set(slot.id, BindingState.Configured)
+    end
+  end
 end
 
 ---@param slot H3UI.InputBindingSlot
@@ -222,163 +189,146 @@ local function bindInputButton(device, button)
   refreshPage()
 end
 
+---@param control H3UI.SettingsControl
 ---@param slot H3UI.InputBindingSlot
 ---@param definition H3UI.InputActionDefinition
 ---@return openmw.ui.Layout
-local function bindingSlot(slot, definition)
-  initializeInputBinding(slot, definition)
-
+local function bindingSlot(control, slot, definition)
   local binding = BindingSection:get(slot.id)
   local isRecording = inputBindingRecording ~= nil and inputBindingRecording.slot.id == slot.id
-  local controls = {
-    pageUi.button {
-      label = L10n 'input_binding_clear',
-      events = PageEvents,
-      onActivate =
-        ---@param _ openmw.ui.MouseEvent
-        ---@param __ openmw.ui.Layout
-        ---@return boolean
-        function(_, __)
-          clearInputBinding(slot, definition)
-          return true
-        end,
-    },
-  }
 
-  if slot.default ~= nil then
-    controls[#controls + 1] = pageUi.button {
-      label = L10n 'input_binding_default',
-      events = PageEvents,
-      onActivate =
-        ---@param _ openmw.ui.MouseEvent
-        ---@param __ openmw.ui.Layout
-        ---@return boolean
-        function(_, __)
-          restoreInputBinding(slot, definition)
-          return true
-        end,
-    }
-  end
-
-  return pageUi.column {
+  return control.ui.column {
     gap = 4,
-    props = { size = InputBindingColumnSize, arrange = UiAlignment.Center },
-    pageUi.button {
-      label = inputBindingLabel(binding, slot.device, isRecording),
-      events = PageEvents,
-      props = { size = RecordButtonSize },
-      onActivate =
-        ---@param _ openmw.ui.MouseEvent
-        ---@param __ openmw.ui.Layout
-        ---@return boolean
-        function(_, __)
+    props = { size = ColumnSize, arrange = UiAlignment.Center },
+    children = {
+      control.ui.button {
+        name = 'record',
+        label = inputBindingLabel(binding, slot.device, isRecording),
+        events = control.events,
+        props = { size = RecordButtonSize },
+        onActivate = function()
           startInputBindingRecording(slot, definition)
           return true
         end,
+      },
+      control.ui.button {
+        name = 'clear',
+        label = L10n 'input_binding_clear',
+        events = control.events,
+        onActivate = function()
+          clearInputBinding(slot, definition)
+          return true
+        end,
+      },
     },
-    pageUi.row {
-      gap = 4,
-      children = controls,
-    },
+  }
+end
+
+---@param slots H3UI.InputBindingSlot[]
+---@return number
+local function slotsWidth(slots) return #slots * (ColumnWidth + ColumnGap) - ColumnGap end
+
+---The device each column is for, above the actions.
+---@param slots H3UI.InputBindingSlot[]
+---@return H3UI.SettingsFieldOptions
+local function headingField(slots)
+  return {
+    key = 'devices',
+    kind = 'custom',
+    name = 'input_binding_action',
+    width = slotsWidth(slots),
+    height = HeadingHeight,
+    build = function(control)
+      local columns = {}
+      for index = 1, #slots do
+        local slot = slots[index]
+        columns[index] = control.ui.column {
+          props = { size = ColumnSize, arrange = UiAlignment.Center },
+          children = {
+            control.ui.text {
+              text = slot.label or L10n(StrFormat('input_binding_%s', slot.device)),
+            },
+          },
+        }
+      end
+
+      return control.ui.row { gap = ColumnGap, children = columns }
+    end,
   }
 end
 
 ---@param definition H3UI.InputActionDefinition
----@return openmw.ui.Layout
-local function bindingRow(definition)
-  local info = definition.info
-  local slots = {}
+---@return H3UI.SettingsFieldOptions
+local function bindingField(definition)
+  local info, slots = definition.info, definition.bindings
 
-  for index = 1, #definition.bindings do
-    slots[index] = bindingSlot(definition.bindings[index], definition)
-  end
+  return {
+    key = info.key,
+    kind = 'custom',
+    name = info.name,
+    description = info.description,
+    width = slotsWidth(slots),
+    height = SlotHeight,
+    reset = function()
+      inputBindingRecording = nil
+      restoreInputBindings(definition)
+      refreshPage()
+    end,
+    build = function(control)
+      Redraw[info.key] = control.redraw
 
-  local children = {
-    pageUi.column {
-      gap = 2,
-      external = { grow = 1 },
-      pageUi.text { text = L10n(info.name) },
-      pageUi.text { text = L10n(info.description) },
-    },
-  }
-  for index = 1, #slots do
-    children[#children + 1] = slots[index]
-  end
+      local columns = {}
+      for index = 1, #slots do
+        columns[index] = bindingSlot(control, slots[index], definition)
+      end
 
-  return pageUi.row {
-    gap = 8,
-    props = { size = RowSize },
-    children = children,
-  }
-end
-
----@return openmw.ui.Layout
-pageLayout = function()
-  local definitions = H3Input.getActionDefinitions()
-  local rows = {
-    pageUi.text { text = L10n 'H3UIInputPageName' },
-    pageUi.text { text = L10n 'H3UIInputPageDescription' },
-  }
-
-  local headings = { pageUi.text { external = { grow = 1 } } }
-  for index = 1, #definitions[1].bindings do
-    local slot = definitions[1].bindings[index]
-    headings[#headings + 1] = pageUi.column {
-      props = { size = InputBindingColumnSize, arrange = UiAlignment.Center },
-      pageUi.text { text = slot.label or L10n(StrFormat('input_binding_%s', slot.device)) },
-    }
-  end
-  rows[#rows + 1] = pageUi.row { gap = 8, props = { size = RowSize }, children = headings }
-
-  for index = 1, #definitions do
-    rows[#rows + 1] = bindingRow(definitions[index])
-  end
-
-  return pageUi.column {
-    props = { size = PageSize },
-    gap = 8,
-    events = PageEvents,
-    children = rows,
+      return control.ui.row { gap = ColumnGap, children = columns }
+    end,
   }
 end
 
----@return nil
-local function createPage()
-  pageElement = UiCreate(pageLayout())
-  pageOptions = {
-    name = L10n 'H3UIInputPageName',
-    searchHints = 'H3 controls input bindings keyboard mouse controller navigation',
-    element = pageElement,
-  }
-  ui.registerSettingsPage(pageOptions)
-end
-
----Starting or loading a game empties the engine's queue of pending interface work. A page made
----just before that, as happens when the game is launched straight into a save, is then never
----built: the options window shows it empty and nothing reports why. Nothing tells such a page
----from a healthy one either, so every change of game state replaces the page.
----@return nil
-local function rebuildPage()
-  if not pageOptions then return end
-
-  ui.removeSettingsPage(pageOptions)
-  pageElement --[[@as openmw.ui.Element]]:destroy()
-  createPage()
-
-  if not pageSurface then return end
-  if pageSurface.isOpen() then pageSurface.close() end
-  pageSurface.refresh()
-end
+local registered = false
 
 ---@return nil
 local function register()
-  if pageOptions then return end
+  if registered then return end
+  registered = true
 
   H3Input.registerActions()
-  createPage()
 
-  pageSurface = pageUi.surface()
-  pageSurface.close()
+  local definitions = H3Input.getActionDefinitions()
+  local fields = { headingField(definitions[1].bindings) }
+  for index = 1, #definitions do
+    local definition = definitions[index]
+    for slotIndex = 1, #definition.bindings do
+      initializeInputBinding(definition.bindings[slotIndex], definition)
+    end
+    fields[#fields + 1] = bindingField(definition)
+  end
+
+  SettingsPages.register {
+    key = 'H3UIControls',
+    l10n = 'H3',
+    name = 'H3UIInputPageName',
+    searchHints = 'H3 controls input bindings keyboard mouse controller navigation',
+    groups = {
+      -- The engine keeps bindings in a section of its own; nothing is stored in this one.
+      {
+        key = 'SettingsPlayerH3UIControls',
+        l10n = 'H3',
+        name = 'H3UIInputPageName',
+        description = 'H3UIInputPageDescription',
+        fields = fields,
+        reset = function()
+          inputBindingRecording = nil
+          for index = 1, #definitions do
+            restoreInputBindings(definitions[index])
+          end
+          refreshPage()
+        end,
+      },
+    },
+  }
 end
 
 ---@param event openmw.input.KeyboardEvent
@@ -407,6 +357,5 @@ return {
   onControllerButtonPress = onControllerButtonPress,
   onKeyPress = onKeyPress,
   onMouseButtonPress = onMouseButtonPress,
-  onStateChanged = rebuildPage,
   register = register,
 }
