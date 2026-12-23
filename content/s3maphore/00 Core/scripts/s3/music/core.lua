@@ -156,6 +156,7 @@ local function announceTrack(playlist)
   TrackChangeData.cellId = self.cell.id
   TrackChangeData.playbackEpoch = playbackEpoch
   TrackChangeData.playlistId = playlist.id
+  TrackChangeData.sourcePlaylistId = MusicManager.currentPlaylist.id
   TrackChangeData.trackName = MusicManager.currentTrack
   TrackChangeData.reason = MusicManager.STATE.TrackChanged
 
@@ -180,7 +181,8 @@ Player.connect {
     playbackEpoch = playbackEpoch + 1
     SilenceManager.time = 0
     MusicManager.forceSkip = false
-    MusicManager.currentPlaylist, MusicManager.currentTrack = playlist, song.trackName
+    MusicManager.chosenPlaylist, MusicManager.currentPlaylist = playlist, playlist
+    MusicManager.currentTrack = song.trackName
     PlaybackParams.fadeOut = playlist.fadeOut or MusicSettings.FadeOutDuration
     announceTrack(playlist)
     StateMachine:transition 'update_playlist_state'
@@ -271,29 +273,24 @@ local function realResolvePlaylist()
   resolverDirty = true
 end
 
---- Validate all registered playlists' fallback references after loading completes.
---- Strips unregistered fallback playlist IDs and logs each removal so mod authors
---- can detect configuration errors immediately rather than at track-selection time.
-local function validatePlaylistReferences()
-  local dirty = false
-  for playlistId, playlist in next, MusicManager.registeredPlaylists do
-    local fallback = playlist.fallback
-    if fallback and fallback.playlists then
-      for i = #fallback.playlists, 1, -1 do
-        local fallbackId = fallback.playlists[i]
-        if not MusicManager.registeredPlaylists[fallbackId] then
-          musicUtil.debugLog(
-            'Removed unregistered fallback playlist "%s" from "%s"\'s fallback list.',
-            fallbackId,
-            playlistId
-          )
-          Remove(fallback.playlists, i)
-          dirty = true
+---Drop every playlist to borrow from that is not there, and report it to whoever wrote the file.
+---@return nil
+local function dropMissingLenders()
+  local ids = PlaylistCatalog.ids()
+  for idIndex = 1, #ids do
+    local id = ids[idIndex]
+    local playlist, source = MusicManager.registeredPlaylists[id], PlaylistCatalog.source(id)
+    local lenders = playlist and playlist.fallback and playlist.fallback.playlists or {}
+    for index = #lenders, 1, -1 do
+      local lender = lenders[index]
+      if not MusicManager.registeredPlaylists[lender] then
+        Remove(lenders, index)
+        if source then
+          LoadProblems.add(source.owner, Text('LenderMissing', { lender = lender, playlist = id }))
         end
       end
     end
   end
-  if dirty then musicUtil.debugLog 'Fallback reference cleanup completed.' end
 end
 
 ---Tell the player that a playlist file has a mistake in it, and what to press for more.
@@ -349,8 +346,7 @@ StateMachine:state('init_player', function()
           SendEvent(self, 'S3maphoreMusicStopped', queuedEvent.data)
         end
 
-        MusicManager.currentPlaylist = nil
-        MusicManager.currentTrack = nil
+        MusicManager.forgetPlayback()
         MusicManager.desiredPlaylist, resolverDirty = nil, false
         playbackEpoch = playbackEpoch + 1
       end
@@ -374,7 +370,7 @@ StateMachine:state('init_player', function()
 
   updateCellMetadata()
 
-  validatePlaylistReferences()
+  dropMissingLenders()
   announceProblems()
 
   musicUtil.debugLog 'Coroutine load complete, initializing cell presence'
@@ -406,8 +402,7 @@ StateMachine:state('handle_playback', function()
     if not MusicManager.desiredPlaylist then
       if musicPlaying then stopStream() end
 
-      MusicManager.currentPlaylist = nil
-      MusicManager.currentTrack = nil
+      MusicManager.forgetPlayback()
 
       clearQueuedData()
       queuedEvent.data.reason = MusicManager.STATE.NoPlaylist
@@ -415,23 +410,20 @@ StateMachine:state('handle_playback', function()
       return
     end
 
+    local chosen = MusicManager.chosenPlaylist
     if
-      MusicManager.desiredPlaylist ~= MusicManager.currentPlaylist
-      and TrackSelection.canSwitchPlaylist(
-        MusicManager.currentPlaylist,
-        MusicManager.desiredPlaylist
-      )
+      MusicManager.desiredPlaylist ~= chosen
+      and TrackSelection.canSwitchPlaylist(chosen, MusicManager.desiredPlaylist)
     then
       MusicManager.forceSkip = true
-    elseif MusicManager.desiredPlaylist ~= MusicManager.currentPlaylist and didTransition then
+    elseif MusicManager.desiredPlaylist ~= chosen and didTransition then
       local isExterior = PlaylistState.cellIsExterior
       local friendlyEnter = not PlaylistState.cellHasHostileActors
       local hostileEnter = PlaylistState.cellHasHostileActors
 
       local overworldCross = wasExterior
         and isExterior
-        and MusicManager.desiredPlaylist.priority
-          < (MusicManager.currentPlaylist and MusicManager.currentPlaylist.priority or 1000)
+        and MusicManager.desiredPlaylist.priority < (chosen and chosen.priority or 1000)
 
       if
         (MusicSettings.ForcePlaylistChangeOnFriendlyExteriorTransition and friendlyEnter)
@@ -457,15 +449,14 @@ StateMachine:state('handle_playback', function()
 
   MusicManager.forceSkip = false
 
-  local target = MusicManager.desiredPlaylist or MusicManager.currentPlaylist
+  local target = MusicManager.desiredPlaylist or MusicManager.chosenPlaylist
   if not target then return end
 
   if MusicManager.finishedPlaylists[target] then
     MusicManager.finishedPlaylists[target] = nil
     target.active = false
     MusicManager.desiredPlaylist = nil
-    MusicManager.currentPlaylist = nil
-    MusicManager.currentTrack = nil
+    MusicManager.forgetPlayback()
     return resolvePlaylist()
   end
 

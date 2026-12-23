@@ -165,6 +165,77 @@ local function testBorrowing()
   assertEqual(#listen(game, 1) > 0, true, 'nor does one that is missing')
 end
 
+---A playlist that borrows is still the one that plays.
+---@return nil
+local function testBorrowedSongIsLeftAlone()
+  local switches = { other = false }
+  package.loaded['test.switches'] = switches
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = playlist(
+        'Lender',
+        [[priority = 900, interruptMode = INTERRUPT.Never,
+          tracks = { 'music/lent one.mp3', 'music/lent two.mp3' }]]
+      ),
+      ['playlists/b.lua'] = playlist(
+        'Borrower',
+        [[priority = 500, tracks = { 'music/own.mp3' },
+          fallback = { playlistChance = 1, playlists = { 'Lender' } }]]
+      ),
+      ['playlists/c.lua'] = [[local switches = require 'test.switches'
+        return { { id = 'Other', priority = 400, tracks = { 'music/other.mp3' },
+          isValidCallback = function() return switches.other end } }]],
+    },
+  }
+  local change
+  local manager = require 'scripts.s3.music.musicManager'
+  manager.addTrackChangedHandler(
+    function(eventData)
+      change = { playlistId = eventData.playlistId, source = eventData.sourcePlaylistId }
+    end
+  )
+  game.start()
+  assert(game.music.track:find('music/lent', 1, true), 'the song is borrowed')
+  assertEqual(change.playlistId, 'Borrower', 'it plays for the playlist that won')
+  assertEqual(change.source, 'Lender', 'and is known to come from another')
+
+  -- Another playlist wins and loses again before anything could change.
+  local played = #game.music.played
+  switches.other = true
+  game.script.eventHandlers.S3maphoreStateChanged(1)
+  switches.other = false
+  game.script.eventHandlers.S3maphoreStateChanged(1)
+  game.tick(10)
+  assertEqual(#game.music.played, played, 'a borrowed song is not cut off for its own playlist')
+
+  switches.other = true
+  game.script.eventHandlers.S3maphoreStateChanged(1)
+  game.tick(10)
+  assertEqual(game.music.track, 'music/other.mp3', 'whom it borrowed from does not protect it')
+end
+
+---@return nil
+local function testMissingLenderIsReported()
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = playlist(
+        'Borrower',
+        [[priority = 500, tracks = { 'music/own.mp3' },
+          fallback = { playlistChance = 1, playlists = { 'Nobody' } }]]
+      ),
+    },
+  }
+  game.start()
+  assertEqual(game.music.track, 'music/own.mp3', 'the playlist still plays')
+
+  local problems = require('scripts.s3.music.loadProblems').all()
+  assertEqual(#problems, 1, 'a playlist that is not there is a problem')
+  assertEqual(problems[1].file, 'playlists/a.lua', 'of the file that asks for it')
+  assert(problems[1].reason:find('Nobody', 1, true), 'which is named')
+end
+
 ---@return nil
 local function testBannerNamesEverything()
   local banner = { layout = { props = {}, content = { { props = {} } } }, update = function() end }
@@ -443,6 +514,8 @@ testWithoutRepeating()
 testShuffleNeverRepeats()
 testSkipGoesOverSilence()
 testBorrowing()
+testBorrowedSongIsLeftAlone()
+testMissingLenderIsReported()
 testBannerNamesEverything()
 testMusicFolderIsImplied()
 testMusicFilesOnly()

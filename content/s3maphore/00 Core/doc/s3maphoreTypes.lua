@@ -417,8 +417,11 @@ tes3 = tes3
 ---@field TIME_MAP TimeMap
 ---@field INTERRUPT InterruptModes
 ---@field STATE_FLAGS StateChangedFlags
----@field currentPlaylist S3maphorePlaylist?
+---@field chosenPlaylist S3maphorePlaylist? The playlist that won, which decides what may interrupt it.
+---@field currentPlaylist S3maphorePlaylist? The playlist the track is from: the one that won, or one it borrows from.
 ---@field currentTrack string?
+---@field deckFor fun(priority: number): S3maphorePlaylist[]
+---@field forgetPlayback fun()
 ---@field desiredPlaylist S3maphorePlaylist? What the playlists are to play next, or go on playing.
 ---@field finishedPlaylists table<S3maphorePlaylist, boolean> Playlists that played their one track and are off until the next load.
 ---@field forceSkip boolean
@@ -608,6 +611,7 @@ tes3 = tes3
 ---@field playbackEpoch integer? Playback generation for rejecting stale deferred track changes.
 ---@field playlistId string
 ---@field reason S3maphoreStateChangeReason
+---@field sourcePlaylistId string? The playlist the track is from, which is another one when `playlistId` borrowed it.
 ---@field trackName string VFS path of the track being played
 
 ---@class S3maphorePlayback

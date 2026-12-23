@@ -108,8 +108,8 @@ end
 ---@param newPlaylist S3maphorePlaylist
 ---@param playbackParams S3maphorePlaybackParamsTable
 local function switchPlaylist(newPlaylist, playbackParams)
-  -- Resolve fallback chain before reading playlist state, so currentPlaylist
-  -- always matches the playlist that actually produced currentTrack.
+  -- The playlist that was chosen decides what may interrupt it, and currentPlaylist is the one that
+  -- actually produced currentTrack.
   local resolvedPlaylistId = getPlaylistIdForTrackSelection(newPlaylist)
   local resolvedPlaylist = MusicManager.registeredPlaylists[resolvedPlaylistId]
   local nextTrack = selectTrackFromPlaylist(resolvedPlaylistId)
@@ -121,6 +121,7 @@ local function switchPlaylist(newPlaylist, playbackParams)
     SilenceManager:updateSilenceParams(resolvedPlaylist)
   end
 
+  MusicManager.chosenPlaylist = newPlaylist
   MusicManager.currentPlaylist = resolvedPlaylist
   MusicManager.currentTrack = nextTrack
   playbackParams.fadeOut = resolvedPlaylist.fadeOut or MusicSettings.FadeOutDuration

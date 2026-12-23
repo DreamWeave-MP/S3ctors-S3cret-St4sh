@@ -496,6 +496,7 @@ FileNoList: "It does not return a list of playlists."
 FileOddList: "It returns something other than a plain list of playlists."
 PlaylistNumber: "number {number}"
 PlaylistUnusable: "Its playlist {playlist} cannot be used."
+LenderMissing: "Its playlist \"{playlist}\" borrows from \"{lender}\", which is not installed."
 MetadataUnreadable: "The names and descriptions in it cannot be read."
 LoadingStopped: "S3maphore stopped here, and read no more playlist files."
 

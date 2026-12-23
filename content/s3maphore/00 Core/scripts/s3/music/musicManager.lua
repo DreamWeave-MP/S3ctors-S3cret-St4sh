@@ -63,6 +63,7 @@ local MusicManager = {
   callTrackChangedHandlers = function(eventData)
     aux_util.callEventHandlers(TrackChangeHandlers, eventData)
   end,
+  chosenPlaylist = nil,
   currentPlaylist = nil,
   currentTrack = nil,
   -- Playlists that have started their last track, to be switched off when it ends.
@@ -94,6 +95,13 @@ local deckByTier = {
 ---@param priority number
 ---@return S3maphorePlaylist[]
 function MusicManager.deckFor(priority) return deckByTier[tierOf(priority)] end
+
+---Nothing plays that a playlist was picked for.
+---@return nil
+function MusicManager.forgetPlayback()
+  MusicManager.chosenPlaylist, MusicManager.currentPlaylist, MusicManager.currentTrack =
+    nil, nil, nil
+end
 
 local specialTrackInfo = {
   tracks = { '' },
@@ -209,8 +217,9 @@ function MusicManager.unregisterPlaylist(id)
   MusicManager.playlistsTracksOrder[id] = nil
   musicUtil.setStoredTracksOrder(id, nil)
   if musicUtil.setTracksSignature then musicUtil.setTracksSignature(id, nil) end
-  if MusicManager.currentPlaylist and MusicManager.currentPlaylist.id == id then
-    MusicManager.currentPlaylist, MusicManager.currentTrack = nil, nil
+  local current, chosen = MusicManager.currentPlaylist, MusicManager.chosenPlaylist
+  if current and current.id == id or chosen and chosen.id == id then
+    MusicManager.forgetPlayback()
     MusicManager.skipTrack()
   end
 end
