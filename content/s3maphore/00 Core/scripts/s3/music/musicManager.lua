@@ -12,6 +12,7 @@ local MusicSettings = require 'scripts.s3.music.musicSettings'
 local PlaylistPriority = require 'doc.playlistPriority'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
+local borrowsAlways = require 'scripts.s3.music.borrowsAlways'
 local musicUtil = require 'scripts.s3.music.util'
 local tierOf = require 'scripts.s3.music.playlistTier'
 
@@ -200,7 +201,7 @@ function MusicManager.registerPlaylist(playlist)
   if not replaced then newDeck[#newDeck + 1] = playlist end
 
   local storedState = playlist.active
-  if not next(playlist.tracks) then storedState = false end
+  if not next(playlist.tracks) and not borrowsAlways(playlist) then storedState = false end
 
   playlist.active = storedState
 end

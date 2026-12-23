@@ -26,6 +26,7 @@ local StateMachine = require('scripts.s3.statemachine').new()
 local clear = require 'scripts.s3.clear'
 StateMachine:state('idle', {})
 
+local Borrowing = require 'scripts.s3.music.borrowing'
 ---@type CombatState
 local CombatState = require 'scripts.s3.music.combatState'
 local Keys = require 'scripts.s3.music.keys'
@@ -282,7 +283,8 @@ local function realResolvePlaylist()
     MusicManager.specialPlaylists,
     PlaylistEnv.Playback,
     MusicManager.activePlaydeck,
-    PlaylistSets.allows
+    PlaylistSets.allows,
+    Borrowing.hasSongs
   )
 
   if newPlaylist == MusicManager.desiredPlaylist then return end
@@ -470,7 +472,7 @@ StateMachine:state('handle_playback', function()
   MusicManager.forceSkip = false
 
   local target = MusicManager.desiredPlaylist or MusicManager.chosenPlaylist
-  if not target then return end
+  if not target or not Borrowing.hasSongs(target) then return end
 
   if MusicManager.finishedPlaylists[target] then
     MusicManager.finishedPlaylists[target] = nil
@@ -480,7 +482,8 @@ StateMachine:state('handle_playback', function()
     return resolvePlaylist()
   end
 
-  if target ~= MusicManager.currentPlaylist then
+  -- One that borrows every time has no songs to go on with, not even after one of them was replayed.
+  if target ~= MusicManager.currentPlaylist or next(target.tracks) == nil then
     TrackSelection.switchPlaylist(target, PlaybackParams)
   else
     SilenceManager:updateSilenceParams(target)
