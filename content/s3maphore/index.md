@@ -259,7 +259,7 @@ The following playlist files are also included for MUSE-compatible content. They
   - `Music/ms/region/sheogorad region`
   - `Music/ms/region/west gash region`
 - `Muse Caves.lua`
-  - `Music/ms/cell/cave`
+  - `Music/ms/interior/cave`
 - `Muse Vampire.lua`
   - `Music/ms/combat/vampire`
 
