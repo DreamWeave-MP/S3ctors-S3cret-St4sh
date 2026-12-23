@@ -449,6 +449,7 @@
 
 ---@class H3.ScrollController
 ---@field content openmw.ui.Layout The widget that holds the scrolled children.
+---@field wrap? boolean Whether the arrows go from either end to the other. Off by default.
 ---@field horizontal boolean
 ---@field maxOffset fun(): number
 ---@field reveal fun(start: number, length: number): boolean Scrolls just far enough to show a span of the content. Returns whether the offset changed.
