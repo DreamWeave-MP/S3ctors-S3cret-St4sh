@@ -308,7 +308,7 @@ local function buildHeader(scope, size)
 
   local deletes = session.revertDeletes()
   local problem = failure or shownProblem
-  local note = shownDirty and 'Not saved' or ''
+  local note = shownDirty and 'Not saved' or 'No unsaved changes'
 
   return {
     title,
@@ -345,7 +345,12 @@ local function buildHeader(scope, size)
       },
     }),
     -- On a line of its own, so the buttons stay where they are when it comes and goes.
-    line('note', { scope.text { text = problem or note, tone = problem and 'negative' or nil } }),
+    line('note', {
+      scope.text {
+        text = problem or note,
+        tone = problem and 'negative' or not shownDirty and 'muted' or nil,
+      },
+    }),
     line('pages', {
       scope.tabs {
         name = 'tabs',

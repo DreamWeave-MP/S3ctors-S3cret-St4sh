@@ -143,7 +143,7 @@ return function(context)
       })
 
       if picking then
-        sheet.open()
+        sheet.open(LabelWidth + Widgets.Gap, 0)
         local tiers = PriorityScale.tiers(session.lockedCategory())
         for index = 1, #tiers do
           local choice = tiers[index]

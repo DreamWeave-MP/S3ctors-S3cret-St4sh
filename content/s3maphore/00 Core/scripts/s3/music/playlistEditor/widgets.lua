@@ -108,25 +108,27 @@ end
 function Widgets.sheet(ui, size)
   local sheet = {}
 
-  local fullWidth = size.x - Widgets.ScrollBarSpace
-  local frames, lines, tops = {}, {}, {}
+  local frames, lines = {}, {}
+  ---@type S3maphorePlaylistEditorOpenCard[]
+  local cards = {}
   local bottom, started = 0, false
 
-  ---@return number
-  local function inset() return #tops * CardPadding end
+  -- Where a line starts, how much of the page is left beside it, and the room between two.
+  local left, width, gap = 0, size.x - Widgets.ScrollBarSpace, Gap
 
   ---Where the next thing goes: a gap below the last, or right at the top of a card.
   ---@return number
   local function nextTop()
-    if started then bottom = bottom + Gap end
+    if started then bottom = bottom + gap end
     started = true
     return bottom
   end
 
   ---The width a line has here.
   ---@return number
-  function sheet.width() return fullWidth - 2 * inset() end
+  function sheet.width() return width end
 
+  ---A centered line is centered on the page, not on what the scroll bar leaves of it.
   ---@param name string
   ---@param children openmw.ui.LayoutOrElement[]
   ---@param centered? boolean
@@ -134,35 +136,41 @@ function Widgets.sheet(ui, size)
   function sheet.line(name, children, centered)
     local layout = Widgets.line(ui, {
       name = name,
-      width = sheet.width(),
+      width = centered and size.x or width,
       centered = centered,
       children = children,
     })
-    layout.props.position = UtilVector2(inset(), nextTop())
+    layout.props.position = UtilVector2(centered and 0 or left, nextTop())
     lines[#lines + 1] = layout
     bottom = bottom + LineHeight
   end
 
+  ---@param indent? number How far the card is set in from the lines around it.
+  ---@param lineGap? number The room between its lines.
   ---@return nil
-  function sheet.open()
-    tops[#tops + 1] = nextTop()
-    bottom, started = bottom + CardPadding, false
+  function sheet.open(indent, lineGap)
+    local top = nextTop()
+    cards[#cards + 1] = { gap = gap, left = left, top = top, width = width }
+    left, width = left + (indent or 0) + CardPadding, width - (indent or 0) - 2 * CardPadding
+    gap = lineGap or gap
+    bottom, started = top + CardPadding, false
   end
 
   ---@return nil
   function sheet.close()
-    local top = TableRemove(tops)
+    local card = TableRemove(cards)
     bottom, started = bottom + CardPadding, true
     frames[#frames + 1] = ui.box {
       name = 'card',
       padding = 0,
       props = {
-        position = UtilVector2(inset(), top),
-        size = UtilVector2(sheet.width(), bottom - top),
+        position = UtilVector2(left - CardPadding, card.top),
+        size = UtilVector2(width + 2 * CardPadding, bottom - card.top),
         ignorePointerEvents = true,
       },
       children = {},
     }
+    gap, left, width = card.gap, card.left, card.width
   end
 
   ---@param options S3maphorePlaylistEditorSheetOptions

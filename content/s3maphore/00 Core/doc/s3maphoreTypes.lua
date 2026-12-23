@@ -167,8 +167,14 @@ tes3 = tes3
 ---@field build fun(options: S3maphorePlaylistEditorSheetOptions): openmw.ui.Layout
 ---@field close fun() Ends the card opened last.
 ---@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean)
----@field open fun() Starts a card around what comes next.
+---@field open fun(indent?: number, lineGap?: number) Starts a card around what comes next.
 ---@field width fun(): number The width a line has inside the cards that are open.
+
+---@class S3maphorePlaylistEditorOpenCard
+---@field gap number What the lines around it go back to when it closes, as with `left` and `width`.
+---@field left number
+---@field top number
+---@field width number
 
 ---@class S3maphorePlaylistEditorSheetOptions
 ---@field name string
