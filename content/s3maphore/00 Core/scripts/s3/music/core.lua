@@ -86,6 +86,7 @@ local CollisionEnabled, IsDead, IsSoundEnabled, IsMusicPlaying, IsSwimming, Send
   types.Actor.getSelectedSpell,
   types.Actor.getStance
 
+local Floor = math.floor
 local ActiveEffects, LevitateEffect =
   types.Actor.activeEffects(self), core.magic.EFFECT_TYPE.Levitate
 local GetMagicEffect = ActiveEffects.getEffect
@@ -93,6 +94,8 @@ local GetMagicEffect = ActiveEffects.getEffect
 local lastSelectedSpell, lastStance = GetSelectedSpell(self), GetStance(self)
 local lastSpellSchool = lastSelectedSpell and Magic:getSpellSchool(lastSelectedSpell)
 
+---@type integer?
+local lastHour
 local resolverDirty, didTransition, waitingOnPresence, wasExterior = false, false, true, false
 local journalDirty = false
 local presenceGeneration, playbackEpoch = 0, 0
@@ -217,8 +220,12 @@ StateMachine:state('update_playlist_state', function(dt)
   if dt == 0 then return StateMachine:jump 'handle_playback' end
 
   local oldTod, newTod = PlaylistState.playlistTimeOfDay, MusicManager.playlistTimeOfDay()
-  local TODChanged = oldTod and oldTod ~= newTod
   PlaylistState.playlistTimeOfDay = newTod
+
+  -- Rules can ask for any hour, not only for the part of the day.
+  local hour = Floor(core.getGameTime() / 3600)
+  local TODChanged = lastHour and lastHour ~= hour or oldTod and oldTod ~= newTod
+  lastHour = hour
 
   local wasMoving, controls = PlaylistState.movementMode, self.controls
   if

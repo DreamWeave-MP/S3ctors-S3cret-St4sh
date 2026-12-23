@@ -139,7 +139,7 @@ The payload is an integer bitmask. It requests playlist reevaluation after one o
 
 | Flag | Value |
 | --- | ---: |
-| `S3maphore.const.STATE_FLAGS.TOD` | `1` |
+| `S3maphore.const.STATE_FLAGS.TOD`, every hour of the game | `1` |
 | `S3maphore.const.STATE_FLAGS.MOVEMENT` | `2` |
 | `S3maphore.const.STATE_FLAGS.SPELL_SCHOOL` | `4` |
 | `S3maphore.const.STATE_FLAGS.STANCE` | `8` |
