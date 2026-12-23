@@ -98,7 +98,7 @@ assert(session.create('mod/a', 'Explore'), 'a name in use was accepted')
 assert(session.id == 'mod/a', 'a refused name closed the open playlist')
 assert(session.create('mine', 'Battle') == nil)
 assert(session.dirty() and session.revertDeletes(), 'a new playlist is unsaved')
-assert(session.working.properties.priority == 190)
+assert(session.working.properties.priority < 190, 'a new playlist loses to an installed one')
 session.discard()
 assert(session.id == nil and catalog.info 'mine' == nil, 'discarding kept a new playlist')
 

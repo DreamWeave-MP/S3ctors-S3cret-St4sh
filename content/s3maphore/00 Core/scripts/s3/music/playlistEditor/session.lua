@@ -9,7 +9,8 @@ local PlaylistExport = require 'scripts.s3.music.playlistExport'
 
 local MathHuge, Next, PCall, ToNumber, ToString = math.huge, next, pcall, tonumber, tostring
 
-local NewPriorities = { Explore = 1000, Battle = 190, Special = 50 }
+-- Ahead of every playlist that comes with S3maphore: whoever makes one wants to hear it.
+local NewPriorities = { Explore = 300, Battle = 150, Special = 40 }
 
 ---@param message any
 ---@return string

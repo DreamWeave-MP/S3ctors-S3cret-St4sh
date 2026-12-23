@@ -643,7 +643,7 @@ local function testMakingAPlaylist()
   click 'actions/create'
   assert(shows 'Export', 'a new playlist is not opaque')
   click 'actions/save'
-  assertEqual(listed 'Explore', 'Fields Halls Caverns', 'it is listed with the others')
+  assertEqual(listed 'Explore', 'Caverns Fields Halls', 'it is listed ahead of the others')
   assertEqual(listed 'Missing', '', 'and is not missing a file it never had')
   assert(find 'h3ui_scroll_content/Caverns', 'the window shows it')
 
