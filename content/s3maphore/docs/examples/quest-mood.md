@@ -17,13 +17,13 @@ Anything in your plugin that can set a global variable can change the music.
    set MyMod_Mood to 3
    ```
 
-3. Give a playlist the condition. Players and authors can do so in the playlist window, with **+ Rule** and **A global variable is...**. In a playlist file it is:
+3. Give a playlist the condition. In the playlist window, press **+ Rule**, pick **A global variable is...**, choose `mymod_mood` and type `3` after *is*. In a playlist file it is:
 
    ```lua
    ---@type S3maphorePlaylist[]
    return {
        {
-           id = 'MyMod/Dread',
+           id = 'mymod/dread',
            priority = PlaylistPriority.Special,
            interruptMode = INTERRUPT.Override,
            condition = When.globalVariable { MyMod_Mood = 3 },
@@ -31,11 +31,11 @@ Anything in your plugin that can set a global variable can change the music.
    }
    ```
 
-4. Put the songs in `Music/MyMod/Dread/`.
+4. Put the songs in `music/mymod/dread/`, the folder named after the playlist's ID.
 
-The music follows within about half a second of the line, even while the dialogue is still open. When the quest is done, `set MyMod_Mood to 0` gives the music back to every other playlist.
+The music follows within about half a second of the line, even while the dialogue is still open. Only when it is quiet between two songs does it wait for that [silence](@/s3maphore/docs/api/settings.md#silence-settings) to end. When the quest is done, `set MyMod_Mood to 0` gives the music back to every other playlist.
 
-`PlaylistPriority.Special` puts it before every other playlist, battle music too. `INTERRUPT.Override`, in the window *Start at once, cutting off other music*, has it start and stop without waiting for the end of a song.
+`PlaylistPriority.Special` puts it before exploration and battle music. `INTERRUPT.Override`, in the window *Start at once, cutting off other music*, has it start and stop without waiting for the end of a song.
 
 One variable can carry as many moods as you like, with a playlist for each value. To cover several, use a range: `When.globalVariable { MyMod_Mood = { min = 3, max = 5 } }`.
 

@@ -30,7 +30,7 @@ Quest IDs are the engine quest identifiers. Keep the table outside the callback 
 
 {{ api_signature(value="Playback.rules.globalVariable(variableRanges) -> boolean") }}
 
-Returns `true` when any one of the named MWScript global variables is inside its inclusive `min`/`max` range. A missing bound is unbounded, and a plain number is the only value that matches.
+Returns `true` when any one of the named MWScript global variables is inside its inclusive `min`/`max` range. A missing bound is unbounded, and a plain number has to match exactly.
 
 ```lua
 condition = When.globalVariable { MyMod_Mood = 3 }
@@ -47,7 +47,7 @@ S3maphore looks at the variables that playlists ask about twice a second, also w
 
 {{ api_signature(value="Playback.rules.killCount(countRanges) -> boolean") }}
 
-Returns `true` when as many of any one of the named creatures or people have died as its inclusive `min`/`max` range says. With no range one is enough, and a plain number is the only count that matches.
+Returns `true` when as many of any one of the named creatures or people have died as its inclusive `min`/`max` range says. With no range one is enough, and a plain number has to match exactly.
 
 ```lua
 condition = When.killCount { dagoth_ur_1 = {} }
