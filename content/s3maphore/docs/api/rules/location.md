@@ -98,7 +98,7 @@ isValidCallback = function()
 end
 ```
 
-This example matches 08:00 through 17:59. For a range that crosses midnight, split it into two rules in the callback.
+This example matches 08:00 through 17:59. A lower bound later than the upper bound crosses midnight: `timeOfDay(20, 6)` matches 20:00 through 05:59.
 
 ## `exteriorGrid`
 

@@ -831,11 +831,14 @@ end
 --- Example usage:
 ---
 --- playlistRules.timeOfDay(8, 12)
+---
+--- A minHour after the maxHour goes past midnight: 20 and 6 are the night.
 ---@param minHour integer
 ---@param maxHour integer
 ---@return boolean
 function PlaylistRules.timeOfDay(minHour, maxHour)
   local gameHour = Floor(GetGameTime() / 3600) % 24
+  if minHour > maxHour then return gameHour >= minHour or gameHour < maxHour end
   return gameHour < maxHour and gameHour >= minHour
 end
 
@@ -871,21 +874,12 @@ function PlaylistRules.exteriorGrid(gridRules)
   local currentGrid = PlaylistState.currentGrid
   if not currentGrid then return false end
 
-  local exteriorGridCache = S3maphoreGlobalCache[PlaylistState.cellId]
-  if exteriorGridCache ~= nil then return exteriorGridCache end
-
-  local result = false
   for i = 1, #gridRules do
     local gridRule = gridRules[i]
-    if gridRule.x == currentGrid.x and gridRule.y == currentGrid.y then
-      result = true
-      break
-    end
+    if gridRule.x == currentGrid.x and gridRule.y == currentGrid.y then return true end
   end
 
-  S3maphoreGlobalCache[PlaylistState.cellId] = result
-
-  return result
+  return false
 end
 
 local S3maphoreJournalCache = {}
