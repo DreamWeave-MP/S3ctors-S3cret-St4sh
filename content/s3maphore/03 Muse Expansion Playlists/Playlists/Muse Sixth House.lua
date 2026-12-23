@@ -51,9 +51,7 @@ local SixthHouseEnemies = {
 }
 
 ---@type IDPresenceMap
-local GenericDagoth = {
-  ['dagoth'] = true,
-}
+local GenericDagoth = { 'dagoth' }
 
 ---@type IDPresenceMap
 local DagothUr = {
@@ -137,7 +135,7 @@ local function sixthHouseEnemyRule(playback)
   return Playback.state.isInCombat
     and (
       Playback.rules.combatTargetExact(SixthHouseEnemies)
-      or Playback.rules.cellNameMatch(GenericDagoth)
+      or Playback.rules.combatTargetMatch(GenericDagoth)
     )
 end
 

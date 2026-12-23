@@ -338,11 +338,12 @@ return {
     priority = PlaylistPriority.Region,
     randomize = true,
 
-    fallback = {
-      playlists = {
-        'ms/region/sacred lands region',
-      },
-      playlistChance = 1.,
+    -- What plays in the region's settlements, out in the wilds.
+    tracks = {
+      'ms/region/sacred lands region/sacred lands 1.mp3',
+      'ms/region/sacred lands region/sacred lands 2.mp3',
+      'ms/region/sacred lands region/sacred lands 3.mp3',
+      'ms/region/sacred lands region/sacred lands 4.mp3',
     },
 
     isValidCallback = function() return Playback.state.nearestRegion == 'sacred lands region' end,
