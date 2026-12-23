@@ -72,7 +72,7 @@ At most two objects play at once, those nearest to you.
 - **It stops all at once** when you walk out of range. Little is left to be heard at that distance.
 - **People move their lips to the music**, and do not greet you while they play. If they have something else to say, the song ends and the next one follows.
 - **The dead do not play**, and neither does something that you picked up.
-- **Things that a script switches on** while you are there are noticed when you enter the next cell.
+- **Things that a script switches on or off** start and stop with it, so a quest can repair a gramophone.
 - **Stereo files work**, and get quieter with distance like mono ones. Mono is enough for something that plays from one spot.
 
 ### Why the Voice slider?

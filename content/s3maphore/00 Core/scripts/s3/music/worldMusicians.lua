@@ -103,7 +103,7 @@ local function hire(object)
     rank = MathHuge,
     recordId = object.recordId,
     scale = 1,
-    scan = 0,
+    scan = -1,
     wait = Notice,
   }
   musicians[object.id] = musician
@@ -115,6 +115,28 @@ end
 ---@return nil
 function WorldMusicians.see(object)
   if sources and sources[object.recordId] then objects[object.id] = object end
+end
+
+---Play on an object from now on as well.
+---@param object openmw.GObject
+---@param scale number
+---@return nil
+local function join(object, scale)
+  local source = sources and sources[object.recordId]
+  if not source then return end
+  local musician = musicians[object.id] or hire(object)
+  if musician.scan == scan then return end
+  musician.scan, musician.scale = scan, source.isSpeaker and scale or 1
+  present[#present + 1] = musician
+end
+
+---Take note of an object that a script made or switched on, after the cells were looked through.
+---@param object openmw.GObject
+---@return nil
+function WorldMusicians.meet(object)
+  if not sources or not sources[object.recordId] then return end
+  objects[object.id] = object
+  join(object, object.scale)
 end
 
 ---What the records play from now on.
@@ -298,19 +320,19 @@ function WorldMusicians.setPlacements(placements)
   scan, present = scan + 1, {}
   for index = 1, #placements do
     local placement = placements[index]
-    local object, source = objects[placement.id], sources[placement.recordId]
-    if object and source then
-      local musician = musicians[placement.id] or hire(object)
-      if musician.scan ~= scan then
-        musician.scan, musician.scale = scan, source.isSpeaker and placement.scale or 1
-        present[#present + 1] = musician
-      end
-    end
+    local object = objects[placement.id]
+    if object then join(object, placement.scale) end
   end
   for _, musician in next, musicians do
     if musician.scan ~= scan then
-      stop(musician)
-      musician.isHeard = false
+      -- Someone who walks along with the player is not in the cell they were found in any more.
+      if musician.isHeard and musician.isActor then
+        musician.scan = scan
+        present[#present + 1] = musician
+      else
+        stop(musician)
+        musician.isHeard = false
+      end
     end
   end
 

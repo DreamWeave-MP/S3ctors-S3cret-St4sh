@@ -392,6 +392,8 @@ local function makeWorld(playerCount)
     return object
   end
 
+  function world.meet(object) musicians.meet(object) end
+
   function world.scan()
     local placements = {}
     for index, object in ipairs(placed) do
@@ -608,6 +610,43 @@ local function testQuiet()
   assertEqual(world.near(), false, 'and the player is told at once')
 end
 
+---What happens after the cells were looked through.
+---@return nil
+local function testLateArrivals()
+  local world = makeWorld()
+  world.source()
+  world.scan()
+  world.listen(true)
+  local gramophone = world.place('repaired', 100, { scale = 0.5 })
+  world.clear()
+  world.meet(gramophone)
+  world.meet(gramophone)
+  world.meet(world.place('chair', 0, { recordId = 'chair' }))
+  world.wait(1)
+  assertEqual(world.playing(), 'repaired=a', 'what a script switches on plays')
+  world.players[1].position = at(1001)
+  world.wait(0.25)
+  assertEqual(world.near(), false, 'as far as it is large')
+
+  world = makeWorld()
+  world.source()
+  local bard = world.place('bard', 100, { isActor = true })
+  world.scan()
+  world.listen(true)
+  world.wait(1)
+  world.clear()
+  for step = 1, 4 do
+    world.players[1].position, bard.position = at(8000 * step), at(8000 * step)
+    world.scan()
+    world.wait(1)
+    assertEqual(world.playing(), 'bard=a', 'a bard who comes along plays on')
+  end
+  bard.cell = {}
+  world.scan()
+  assertEqual(world.playing(), '', 'until they part')
+  assertEqual(world.near(), false, 'and are no longer near')
+end
+
 ---@return nil
 local function testTalkingFirst()
   local world = makeWorld()
@@ -711,6 +750,7 @@ testRange()
 testScale()
 testNearestFew()
 testQuiet()
+testLateArrivals()
 testTalkingFirst()
 testBrokenSongs()
 testShuffle()

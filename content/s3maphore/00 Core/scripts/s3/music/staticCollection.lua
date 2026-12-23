@@ -757,6 +757,8 @@ return {
 
   engineHandlers = {
     onObjectActive = function(object)
+      WorldMusicians.meet(object)
+
       --- We only care about scripted spawns.
       --- Engine markers don't have a `type` field, so we always skip those,
       --- but they're much rarer than placed objects.

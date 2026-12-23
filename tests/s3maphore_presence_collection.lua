@@ -580,6 +580,16 @@ transition(centerE, interior.id, 22)
 staticCollection.engineHandlers.onUpdate(0.016)
 assertEqual(said['marker-speaker'], nil, 'which ends with its place')
 
+-- One that is switched on later was not there to be found.
+local repaired = placed('repaired-speaker', centerE)
+repaired.count, repaired.isValid, repaired.position = 1, function() return true end, player.position
+repaired.contentFile = 'mod.esp'
+staticCollection.engineHandlers.onObjectActive(repaired)
+for _ = 1, 160 do
+  staticCollection.engineHandlers.onUpdate(0.016)
+end
+assertEqual(said['repaired-speaker'], 'music/song.mp3', 'it plays as soon as it is there')
+
 assertEqual(quitCalled, false, 'presence collection should not quit')
 
 print 'S3maphore presence collection tests passed'
