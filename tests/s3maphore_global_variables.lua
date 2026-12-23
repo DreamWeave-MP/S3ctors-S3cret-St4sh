@@ -190,6 +190,11 @@ local function testFractions()
   assert(rules.globalVariable { SHARE = { max = 0 } }, 'below zero, with no lower end')
   assert(rules.globalVariable { Other = 1, Share = -5 }, 'any one of them is enough')
   assert(not rules.globalVariable { Share = { min = -4 } }, 'out of range')
+
+  variables.share = 1234567.5
+  game.frames(60)
+  assert(not rules.globalVariable { Share = { min = 1234568 } }, 'a large one is not rounded up')
+  assert(rules.globalVariable { Share = { max = 1234568, min = 1234567 } }, 'nor down')
 end
 
 ---@return nil

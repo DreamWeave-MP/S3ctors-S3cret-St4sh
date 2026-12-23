@@ -18,11 +18,11 @@ local watches = {}
 local nextPoll = 0
 
 ---A variable holds a single-precision number, so 0.1 comes back as 0.10000000149. This is what the
----script that set it says.
+---script that set it says. A large one has more digits than are kept here, and stays as it is.
 ---@param value number
 ---@return number
 local function asWritten(value)
-  if value % 1 == 0 then return value end
+  if value % 1 == 0 or value >= 100000 or value <= -100000 then return value end
   return ToNumber(StrFormat('%.6g', value)) or value
 end
 
