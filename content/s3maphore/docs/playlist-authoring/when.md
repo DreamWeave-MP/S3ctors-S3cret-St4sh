@@ -58,6 +58,9 @@ When.musicMarker { 'Balmora' }
 When.journal { a1_1_findspymaster = { min = 1, max = 14 } }
 When.globalVariable { MyMod_Mood = 3 }
 When.fightingVampires()
+When.nearObject({ 'a_siltstrider' }, 1500)
+When.tilesetShare(Tilesets.Dwemer, 0.5)
+When.peopleNearby(5, 1000)
 ```
 
 Names are compared in lower case, however you write them. A name set to `false` is a mistake: put what must not match in `When.isNot`.

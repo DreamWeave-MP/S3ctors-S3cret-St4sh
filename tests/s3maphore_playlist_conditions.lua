@@ -4,7 +4,11 @@ package.path = root
   .. '/content/s3maphore/00 Core/?.lua;'
   .. root
   .. '/content/s3maphore/00 Core/?/init.lua;'
+  .. root
+  .. '/tests/?.lua;'
   .. package.path
+package.loaded['openmw.types'] = require 'support.recordStores'()
+package.loaded['openmw.core'] = { l10n = require('support.l10n').l10n }
 
 local function watcher()
   return { watch = function() end }
@@ -160,11 +164,14 @@ local environment = {
 }
 local Samples = {
   count = { max = 3, min = 1, type = 'Door' },
+  distance = 2000,
   grids = { { x = -2, y = 3 } },
   hour = 0,
   level = { max = 5, min = 0, mode = 'absolute' },
   objects = { tileset = 'Cave' },
   patterns = { allowed = { 'x' }, disallowed = {} },
+  people = 5,
+  share = 0.5,
   ranges = { { min = 1, name = 'Hlaalu' } },
   stats = { health = { max = 0.5 } },
 }

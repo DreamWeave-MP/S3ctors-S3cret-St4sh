@@ -121,9 +121,10 @@ local function testDialogueSetsTheMood()
   assertEqual(game.news, 1, 'its first value')
 
   variables.unrelated = 2
+  local reads, started = game.reads, game.clock.real
   game.frames(200)
   assertEqual(game.news, 1, 'nothing is said while nothing changes')
-  assert(game.reads < 12, 'about twice a second')
+  assert(game.reads - reads <= (game.clock.real - started) * 2 + 1, 'about twice a second')
 
   -- A dialogue pauses the game.
   variables.mymod_mood = 3

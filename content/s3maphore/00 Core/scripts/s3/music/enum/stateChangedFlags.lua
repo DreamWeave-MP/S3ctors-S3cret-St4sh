@@ -7,6 +7,7 @@ local StateChangedFlags = {
   STANCE = 8,
   PLACE = 16,
   GLOBAL = 64,
+  NEARBY = 128,
   KILLS = 256,
 }
 
