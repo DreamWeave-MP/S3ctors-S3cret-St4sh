@@ -403,6 +403,74 @@ local function testReplacing()
   world.fight { 'player' }
   game.tick(10)
   assertEqual(music.track, 'music/battle.mp3', 'a fight does cut it short')
+
+  world.wait()
+  game.script.interface.playStinger 'levelUp'
+  game.tick(20)
+  assertEqual(music.track, 'music/cue/levelUp.mp3', 'but not one that began in it')
+  game.endTrack()
+  assertEqual(music.track, 'music/battle.mp3', 'the fight goes on')
+end
+
+---Music that would start at once waits for a stinger that plays instead of it.
+---@return nil
+local function testMusicWaits()
+  local world = play(table.concat({
+    Score,
+    [[{ id = 'Rain', priority = 300, interruptMode = INTERRUPT.Override,
+      tracks = { 'music/rain.mp3' },
+      isValidCallback = function() return Playback.state.weather == 'rain' end }]],
+    stinger('levelUp', [[stinger = { mode = 'replace' }]]),
+  }, ', '))
+  local game, music = world.game, world.game.music
+  game.start()
+
+  game.script.interface.playStinger 'levelUp'
+  game.script.eventHandlers.S3maphoreWeatherChanged 'rain'
+  game.tick(20)
+  assertEqual(music.track, 'music/cue/levelUp.mp3', 'the stinger goes on')
+  game.endTrack()
+  assertEqual(music.track, 'music/rain.mp3', 'and then the music that waited plays')
+end
+
+---What the playlist window and other mods do to stingers while the game runs.
+---@return nil
+local function testChanges()
+  local world = play(table.concat({
+    stinger('levelUp', [[priority = 300]]),
+    [[{ id = 'Other', trigger = 'levelUp', priority = 400, tracks = { 'music/cue/other.mp3' } }]],
+  }, ', '))
+  world.game.start()
+  local interface = world.game.script.interface
+  local Catalog = package.loaded['scripts.s3.music.playlistCatalog']
+
+  local draft = Catalog.draft 'Other'
+  draft.properties.priority = 200
+  Catalog.commit('Other', Catalog.delta('Other', draft))
+  interface.playStinger 'levelUp'
+  assertEqual(world.sounds[1], 'music/cue/other.mp3', 'one that was made more important')
+
+  world.wait()
+  interface.registerPlaylist {
+    id = 'Late',
+    priority = 100,
+    tracks = { 'music/cue/late.mp3' },
+    trigger = 'levelUp',
+  }
+  interface.playStinger 'levelUp'
+  assertEqual(world.sounds[2], 'music/cue/late.mp3', 'one that another mod adds')
+
+  world.wait()
+  package.loaded['scripts.s3.music.playlistSets'].allows = function(id) return id == 'levelUp' end
+  interface.playStinger 'levelUp'
+  assertEqual(world.sounds[3], 'music/cue/levelUp.mp3', 'those of an add-on that is off are not')
+
+  Catalog.delete 'Other'
+  assertEqual(
+    package.loaded['scripts.s3.music.musicManager'].registeredPlaylists.Other.priority,
+    400,
+    'an edit that is taken back'
+  )
 end
 
 ---@return nil
@@ -509,6 +577,8 @@ testFights()
 testWhichOne()
 testRest()
 testReplacing()
+testMusicWaits()
+testChanges()
 testApartFromTheRest()
 testFolders()
 testMistakes()
