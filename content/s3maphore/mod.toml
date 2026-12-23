@@ -107,6 +107,15 @@ added = [
   "A music player across the bottom of that window: see what is playing, go back or skip, listen to any song or playlist wherever you are, and read why a playlist is not playing right now.",
   "Names, artists and albums, for playlists and songs, which you can change in the window and share along with a playlist. They are searched when you add songs.",
   "A playlist can set its own silence between songs, and borrow songs from other playlists.",
+  "Music where you stand: open the window, press Here, and click a playlist or a folder. It plays around that spot, in that building, town or region from then on, and can be shared.",
+  "Music markers: clone one in OpenMW-CS, name it after a folder in Music or a playlist, and place it. A folder can hold others for the middle, the edge, day, night and battle.",
+  "Stingers: short songs in Music/stingers play when you discover a place, gain a level, start or finish a quest, win a fight, get a bounty or are promoted.",
+  "Themes: songs in Music/themes play while you talk to a person, or to anyone of a faction, class or race.",
+  "Music from something in the world, such as a bard or a band: place a speaker in OpenMW-CS, or name a folder in Music/world after the ID of what plays it. Its volume follows the Voice slider.",
+  "Folders for regions and places: songs in Music/regions and Music/cells play there. A sound in the region's list in OpenMW-CS does the same.",
+  "Songbooks: a plugin can carry playlists as the text of a book.",
+  "Rules for global variables, so that quests and scripts can choose the music, and for kills, objects near you, kinds of buildings, people around you and who you are talking to.",
+  "A playlist can keep the music quiet on purpose.",
   "F7 goes back to the song before.",
   "Every playlist that comes with S3maphore can be changed in it, and new rules cover quests, enemy factions and levels, shops and map squares.",
   "Playlist files can declare when they play with When, which the window can read. An isValidCallback still works.",
@@ -117,6 +126,7 @@ added = [
   "The version is the first thing S3maphore writes to the log.",
 ]
 changed = [
+  "A playlist that starts at once also ends the silence between two songs.",
   "A playlist file with a mistake in it is skipped with a message, instead of quitting the game.",
   "Sets that play in the same places as the most used ones are off until you switch them on.",
   "BBL Drizzy and Bgi Inor are gone.",
