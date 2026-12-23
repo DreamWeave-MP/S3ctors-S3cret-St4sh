@@ -276,13 +276,17 @@ local function testMistakes()
   play(table.concat({
     Score,
     theme('Typo', [[When.all { When.isNot(When.talkingTo { 'cauis cosades' }) }]]),
-    theme('Half', [[When.talkingToFaction { 'temple', 'a mod that is not installed' }]]),
+    theme('Half', [[When.talkingToFaction { 'temple', 'tempel' }]]),
   }, ', '))
-  assertEqual(
-    problems(),
-    'playlists/test.lua: Its playlist "Typo" waits for someone who is not in your game: cauis cosades.',
-    'a name that nobody has'
-  )
+  local named = problems()
+  for id, name in next, { Half = 'tempel', Typo = 'cauis cosades' } do
+    local expected = StrFormat(
+      'playlists/test.lua: Its playlist "%s" waits for someone who is not in your game: %s.',
+      id,
+      name
+    )
+    assert(named:find(expected, 1, true), StrFormat('%s\nis not in\n%s', expected, named))
+  end
 end
 
 testAConversation()

@@ -17,7 +17,7 @@ for index = 1, #Speaker.kinds do
   finders[Speaker.kinds[index].rule] = Speaker.kinds[index].find
 end
 
----Collect the names of each rule that has none the game knows.
+---Collect the names in each rule that the game does not know.
 ---@param node S3maphoreConditionNode
 ---@param unknown string[]
 ---@return nil
@@ -31,10 +31,7 @@ local function collect(node, unknown)
   if not find then return end
   local names = node.args[1]
   for index = 1, #names do
-    if find(names[index]) then return end
-  end
-  for index = 1, #names do
-    unknown[#unknown + 1] = names[index]
+    if not find(names[index]) then unknown[#unknown + 1] = names[index] end
   end
 end
 
