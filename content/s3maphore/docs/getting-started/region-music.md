@@ -34,7 +34,7 @@ Music/
 - **Regions** takes a region's name or its ID, and the word *Region* at the end can be left out. Leave out what a file name cannot have, such as `:`. An underscore counts as a space.
 - **Cells** takes the exact name of one place, as the map or the door says it. `Balmora` is the streets of Balmora, and not the houses in it. A place with a `:` or `/` in its name cannot be a folder: make a playlist for it with **New playlist** in the `F6` window.
 
-Songs in a folder called `Day`, `Night` or `Combat` play from six in the morning until eight in the evening, during the night, and in battle. Songs right in the folder play whenever there are none for the moment. All of these are optional, and folders of any other name only sort your songs.
+Songs in a folder called `Day`, `Night` or `Combat` play from six in the morning until eight in the evening, during the night, and in battle. Songs right in the folder play whenever there are none for the time of day. Without a `Combat` folder, battles sound as they did before. All of these are optional, and folders of any other name only sort your songs.
 
 ## Name a sound in OpenMW-CS
 
@@ -80,7 +80,7 @@ The game uses a region as the last mod in the load order has it, with its whole 
 | A place from `Music/Cells` | `499` |
 | A region | `890` |
 
-The lowest number that matches the moment plays. Day and night songs have a number just below that of the songs around them. So a region's music plays instead of what comes with S3maphore for that region, and a town, a tomb or a tavern with music of its own still has it. Behind a door that leads outside, the music of the region goes on when nothing else belongs there. [Priority](@/s3maphore/docs/playlist-authoring/priority.md) has the numbers of everything else.
+The lowest number that matches the moment plays. Day and night songs have a number just below that of the songs around them. So a region's music plays instead of what comes with S3maphore for that region, and a town, a tomb or a tavern with music of its own still has it. Behind a door that leads outside, the music of the region goes on when nothing else belongs there. The battle music of a region plays instead of the game's own, but not instead of what a music pack has for certain enemies or places. [Priority](@/s3maphore/docs/playlist-authoring/priority.md) has the numbers of everything else.
 
 If a playlist file has a playlist called `regions/...` or `cells/...`, the folder of that name belongs to it, and nothing is made of it here.
 
