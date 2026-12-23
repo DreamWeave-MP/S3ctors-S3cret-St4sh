@@ -60,6 +60,7 @@ local function sound(id, chance) return { chance = chance or 0, soundId = id } e
 ---@field sounds? table<string, table[]>
 ---@field records? { id: string, fileName: string }[]
 ---@field playlists? S3maphorePlaylist[] What playlist files made.
+---@field edited? string A playlist that only has saved edits.
 
 ---Ask a source for its playlists.
 ---@param module string
@@ -78,6 +79,7 @@ local function ask(module, test)
     local playlist = test.playlists[index]
     ids[index], ofFiles[playlist.id] = playlist.id, { playlist = playlist }
   end
+  ids[#ids + 1] = test.edited
 
   package.loaded['openmw.core'] = {
     l10n = L10n,
@@ -385,6 +387,13 @@ do
     playlists = { { id = 'regions', priority = 900, tracks = { 'music/regions/loose.mp3' } } },
   }
   assert(count == 1, 'a region keeps its folder')
+  checkProblems(problems, {})
+
+  _, problems, _, count = regions {
+    edited = 'regions/west gash',
+    files = { 'regions/west gash/b.mp3' },
+  }
+  assert(count == 1, 'edits of a playlist whose file is gone take no folder')
   checkProblems(problems, {})
 end
 

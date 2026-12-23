@@ -23,11 +23,10 @@ local function foldersOfPlaylists(parent)
   local ids = Catalog.ids()
   for index = 1, #ids do
     local id = StrLower(ids[index])
-    if id == parent then
-      taken[''] = true
-    elseif StrSub(id, 1, #prefix) == prefix then
-      taken[StrMatch(id, '^[^/]*', #prefix + 1)] = true
-    end
+    local folder = id == parent and ''
+      or StrSub(id, 1, #prefix) == prefix and StrMatch(id, '^[^/]*', #prefix + 1)
+    -- Saved edits have an ID too, also after their playlist file is gone.
+    if folder and Catalog.source(ids[index]) then taken[folder] = true end
   end
   return taken
 end
