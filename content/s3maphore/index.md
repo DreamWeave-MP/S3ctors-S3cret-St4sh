@@ -343,7 +343,7 @@ These play in places that another set already covers, so they are off until you 
 
 Press `F6` to open the playlists. There you can see and change what plays where, make playlists of your own, and switch whole sets on and off under **Add-ons**. [The Playlist Editor](@/s3maphore/docs/getting-started/playlist-editor.md) explains it all.
 
-Press `F8` to skip the current song. Hold Shift as well to switch all music on or off.
+Press `F8` to skip the current song, and `F7` to go back to the one before. Hold Shift as well to switch all music on or off.
 
 Both keys can be changed on S3maphore's settings page, where you can also pick a controller button for each. The same page has switches for the song name on screen and for debug messages.
 

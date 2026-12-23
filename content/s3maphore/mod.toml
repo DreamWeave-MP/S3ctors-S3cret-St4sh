@@ -104,6 +104,8 @@ added = [
   "All playlists are in 00 Core now, instead of in fifteen numbered folders. If you installed by hand, delete every S3maphore data= line from openmw.cfg except the one for 00 Core. 07 Starwind Playlists is now 01 Starwind, and 06 Songbook of the North is now 02 Songbook of the North.",
   "An Add-ons page, opened with F6: see which music mods S3maphore supports, whether their music was found, and switch each set of playlists on or off.",
   "A playlist window, opened with F6: see in plain words when each playlist plays, change that, its songs and its options, make playlists of your own, and share them as a file.",
+  "A music player across the top of that window: see what is playing, go back or skip, listen to any song or playlist wherever you are, and read why a playlist is not playing right now.",
+  "F7 goes back to the song before.",
   "Every playlist that comes with S3maphore can be changed in it, and new rules cover quests, enemy factions and levels, shops and map squares.",
   "Playlist files can declare when they play with When, which the window can read. An isValidCallback still works.",
   "Everything the window says can be translated: see l10n/S3maphorePlaylists.",

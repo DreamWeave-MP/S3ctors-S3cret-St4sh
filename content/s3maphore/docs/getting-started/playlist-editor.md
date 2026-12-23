@@ -10,11 +10,27 @@ kind = "guide"
 
 Press `F6` in game to open the playlist editor, and again to close it. S3maphore's settings page has a place to pick another key, or a controller button.
 
-The two buttons at the very top switch between your playlists and the [add-ons](#add-ons).
+The strip across the top is the [music player](#the-music-player). The two buttons below it switch between your playlists and the [add-ons](#add-ons).
 
-The left side lists the playlists that have music to play. The buttons at the top switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; the button at the bottom shows them. A fourth list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
+The left side lists the playlists that have music to play. The buttons above the list switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; the button at the bottom shows them. A fourth list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
 
-Pick a playlist to see it on the right. The line under its name says whether it will play, and when. Nothing changes until you press **Save**, and leaving unsaved work asks what to do with it.
+Pick a playlist to see it on the right. The lines under its name say whether it can play, when, and what it is doing right now. If another playlist is playing instead, they name it. Nothing changes until you press **Save**, and leaving unsaved work asks what to do with it.
+
+## The music player
+
+The strip shows the song that is playing, who made it, and the playlist it is from. When it is quiet, it counts down to the next song.
+
+| Button | What it does |
+| --- | --- |
+| Previous | Goes back to the song before. |
+| Next | Goes on to another song. |
+| Music | Switches all music on or off. |
+
+**Listen** at the top of a playlist plays it right away, wherever you are, and **Listen** beside a song starts with that one. To hear any other music file, press **Add songs** and then **Listen** above the list of files.
+
+Listening changes nothing in your game. It ends when you press **Stop**, close the window or go somewhere else, and the music that belongs there comes back.
+
+With the window closed, `F7` goes back a song and `F8` skips one. Both keys can be changed on S3maphore's settings page.
 
 ## Making a playlist
 
@@ -24,7 +40,7 @@ A new playlist plays instead of the ones that came with S3maphore wherever it ma
 
 ## On and off
 
-The **Playlist** button at the top switches a playlist on or off. A playlist that is off never plays.
+The **Playlist** button under a playlist's name switches it on or off. A playlist that is off never plays by itself, but you can still listen to it.
 
 ## When it plays
 
@@ -54,7 +70,7 @@ A playlist plays when its rules are true. Each rule has a frame, and a group's f
 
 ## Add-ons
 
-**Add-ons** lists the sets of playlists that are installed. Each says what it plays, which mod its music comes from, how many of its songs were found, and whether another set plays in the same places. The links can be selected and copied. Its switch turns all of its playlists on or off at once, and is part of your saved game.
+**Add-ons** lists the sets of playlists that are installed. Each says what it plays, which mod its music comes from, how many of its songs were found, and whether another set plays in the same places. The links can be selected and copied. Click one of its playlists to open it; the **Add-on** button on a playlist leads back. Its switch turns all of its playlists on or off at once, and is part of your saved game.
 
 If S3maphore could not use a playlist file, **Problems** is at the top of that list. It names the file and says what is wrong with it. Everything else still plays.
 
@@ -75,3 +91,5 @@ What the window says is in `l10n/S3maphorePlaylists/en.yaml`. Copy that file to 
 ## Without a mouse
 
 The keys on the H3UI settings page move through the window: `W`, `A`, `S`, `D` to move, `Enter` to choose and `Backspace` to go back, unless you changed them. `Escape` also goes back one step at a time. Typing in a field still needs a click in it.
+
+On a controller, the left and right shoulder buttons go to the previous and next song while the window is open, and `Y` starts or stops listening to the open playlist.
