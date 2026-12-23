@@ -10,6 +10,7 @@ local MusicSettings = require 'scripts.s3.music.musicSettings'
 local Player = require 'scripts.s3.music.player'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
+local StingerFields = require 'scripts.s3.music.playlistEditor.stingerFields'
 local Text = require 'scripts.s3.music.text'
 
 local MathHuge, TableConcat, next, pcall = math.huge, table.concat, next, pcall
@@ -100,6 +101,14 @@ function RightNow.describe(session, never)
     or not PlaylistSets.allows(id)
   then
     return 'Idle', session.dirty() and Text 'WhyNotSaved' or nil
+  end
+  if playlist.trigger then
+    if MusicSettings.StingersEnabled == false then return 'Idle', Text 'WhyStingersOff' end
+    return 'Idle',
+      missingRule(id, PlaylistConditions.deserialize(saved.condition)) or Text(
+        'WhyTrigger',
+        { trigger = StingerFields.name(playlist.trigger) }
+      )
   end
   if playlist.priority == MathHuge then return 'Idle', Text 'WhyBorrowedOnly' end
 

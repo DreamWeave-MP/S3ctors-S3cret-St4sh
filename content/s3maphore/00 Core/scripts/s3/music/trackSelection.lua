@@ -45,6 +45,7 @@ local function getPlaylistIdForTrackSelection(newPlaylist, depth)
   -- An edit can bring back a reference that was dropped at startup.
   if
     not selectedPlaylist
+    or selectedPlaylist.trigger
     or not selectedPlaylist.active
     or next(selectedPlaylist.tracks) == nil
     or not PlaylistSets.allows(selectedPlaylistId)

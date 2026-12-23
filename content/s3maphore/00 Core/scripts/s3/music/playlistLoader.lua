@@ -171,12 +171,12 @@ end
 ---@param source S3maphorePlaylistSource
 ---@return nil
 local function loadPlaylistSource(source)
-  LoadProgress.currentFile = source.name
   local ok, entries = pcall(source.playlists)
   if not ok then return LoadProblems.add(source.name, Text 'FileNotRead', entries) end
 
   for index = 1, #entries do
     local entry = entries[index]
+    LoadProgress.currentFile = entry.origin
     if not Catalog.source(entry.playlist.id) then
       register(entry.playlist, entry.owner, entry.origin, index)
     end

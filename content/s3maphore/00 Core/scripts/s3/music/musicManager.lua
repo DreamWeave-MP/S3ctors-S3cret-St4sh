@@ -12,6 +12,7 @@ local MusicSettings = require 'scripts.s3.music.musicSettings'
 local PlaylistPriority = require 'doc.playlistPriority'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
+local kindOf = require 'scripts.s3.music.playlistKind'
 local musicUtil = require 'scripts.s3.music.util'
 local tierOf = require 'scripts.s3.music.playlistTier'
 
@@ -77,12 +78,15 @@ local MusicManager = {
   explorePlaylists = {},
   battlePlaylists = {},
   specialPlaylists = {},
+  -- Only looked through when something sets off a trigger.
+  stingerPlaylists = {},
   activePlaydeck = nil,
 }
 local playlistDecks = {
   MusicManager.explorePlaylists,
   MusicManager.battlePlaylists,
   MusicManager.specialPlaylists,
+  MusicManager.stingerPlaylists,
 }
 
 ---@type table<S3maphorePlaylistTier, S3maphorePlaylist[]>
@@ -93,8 +97,12 @@ local deckByTier = {
 }
 
 ---@param priority number
+---@param trigger string?
 ---@return S3maphorePlaylist[]
-function MusicManager.deckFor(priority) return deckByTier[tierOf(priority)] end
+function MusicManager.deckFor(priority, trigger)
+  if trigger then return MusicManager.stingerPlaylists end
+  return deckByTier[tierOf(priority)]
+end
 
 ---Nothing plays that a playlist was picked for.
 ---@return nil
@@ -134,7 +142,7 @@ function MusicManager.registerPlaylist(playlist)
 
   local existing = MusicManager.registeredPlaylists[playlist.id]
   if existing then
-    local oldTier, newTier = tierOf(existing.priority), tierOf(playlist.priority)
+    local oldTier, newTier = kindOf(existing), kindOf(playlist)
     if oldTier ~= newTier then
       error(
         StrFormat(
@@ -186,7 +194,7 @@ function MusicManager.registerPlaylist(playlist)
 
   MusicManager.registeredPlaylists[playlist.id] = playlist
 
-  local newDeck = MusicManager.deckFor(playlist.priority)
+  local newDeck = MusicManager.deckFor(playlist.priority, playlist.trigger)
 
   local replaced
   for i = 1, #newDeck do

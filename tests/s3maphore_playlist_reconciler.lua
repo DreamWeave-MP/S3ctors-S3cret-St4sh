@@ -246,4 +246,35 @@ assert(registered['mod/fades'].fadeOut == nil, 'a cleared fade came back')
 assert(catalog.draft('mod/fades').properties.fadeOut == nil, 'and so did its field')
 assert(catalog.delta('mod/fades', catalog.draft 'mod/fades').properties.fadeOut == false)
 
+-- What sets off a stinger can be edited, but no edit makes a playlist into one or out of one.
+catalog.registerSource({
+  id = 'mod/cue',
+  priority = 500,
+  stinger = { mode = 'overlay' },
+  tracks = { 'music/cue.mp3' },
+  trigger = 'discovery',
+}, 'mod.lua')
+assert(registered['mod/cue'].isValidCallback(playback), 'without rules a stinger always matches')
+local cue = catalog.draft 'mod/cue'
+cue.properties.trigger, cue.properties.stinger.mode = 'levelUp', 'replace'
+catalog.commit('mod/cue', catalog.delta('mod/cue', cue))
+assert(registered['mod/cue'].trigger == 'levelUp', 'the edited trigger was lost')
+assert(registered['mod/cue'].stinger.mode == 'replace', 'the edited mode was lost')
+for id, properties in
+  next,
+  {
+    ['mod/fades'] = { trigger = 'discovery' },
+    ['mod/cue'] = { trigger = '' },
+  }
+do
+  assert(
+    not pcall(
+      catalog.commit,
+      id,
+      { kind = 'override', source = 'mod.lua', properties = properties }
+    ),
+    'a playlist changed its kind'
+  )
+end
+
 print 'S3maphore playlist reconciler torture tests passed'

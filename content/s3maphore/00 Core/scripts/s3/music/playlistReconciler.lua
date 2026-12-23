@@ -1,7 +1,7 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
-local tierOf = require 'scripts.s3.music.playlistTier'
+local kindOf = require 'scripts.s3.music.playlistKind'
 local PlaylistReconciler = {}
 
 local function copy(value, seen)
@@ -28,6 +28,8 @@ PlaylistReconciler.properties = {
   'silenceBetweenTracks',
   'fallback',
   'tracks',
+  'trigger',
+  'stinger',
 }
 
 local propertySet = {}
@@ -103,6 +105,10 @@ local function validateProperties(p)
       if v ~= false then validateFallback(v) end
     elseif k == 'interruptMode' then
       assert(v == 0 or v == 1 or v == 2 or v == 3, 'Invalid interrupt mode')
+    elseif k == 'trigger' then
+      assert(type(v) == 'string' and v ~= '', 'Trigger must be a name')
+    elseif k == 'stinger' then
+      assert(type(v) == 'table' and p.trigger ~= nil, 'Only a playlist with a trigger is a stinger')
     else
       assert(type(v) == 'boolean', k .. ' must be boolean')
     end
@@ -175,7 +181,7 @@ function PlaylistReconciler.new(adapter)
     end
     if source then
       assert(
-        tierOf(playlist.priority) == tierOf(source.playlist.priority),
+        kindOf(playlist) == kindOf(source.playlist),
         'Changing playlist category is not supported'
       )
     end
@@ -229,6 +235,9 @@ function PlaylistReconciler.new(adapter)
   ---Turn the condition a playlist declares into the callback that playback asks.
   ---@return S3maphoreStoredCondition condition What the editor shows for it.
   local function adoptCondition(playlist)
+    if playlist.trigger ~= nil and playlist.isValidCallback == nil then
+      playlist.condition = playlist.condition or PlaylistConditions.all {}
+    end
     if playlist.condition == nil then return OwnCondition end
     assert(
       playlist.isValidCallback == nil,
@@ -335,7 +344,7 @@ function PlaylistReconciler.new(adapter)
     local nextPriority = entry.kind == 'user' and entry.properties.priority or nil
     local categoryChanged = previousPriority
       and nextPriority
-      and tierOf(previousPriority) ~= tierOf(nextPriority)
+      and kindOf(previous.properties) ~= kindOf(entry.properties)
     local playlist = materialize(id, entry)
     local previousEntry, previousDiagnostic = entries[id], diagnostics[id]
     local previousPlaylist

@@ -3,6 +3,7 @@
 local Manager = require 'scripts.s3.music.musicManager'
 local Reconciler = require 'scripts.s3.music.playlistReconciler'
 local gameSelf = require 'openmw.self'
+local kindOf = require 'scripts.s3.music.playlistKind'
 local musicUtil = require 'scripts.s3.music.util'
 local tierOf = require 'scripts.s3.music.playlistTier'
 local playback = {
@@ -10,7 +11,12 @@ local playback = {
   state = require 'scripts.s3.music.playlistState',
 }
 local ready, revision = false, 0
-local decks = { Manager.explorePlaylists, Manager.battlePlaylists, Manager.specialPlaylists }
+local decks = {
+  Manager.explorePlaylists,
+  Manager.battlePlaylists,
+  Manager.specialPlaylists,
+  Manager.stingerPlaylists,
+}
 local copy, equals = Reconciler.copy, Reconciler.equals
 
 ---@return nil
@@ -51,6 +57,7 @@ function catalog.equals(a, b) return equals(a, b) end
 function catalog.revision() return revision end
 
 catalog.category = tierOf
+catalog.kind = kindOf
 
 function catalog.categoryFor(id)
   local record = view(id)
@@ -59,6 +66,8 @@ function catalog.categoryFor(id)
   local transient = record.transientPlaylist
   local source = record.source and record.source.playlist
   local properties = record.entry and record.entry.properties
+  local shown = transient or source or properties
+  if type(shown) == 'table' and shown.trigger then return 'Stinger' end
   local priority = transient and transient.priority
     or source and source.priority
     or type(properties) == 'table' and properties.priority
@@ -68,7 +77,7 @@ end
 ---Where a playlist is listed. Edits to a playlist whose file is gone are 'Missing', and so is one
 ---that says no priority. A playlist made in the editor never had a file.
 ---@param id string
----@return 'Explore'|'Battle'|'Special'|'Missing'|nil
+---@return 'Explore'|'Battle'|'Special'|'Stinger'|'Missing'|nil
 function catalog.section(id)
   local record = view(id)
   if not record then return end
@@ -94,7 +103,7 @@ function catalog.canCreate(id) return not catalog.documentDiagnostic() and view(
 ---of the l10n file is named after.
 ---@return table<string, S3maphorePlaylistRow[]>
 function catalog.sections()
-  local result = { Explore = {}, Battle = {}, Special = {}, Missing = {} }
+  local result = { Explore = {}, Battle = {}, Special = {}, Stinger = {}, Missing = {} }
   local ids, readOnly = catalog.ids(), catalog.documentDiagnostic() ~= nil
 
   for i = 1, #ids do
