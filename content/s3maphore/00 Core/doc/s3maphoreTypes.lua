@@ -351,6 +351,7 @@ tes3 = tes3
 ---@field browse fun(id?: string) Opens the first playlist of a category, unless there is work to lose.
 ---@field changed fun() The working copy changed; the header may have something new to say.
 ---@field leavePage fun() Leaves the page that covers the playlist's own.
+---@field leaving fun(action: fun()) Does something that leaves the open playlist, once its unsaved changes are dealt with.
 ---@field rebuild fun() Draws the page and the header again.
 ---@field rebuildHeader fun()
 ---@field rebuildList fun()
@@ -359,6 +360,27 @@ tes3 = tes3
 ---@field show fun(id: string) Opens a playlist from another view.
 ---@field startNew fun()
 ---@field startPaste fun()
+
+---@class S3maphorePlaylistEditorHere
+---@field buildBody fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field buildHeader fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field buildList fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field reset fun()
+
+---A place the player is in, and the rule that is true there.
+---@class S3maphorePlaceAnswer
+---@field kind 'spot'|'place'|'town'|'marker'|'region'
+---@field label string
+---@field name string
+---@field rule S3maphoreConditionNode? Nil for a spot that is yet to be made.
+---@field spot string? The ID of the player's own spot.
+
+---Music to pick for a place: the playlist to borrow from, or a folder with its songs.
+---@class S3maphoreMusicChoice
+---@field label string
+---@field folder string?
+---@field lender string?
+---@field tracks string[]?
 
 ---@class S3maphorePlaylistEditorAddon
 ---@field grouped boolean?
@@ -654,6 +676,8 @@ tes3 = tes3
 ---@field cycleTracks boolean? if true, the playlist will cycle through tracks. Defaults to true
 ---@field playOneTrack boolean? if true, the playlist will play only one track and then deactivate. Defaults to false
 ---@field silent boolean? if true, no music plays for as long as the playlist wins, and it needs no tracks. Defaults to false
+---@field spots S3maphoreMusicSpot[]? Spots made in the game that its condition asks for.
+---@field atMarker boolean? Whether it only plays at music markers, so that no song has to end first. Do not provide in the playlist definition, it is worked out from the condition.
 ---@field registrationOrder number? the order in which the playlist was registered, used for sorting playlists by priority. Do not provide in the playlist definition, it will be assigned automatically.
 ---@field interruptMode InterruptMode? whether a given playlist may be interrupted by another. It is optional while authoring; registration assigns a default or rejects the playlist. `INTERRUPT.Override` always overrides the current playlist when selected, including a current playlist using `INTERRUPT.Never` or when Finish Previous Track is enabled.
 ---@field condition S3maphoreConditionNode? When the playlist plays, made with `When`. The playlist window can read and change it. A playlist has this or an `isValidCallback`.
@@ -832,11 +856,28 @@ tes3 = tes3
 
 ---A music marker in one of the cells that were looked through.
 ---@class S3maphorePlacedMarker
+---@field isOwn boolean? Whether it is a spot of the player's own.
+---@field isSpot boolean? Whether it is a spot made in the game, and no marker.
 ---@field place string
 ---@field radius number
 ---@field x number
 ---@field y number
 ---@field z number
+
+---A place someone gave music to while standing in it.
+---@class S3maphoreMusicSpot
+---@field id string In lower case. Conditions ask for it as for the name of a music marker.
+---@field name string
+---@field radius number
+---@field space string The ID of the cell indoors, or of the world outdoors.
+---@field x number
+---@field y number
+---@field z number
+
+---A music marker that S3maphore ships.
+---@class S3maphoreMarkerSize
+---@field id string
+---@field radius number At its usual scale.
 
 ---What the player asks the global script for: the player, the cell they came from, the generation of
 ---the request, and every record to look for the objects of when those changed.

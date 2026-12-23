@@ -24,6 +24,7 @@ local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 local makeAbout = require 'scripts.s3.music.playlistEditor.about'
 local makeAddons = require 'scripts.s3.music.playlistEditor.addons'
 local makeConditions = require 'scripts.s3.music.playlistEditor.conditions'
+local makeHere = require 'scripts.s3.music.playlistEditor.here'
 local makeNewPlaylist = require 'scripts.s3.music.playlistEditor.newPlaylist'
 local makePastePlaylist = require 'scripts.s3.music.playlistEditor.pastePlaylist'
 local makePlayerStrip = require 'scripts.s3.music.playlistEditor.playerStrip'
@@ -63,8 +64,8 @@ local StateTones = {
   Playing = 'positive',
   Waiting = 'positive',
 }
-local ViewNames = { Text 'ViewPlaylists', Text 'ViewAddons', Text 'ViewSettings' }
-local PlaylistsView, AddonsView, SettingsView = 1, 2, 3
+local ViewNames = { Text 'ViewPlaylists', Text 'ViewHere', Text 'ViewAddons', Text 'ViewSettings' }
+local PlaylistsView, HereView, AddonsView, SettingsView = 1, 2, 3, 4
 
 local PlaylistEditor = {}
 
@@ -106,6 +107,7 @@ local context = {
   session = session,
   changed = function() end,
   leavePage = function() end,
+  leaving = function() end,
   rebuild = function() end,
   rebuildHeader = function() end,
   rebuildList = function() end,
@@ -118,10 +120,11 @@ local context = {
 }
 
 local addons = makeAddons(context)
+local here = makeHere(context)
 local settings = makeSettings(context)
 -- What stands in the place of the playlists and the open one.
----@type table<integer, S3maphorePlaylistEditorAddons|S3maphorePlaylistEditorSettings>
-local otherViews = { [AddonsView] = addons, [SettingsView] = settings }
+---@type table<integer, S3maphorePlaylistEditorAddons|S3maphorePlaylistEditorHere|S3maphorePlaylistEditorSettings>
+local otherViews = { [HereView] = here, [AddonsView] = addons, [SettingsView] = settings }
 local playlistList = makePlaylistList(context)
 local strip = makePlayerStrip(context)
 ---@type S3maphorePlaylistEditorPage[]
@@ -340,6 +343,8 @@ local function leaving(action)
   }
 end
 
+context.leaving = leaving
+
 ---@param id string
 ---@return nil
 local function openPlaylist(id)
@@ -383,6 +388,7 @@ local function setView(index)
   if view == index then return end
   view, mode, exported, failure = index, nil, nil, nil
   settings.reset()
+  here.reset()
   rebuildAll()
 end
 
@@ -778,7 +784,7 @@ local function buildPanes(scope, size)
   local headerHeight = HeaderHeight + ReasonLines * Widgets.textSize(scope)
   -- On a screen too small for it all, the page goes over the edge.
   local bodyHeight = MathMax(height - headerHeight - 2 * Gap - 1, SmallestBody)
-  local listWidth = UtilClamp(MathFloor(width * 0.32), 220, 340)
+  local listWidth = UtilClamp(MathFloor(width * 0.335), 220, 340)
   local pageWidth = width - listWidth - 2 * Gap - 1
 
   pane = {}
@@ -970,7 +976,7 @@ function PlaylistEditor.update()
   for index = 1, #pages do
     if pages[index].follow then pages[index].follow() end
   end
-  if view == PlaylistsView then rebuildHeader() end
+  if view == PlaylistsView or view == HereView then rebuildHeader() end
 end
 
 ---The buttons of a controller that work a music player.
@@ -993,6 +999,7 @@ function PlaylistEditor.show()
   if not ready or element then return end
 
   core.sendGlobalEvent 'S3maphorePlaylistEditorOpened'
+  here.reset()
   enterMode()
 
   shownRevision = Catalog.revision()

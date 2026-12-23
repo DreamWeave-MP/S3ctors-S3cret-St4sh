@@ -115,7 +115,19 @@ data="/path/to/my music"
 
 A song in `Music/ms/cell/dwemer` in there plays in Dwemer ruins, just as if it were in S3maphore's own folder. Playlist files of your own go in a `Playlists` folder beside `Music`.
 
-You can also press `F6` and make a playlist from any songs you have, without touching a file.
+You can also press `F6` and make a playlist from any songs you have, without touching a file. [**Here**](@/s3maphore/docs/getting-started/music-here.md) in the same window gives the place you are standing in its own music.
+
+Some folders need no playlist at all:
+
+| Folder | When it plays |
+| --- | --- |
+| `Music/regions/West Gash/` | In [that region](@/s3maphore/docs/getting-started/region-music.md) |
+| `Music/cells/Balmora, Guild of Mages/` | In [that place](@/s3maphore/docs/getting-started/region-music.md) |
+| `Music/themes/caius cosades/` | While you talk to [that person](@/s3maphore/docs/getting-started/themes.md) |
+| `Music/stingers/discovery/` | When you [discover a place](@/s3maphore/docs/getting-started/stingers.md) |
+| `Music/world/a_siltstrider/` | From [every silt strider](@/s3maphore/docs/getting-started/music-in-the-world.md) you come near |
+
+In OpenMW-CS, [music markers](@/s3maphore/docs/getting-started/music-markers.md) give any spot its own music.
 
 ### Compatibility With Other Music Mods
 

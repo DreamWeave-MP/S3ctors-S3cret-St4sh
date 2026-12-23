@@ -7,18 +7,15 @@
 local types = require 'openmw.types'
 
 local LoadProblems = require 'scripts.s3.music.loadProblems'
+local MarkerSizes = require 'scripts.s3.music.markerSizes'
 local Text = require 'scripts.s3.music.text'
 
-local StrFind, StrFormat, StrGsub, StrLower, StrMatch, StrSub, next =
-  string.find, string.format, string.gsub, string.lower, string.match, string.sub, next
+local StrFind, StrGsub, StrLower, StrMatch, StrSub =
+  string.find, string.gsub, string.lower, string.match, string.sub
 
 local Prefix = 's3m_marker'
 -- A speaker looks the same, see worldMusic.lua.
 local SpeakerPrefix = 's3m_speaker'
-
--- How far each reaches at its usual scale.
----@type table<string, number>
-local Radii = { small = 1024, medium = 2048, large = 4096, huge = 8192 }
 
 local MusicMarkers = {}
 
@@ -39,8 +36,8 @@ end
 ---@return number? radius
 ---@return boolean? isTemplate
 local function sizeOf(recordId)
-  for size, radius in next, Radii do
-    local template = StrFormat('%s_%s', Prefix, size)
+  for index = 1, #MarkerSizes do
+    local template, radius = MarkerSizes[index].id, MarkerSizes[index].radius
     if StrSub(recordId, 1, #template) == template then return radius, recordId == template end
   end
 end

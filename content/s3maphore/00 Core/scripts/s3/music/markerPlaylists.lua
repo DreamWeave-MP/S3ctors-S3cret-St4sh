@@ -5,6 +5,7 @@
 ---the playlist it names. The ID of a playlist comes before a folder, and a folder before a title, of
 ---which there are some for music that few have installed.
 
+local AskedPlaces = require 'scripts.s3.music.askedPlaces'
 local Borrowing = require 'scripts.s3.music.borrowing'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local FolderPlaylists = require 'scripts.s3.music.folderPlaylists'
@@ -12,6 +13,7 @@ local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicMarkers = require 'scripts.s3.music.musicMarkers'
 local MusicPlaces = require 'scripts.s3.music.musicPlaces'
+local MusicSpots = require 'scripts.s3.music.musicSpots'
 local PlaylistPriority = require 'doc.playlistPriority'
 local Text = require 'scripts.s3.music.text'
 local When = require 'scripts.s3.music.playlistConditions.when'
@@ -26,22 +28,6 @@ local Layers = {
   FolderPlaylists.TimeLayers[1],
   FolderPlaylists.TimeLayers[2],
 }
-
----@param node S3maphoreConditionNode
----@param visit fun(place: string)
----@return nil
-local function eachMarkerAsked(node, visit)
-  if node.id == 'musicMarker' then
-    local places = node.args[1]
-    for index = 1, #places do
-      visit(places[index])
-    end
-  end
-  if node.child then eachMarkerAsked(node.child, visit) end
-  for index = 1, node.children and #node.children or 0 do
-    eachMarkerAsked(node.children[index], visit)
-  end
-end
 
 ---The places that other playlists ask for, and the playlists there are: by ID, as it is and in lower
 ---case, and by the title they came with, which is what the window shows.
@@ -70,12 +56,12 @@ local function readPlaylists()
 
     local edited = type(entry) == 'table' and entry.condition
     if edited and edited.root and not record.diagnostic then
-      eachMarkerAsked(edited.root, function(place) asked[place] = true end)
+      AskedPlaces.each(edited.root, function(place) asked[place] = true end)
     end
     if source and source.condition then
-      eachMarkerAsked(source.condition.root, function(place)
+      AskedPlaces.each(source.condition.root, function(place)
         asked[place] = true
-        if places[place] then return end
+        if places[place] or MusicSpots.get(place) then return end
         LoadProblems.add(source.owner, Text('MarkerUnknown', { marker = place, playlist = id }))
       end)
     end

@@ -33,8 +33,10 @@ local CombatState = require 'scripts.s3.music.combatState'
 local GlobalVariableWatcher = require 'scripts.s3.music.globalVariableWatcher'
 local Keys = require 'scripts.s3.music.keys'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
+local MusicHere = require 'scripts.s3.music.musicHere'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
+local MusicSpots = require 'scripts.s3.music.musicSpots'
 local Placements = require 'scripts.s3.music.placements'
 local PlaylistLoading = require 'scripts.s3.music.playlistLoader'
 local PlaylistModule = require 'scripts.s3.music.playlistRules'
@@ -221,10 +223,6 @@ Stingers.connect {
 }
 
 StateMachine:state('update_playlist_state', function(dt)
-  -- When sound is enabled, check silence before doing state work.
-  -- When sound is disabled, skip the check entirely and proceed to state update.
-  if IsSoundEnabled and SilenceManager:silenceActive() then return end
-
   --- Explicitly advance the generator on each round-robin cycle to improve distribution
   randomGen.int()
 
@@ -317,7 +315,11 @@ local function realResolvePlaylist()
   -- silence on purpose.
   if
     newPlaylist
-    and (newPlaylist.silent or newPlaylist.interruptMode == MusicManager.INTERRUPT.Override)
+    and (
+      newPlaylist.silent
+      or newPlaylist.atMarker
+      or newPlaylist.interruptMode == MusicManager.INTERRUPT.Override
+    )
   then
     SilenceManager.time = 0
   end
@@ -471,6 +473,11 @@ StateMachine:state('handle_playback', function()
 
   if waitingOnPresence or Stingers.isReplacing() then return end
 
+  -- The world is still watched in a silence, for a playlist that starts at once would end it.
+  if IsSoundEnabled and not MusicManager.forceSkip and SilenceManager:silenceActive() then
+    return
+  end
+
   local musicPlaying = IsMusicPlaying()
 
   -- Resolver flagged a new playlist this tick
@@ -519,11 +526,6 @@ StateMachine:state('handle_playback', function()
   local pickNewTrack = not musicPlaying or MusicManager.forceSkip
 
   if not pickNewTrack then return end
-
-  -- A track can end on this state's turn, before the other has seen that silence is due.
-  if IsSoundEnabled and not MusicManager.forceSkip and SilenceManager:silenceActive() then
-    return
-  end
 
   MusicManager.forceSkip = false
 
@@ -726,6 +728,7 @@ local scriptInterface = {
         playlistEditor = PlaylistCatalog.save(),
         playlistSets = PlaylistSets.save(),
         stingers = Stingers.save(),
+        musicSpots = MusicSpots.save(),
         deathTrack = MusicManager.getDeathTrack(),
       }
     end,
@@ -737,6 +740,7 @@ local scriptInterface = {
       PlaylistCatalog.load(data.playlistEditor)
       PlaylistSets.load(data.playlistSets)
       Stingers.load(data.stingers)
+      MusicSpots.load(data.musicSpots)
 
       if data.deathTrack then MusicManager.setDeathTrack(data.deathTrack) end
     end,
@@ -744,6 +748,7 @@ local scriptInterface = {
   eventHandlers = {
     S3maphoreCatalogChanged = function()
       if PlaylistLoader or waitingOnPresence then return end
+      MusicHere.tidy()
       playbackEpoch = playbackEpoch + 1
       resolvePlaylist()
       PlaylistEditor.refresh()

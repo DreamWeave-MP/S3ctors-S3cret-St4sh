@@ -22,6 +22,7 @@ Every playlist requires a string `id`, a numeric `priority`, and either a `condi
 | `cycleTracks` | `boolean?` | Whether the playlist repeats after its tracks finish. |
 | `playOneTrack` | `boolean?` | Deactivates the playlist after one track. |
 | `silent` | `boolean?` | Keeps the music quiet for as long as the playlist wins. See [Silence on purpose](#silence-on-purpose). |
+| `spots` | `table[]?` | Spots made in the game that its condition asks for. See [Music Where You Stand](@/s3maphore/docs/getting-started/music-here.md#in-a-playlist-file). |
 | `condition` | `S3maphoreConditionNode?` | When the playlist plays, [declared with `When`](@/s3maphore/docs/playlist-authoring/when.md). |
 | `isValidCallback` | `fun(playback) → boolean?` | A function that decides instead of a `condition`. File-based playlists normally omit the parameter and use the injected `Playback`; programmatic registrations use `playback`. |
 | `fadeOut` | `number?` | Fade duration between tracks. |

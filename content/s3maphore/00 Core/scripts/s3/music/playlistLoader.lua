@@ -25,6 +25,7 @@ local musicUtil = require 'scripts.s3.music.util'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local MusicSpots = require 'scripts.s3.music.musicSpots'
 local PlaylistSources = require 'scripts.s3.music.playlistSources'
 local SharedDetails = require 'scripts.s3.music.sharedDetails'
 local Text = require 'scripts.s3.music.text'
@@ -131,6 +132,10 @@ local function register(playlist, owner, origin, index)
   if ok then
     musicUtil.debugLog('Registered playlist: %s', playlist.id)
     LoadProgress.playlistCount = LoadProgress.playlistCount + 1
+    if playlist.spots ~= nil then
+      local shared, problem = pcall(MusicSpots.share, playlist.spots)
+      if not shared then LoadProblems.add(origin, Text 'SpotUnusable', problem) end
+    end
   else
     LoadProblems.add(
       origin,

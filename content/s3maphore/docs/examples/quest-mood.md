@@ -33,9 +33,9 @@ Anything in your plugin that can set a global variable can change the music.
 
 4. Put the songs in `music/mymod/dread/`, the folder named after the playlist's ID.
 
-The music follows within about half a second of the line, even while the dialogue is still open. Only when it is quiet between two songs does it wait for that [silence](@/s3maphore/docs/api/settings.md#silence-settings) to end. When the quest is done, `set MyMod_Mood to 0` gives the music back to every other playlist.
+The music follows within about half a second of the line, even while the dialogue is still open, and also in a [silence](@/s3maphore/docs/api/settings.md#silence-settings) between two songs. When the quest is done, `set MyMod_Mood to 0` gives the music back to every other playlist.
 
-`PlaylistPriority.Special` puts it before exploration and battle music. `INTERRUPT.Override`, in the window *Start at once, cutting off other music*, has it start and stop without waiting for the end of a song.
+`PlaylistPriority.Special` puts it before exploration and battle music. `INTERRUPT.Override`, in the window *Start at once, cutting off other music*, has it start and stop without waiting for the end of a song or a silence.
 
 One variable can carry as many moods as you like, with a playlist for each value. To cover several, use a range: `When.globalVariable { MyMod_Mood = { min = 3, max = 5 } }`.
 

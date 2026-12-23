@@ -59,7 +59,7 @@ One marker is a circle. Place more of the same marker for a place that is long o
 
 ## 5. Listen
 
-Tick your addon in the launcher, start the game, and walk into Balmora. Music that already plays finishes its song first. To hear a change at once, press `F8` to skip the song, or press `F6` and switch off **Finish the song first** in the settings.
+Tick your addon in the launcher, start the game, and walk into Balmora. The music changes as you cross the edge, and again when you leave. Only a playlist that always finishes its song, such as one for a quest, is heard to its end first.
 
 Press `F6` in Balmora to see your playlist in the list, called *Balmora*. Players can change it there like any other.
 

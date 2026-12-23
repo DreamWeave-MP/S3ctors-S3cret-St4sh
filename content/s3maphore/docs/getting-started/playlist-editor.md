@@ -10,7 +10,7 @@ kind = "guide"
 
 Press `F6` in game to open the playlist editor, and again to close it. You can pick another key, or a controller button, under [Settings](#settings).
 
-The three buttons at the top left switch between your playlists, the [add-ons](#add-ons) and the [settings](#settings). The bar across the bottom is the [music player](#the-music-player).
+The buttons at the top left switch between your playlists, [the place you are in](@/s3maphore/docs/getting-started/music-here.md), the [add-ons](#add-ons) and the [settings](#settings). The bar across the bottom is the [music player](#the-music-player).
 
 The left side lists the playlists that have music to play. The buttons above the list switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; **Show hidden** at the bottom lists them. A bright name is a playlist you changed, a dark one is disabled, and a red one has no music. Playlists of an add-on that is off are left out too, and can be opened from the [Add-ons](#add-ons) page. [Stingers](@/s3maphore/docs/getting-started/stingers.md) have a list of their own once there are any. Another list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
 

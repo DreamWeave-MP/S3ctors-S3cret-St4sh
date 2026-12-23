@@ -1,5 +1,6 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
+local AskedPlaces = require 'scripts.s3.music.askedPlaces'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local kindOf = require 'scripts.s3.music.playlistKind'
 local PlaylistReconciler = {}
@@ -188,8 +189,10 @@ function PlaylistReconciler.new(adapter)
       )
     end
     if entry.condition then
+      local root = PlaylistConditions.deserialize(entry.condition)
+      playlist.atMarker = AskedPlaces.onlyAtMarkers(root, playlist.atMarker)
       playlist.isValidCallback = PlaylistConditions.compile(
-        PlaylistConditions.deserialize(entry.condition),
+        root,
         adapter.playback,
         adapter.loadCode,
         source and source.playlist.isValidCallback
@@ -248,6 +251,7 @@ function PlaylistReconciler.new(adapter)
     local root = PlaylistConditions.validate(playlist.condition)
     assert(not PlaylistConditions.usesOwn(root), 'A condition cannot refer to itself')
     playlist.isValidCallback = PlaylistConditions.compile(root, adapter.playback, adapter.loadCode)
+    playlist.atMarker = AskedPlaces.onlyAtMarkers(root)
     playlist.condition = nil
     return PlaylistConditions.serialize(root)
   end

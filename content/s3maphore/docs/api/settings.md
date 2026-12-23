@@ -20,7 +20,7 @@ The player changes these under **Settings** in the [playlist window](@/s3maphore
 | `StingersEnabled` | `true` | Allows [stingers](@/s3maphore/docs/getting-started/stingers.md). They are also off while `MusicEnabled` is. |
 | `ExploreEnabled` | `true` | Allows exploration playlists to become active. |
 | `BannerEnabled` | `false` | Shows current playlist and track titles in the music banner. |
-| `ForceFinishTrack` | `true` | Prevents playlists with the same interrupt mode from replacing the current track before it finishes. |
+| `ForceFinishTrack` | `true` | Prevents playlists with the same interrupt mode from replacing the current track before it finishes. Playlists that only play at [music markers](@/s3maphore/docs/getting-started/music-markers.md) do not wait. |
 | `FadeOutDuration` | `1.0` | Global fade-out duration in seconds, from `0.0` to `30.0`. A playlist-level `fadeOut` overrides it. |
 
 ## Transition settings
@@ -65,6 +65,8 @@ Combat filtering happens after actor target polling and before `PlaylistState.is
 | `BattleSilenceMax` | `120` | Maximum battle silence duration in seconds. |
 
 A playlist can provide `silenceBetweenTracks` to define its own silence parameters. If its chance roll fails, S3maphore falls through to the global silence chance for Explore and Battle playlists. Special playlists must define their own silence parameters. See [Playlist Specification](@/s3maphore/docs/playlist-authoring/specification.md) for the playlist-level field.
+
+A silence ends early for a playlist that [starts at once](@/s3maphore/docs/playlist-authoring/priority.md): one with `INTERRUPT.Override`, one for a music marker, or one that is `silent`.
 
 ## Settings and reevaluation
 

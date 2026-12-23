@@ -122,6 +122,7 @@ local modules = {
     newUnsavableSimulationTimer = noop,
   },
   ['openmw.core'] = {
+    getSimulationTime = function() return 1 end,
     API_REVISION = 200,
     contentFiles = { has = function() return false end, indexOf = noop, list = {} },
     dialogue = { journal = { records = {} } },
@@ -148,7 +149,11 @@ local modules = {
     isMouseButtonPressed = function() return false end,
   },
   ['openmw.interfaces'] = Interfaces,
-  ['openmw.self'] = { sendEvent = noop },
+  ['openmw.self'] = {
+    cell = { id = 'balmora, guild of mages', isExterior = false },
+    position = { x = 100, y = 200, z = 300 },
+    sendEvent = noop,
+  },
   ['openmw.storage'] = {
     LIFE_TIME = { GameSession = 1 },
     globalSection = section,
@@ -613,7 +618,7 @@ local function testCopyingASong()
 
   click 'category/tab_2'
   assert(shows '2. three', 'another category leaves the playlist open')
-  click 'views/tab_2'
+  click 'views/tab_3'
   click 'views/tab_1'
   assert(not Catalog.entry 'Fight', 'and neither that nor another view copies anything')
 
@@ -644,7 +649,7 @@ end
 local function testSettings()
   local music = stored.SettingsS3Music
   local silence = stored.SettingsS3MusicSilenceConfig
-  click 'views/tab_3'
+  click 'views/tab_4'
   assert(shows 'Play music', 'the first group is open')
   assert(not find 'actions/reset' or not find('actions/reset').events.mouseClick, 'as it came')
   click 'BannerEnabled/value'
@@ -687,7 +692,7 @@ end
 local function testPickingKeys()
   local bindings = stored.OMWInputBindings
   local open, skip = 'S3maphoreOpenPlaylists.keyboard', 'S3maphoreSkipSong.keyboard'
-  click 'views/tab_3'
+  click 'views/tab_4'
   click 'groups/group5'
   assert(shows 'key 63', 'each key is shown')
   local clear = find(StrFormat('%s/clear', open)).events
@@ -1028,6 +1033,63 @@ local function testReverting()
   assertEqual(Catalog.entry 'Fields', nil, 'and then forgets the edits')
 end
 
+---Music for where the player stands: picked, made to reach farther, called something else, and removed.
+---@return nil
+local function testMusicHere()
+  local Spots = require 'scripts.s3.music.musicSpots'
+  require('scripts.s3.music.placements').set {}
+  click 'views/tab_2'
+  assert(shows 'Balmora, Guild Of Mages', 'the page says where the player is')
+  assert(shows 'Around this spot', 'the smallest place comes first')
+  assert(not find 'actions/remove', 'there is nothing to remove yet')
+
+  click 'reachLine/more'
+  assert(shows '3072', 'it can reach farther before there is any music')
+  click 'h3ui_scroll_content/Fields'
+  local spot = Spots.own()[1]
+  assertEqual(spot.radius, 3072, 'and does')
+  assertEqual(spot.x, 100, 'around the player')
+  local id = 'Balmora, Guild Of Mages'
+  assertEqual(Catalog.entry(id).properties.fallback.playlists[1], 'Fields', 'with the music picked')
+
+  click 'reachLine/less'
+  assertEqual(Spots.own()[1].radius, 2048, 'it changes at once')
+  typeIn('spotName', 'Behind the counter')
+  assertEqual(Spots.own()[1].name, 'Behind the counter', 'so does its name')
+  assert(Registry.getPlaylistDisplayName(id) == 'Behind the counter', 'for its playlist too')
+  click 'h3ui_scroll_content/Fight'
+  assertEqual(#Spots.own(), 1, 'other music is for the same spot')
+  assertEqual(Catalog.entry(id).properties.fallback.playlists[1], 'Fight', 'and takes its place')
+
+  click 'actions/edit'
+  assert(shows 'Behind the counter', 'it opens like any playlist')
+  click 'actions/share'
+  local shared = find('lua/text').props.text
+  assert(shared:find('["radius"] = 2048', 1, true), 'the spot goes along with it')
+  assert(shared:find('s3m_marker_medium', 1, true), 'and the marker that does the same')
+
+  click 'views/tab_2'
+  click 'actions/remove'
+  click 'Dialog/confirm'
+  assertEqual(#Spots.own(), 0, 'it can be removed')
+  assertEqual(Catalog.entry(id), nil, 'with its playlist')
+
+  click 'views/tab_1'
+  click 'new/new'
+  click 'actions/paste'
+  typeIn('shared', shared)
+  click 'actions/open'
+  assertEqual(#Spots.own(), 0, 'what someone shared is not kept before it is saved')
+  click 'actions/save'
+  assertEqual(Spots.own()[1].radius, 2048, 'and then the spot is here again')
+
+  click 'views/tab_2'
+  click 'actions/remove'
+  click 'Dialog/confirm'
+  click 'views/tab_1'
+  heard.skips = 0
+end
+
 local function testMakingAPlaylist()
   click 'new/new'
   typeIn('playlistName', 'Halls')
@@ -1131,7 +1193,7 @@ local function testAddons()
   end
   require('scripts.s3.music.loadProblems').add('playlists/odd.lua', 'It is odd.', 'an error')
 
-  click 'views/tab_2'
+  click 'views/tab_3'
   assert(shows 'It is odd.', 'what went wrong comes first')
   assert(shows 'playlists/odd.lua', 'with the file it is in')
 
@@ -1362,6 +1424,7 @@ testRedrawsAreSmall()
 testListIsInOrderOfName()
 testLongNamesWrap()
 testCardsNest()
+testMusicHere()
 testMakingAPlaylist()
 testMakingAStinger()
 testDetails()
