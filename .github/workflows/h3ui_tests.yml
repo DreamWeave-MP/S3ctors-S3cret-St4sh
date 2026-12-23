@@ -74,6 +74,14 @@ jobs:
             luajit "$suite"
           done
 
+      # A texture made any other way cannot be written down by H3UI.exportLayout.
+      - name: Only one H3UI module makes textures
+        run: |
+          if grep -rnw 'ui\.texture' content/h3lp_yours3lf/scripts/h3 --include='*.lua' | grep -v '/h3/ui/textures\.lua:'; then
+            echo 'Use scripts.h3.ui.textures instead of ui.texture.'
+            exit 1
+          fi
+
   luau:
     name: Luau
     needs: rubic0n

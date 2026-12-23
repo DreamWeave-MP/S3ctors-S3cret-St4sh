@@ -16,6 +16,7 @@ local newScope = require 'scripts.h3.ui.scope'
 local services = require 'scripts.h3.ui.services'
 local settingsDescription = require 'scripts.h3.settingsPage.description'
 local specModule = require 'scripts.h3.ui.spec'
+local textures = require 'scripts.h3.ui.textures'
 local themeModule = require 'scripts.h3.ui.theme'
 local token = require 'scripts.h3.ui.token'
 
@@ -58,6 +59,16 @@ function H3UI.registerTheme(spec) return appearance.registerTheme(spec) end
 ---@param path string
 ---@return H3UI.TokenReference
 function H3UI.token(path) return token.ref(path) end
+
+---Make a texture H3UI can write down later. The engine does not say what a texture was made from.
+---@param options openmw.ui.TextureResourceOptions
+---@return openmw.ui.TextureResource
+function H3UI.texture(options) return textures.create(options) end
+
+---What a texture was made from; nil for one this copy of H3UI did not make.
+---@param resource openmw.ui.TextureResource
+---@return H3UI.TextureRegion?
+function H3UI.textureRegion(resource) return textures.own(resource) end
 
 ---@param component string
 ---@return string[]

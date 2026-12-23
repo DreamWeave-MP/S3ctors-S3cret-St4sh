@@ -5,15 +5,16 @@ local util = require 'openmw.util'
 
 local appearance = require 'scripts.h3.ui.appearance'
 local chrome = require 'scripts.h3.ui.chrome'
+local textures = require 'scripts.h3.ui.textures'
 
 local Next = next
 
-local ColorRGB, ColorRGBA, UiContent, UiTexture, UiType, UtilClamp, UtilVector2 =
-  util.color.rgb, util.color.rgba, ui.content, ui.texture, ui.TYPE, util.clamp, util.vector2
+local ColorRGB, ColorRGBA, UiContent, UiType, UtilClamp, UtilVector2 =
+  util.color.rgb, util.color.rgba, ui.content, ui.TYPE, util.clamp, util.vector2
 
 local EmptyOptions = {}
 
-local WhiteTexture = UiTexture { path = 'white' }
+local WhiteTexture = textures.create { path = 'white' }
 
 local FillColor, EmptyColor = ColorRGB(0.65, 0.52, 0.25), ColorRGBA(0, 0, 0, 0.35)
 

@@ -2,14 +2,16 @@
 
 local ui = require 'openmw.ui'
 
+local textures = require 'scripts.h3.ui.textures'
+
 local Next, Type = next, type
 
-local UiTexture, UiType = ui.texture, ui.TYPE
+local CreateTexture, UiType = textures.create, ui.TYPE
 
 local EmptyOptions = {}
 ---Build an Image layout.
 ---Allocates fresh layout, props, and external tables. A texture options table passed as
----`resource` or `props.resource` is converted with `ui.texture`.
+---`resource` or `props.resource` is converted with `H3UI.texture`.
 ---@param options? H3.ImageOptions
 ---@return openmw.ui.Layout
 local function image(options)
@@ -26,7 +28,7 @@ local function image(options)
   if Type(props.resource) == 'table' then
     local resource = props.resource
     ---@cast resource openmw.ui.TextureResourceOptions
-    props.resource = UiTexture(resource)
+    props.resource = CreateTexture(resource)
   end
   if props.ignorePointerEvents == nil then props.ignorePointerEvents = not options.events end
 

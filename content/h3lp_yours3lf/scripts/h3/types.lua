@@ -699,6 +699,8 @@
 ---@field scope fun(options?: H3UI.ScopeOptions): H3UI.Scope
 ---@field slots fun(component: string): string[]
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.
+---@field texture fun(options: openmw.ui.TextureResourceOptions): openmw.ui.TextureResource Makes a texture, and remembers what it was made from.
+---@field textureRegion fun(resource: openmw.ui.TextureResource): H3UI.TextureRegion? What a texture `texture` made was made from; nil for any other.
 
 ---@class H3UI.ActivationBinding
 ---@field callback? function|openmw.async.Callback
