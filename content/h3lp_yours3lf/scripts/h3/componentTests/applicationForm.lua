@@ -35,6 +35,7 @@ local function applicationForm(invalidate, rebuild, state)
   initializeState(state)
 
   local ui = I.H3UI.scope { invalidate = invalidate }
+  local listUi = ui.child { invalidate = invalidate }
 
   local general = ui.settings {
     title = 'General',
@@ -112,7 +113,7 @@ local function applicationForm(invalidate, rebuild, state)
     children = {
       ui.divider(),
 
-      ui.searchableList {
+      listUi.searchableList {
         query = state.searchQuery,
         items = {
           'Actors',
