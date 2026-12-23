@@ -69,6 +69,20 @@ function catalog.categoryFor(id)
   return type(priority) == 'number' and catalog.category(priority) or nil
 end
 
+---Where a playlist is listed. Edits to a playlist whose file is gone are 'Missing', and so is one
+---that says no priority. A playlist made in the editor never had a file.
+---@param id string
+---@return 'Explore'|'Battle'|'Special'|'Missing'|nil
+function catalog.section(id)
+  local record = catalog.info(id)
+  if not record then return end
+
+  local entry = record.entry
+  local isUser = type(entry) == 'table' and entry.kind == 'user'
+  if not record.source and not record.transientPlaylist and not isUser then return 'Missing' end
+  return catalog.categoryFor(id) or 'Missing'
+end
+
 function catalog.canEdit(id)
   local info = catalog.info(id)
   return not catalog.documentDiagnostic()
@@ -88,17 +102,11 @@ function catalog.rows(category)
     local source = record.source
     local entry = record.entry
     local transient = record.transientPlaylist
-    local orphaned = entry ~= nil and source == nil and transient == nil
+    local rowCategory = catalog.section(record.id)
     local properties = entry and type(entry) == 'table' and entry.properties
     local priority = transient and transient.priority
       or source and source.playlist.priority
       or type(properties) == 'table' and properties.priority
-    local rowCategory
-    if orphaned then
-      rowCategory = 'Missing'
-    elseif type(priority) == 'number' then
-      rowCategory = catalog.category(priority)
-    end
     if rowCategory == category then
       result[#result + 1] = {
         id = record.id,
@@ -108,8 +116,8 @@ function catalog.rows(category)
         selectable = source ~= nil or entry ~= nil or transient ~= nil,
         editable = catalog.canEdit(record.id),
         status = catalog.documentDiagnostic() and 'Read-only'
-          or orphaned and 'Missing'
           or record.diagnostic and 'Unavailable'
+          or rowCategory == 'Missing' and 'Missing'
           or record.transient and 'Runtime-only'
           or nil,
       }
