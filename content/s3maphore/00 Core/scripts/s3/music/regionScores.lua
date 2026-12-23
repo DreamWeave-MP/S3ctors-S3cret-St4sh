@@ -17,8 +17,16 @@ local Text = require 'scripts.s3.music.text'
 local When = require 'scripts.s3.music.playlistConditions.when'
 local musicUtil = require 'scripts.s3.music.util'
 
-local StrFind, StrFormat, StrGsub, StrLower, StrSub, TableConcat, TableSort, next =
-  string.find, string.format, string.gsub, string.lower, string.sub, table.concat, table.sort, next
+local StrFind, StrFormat, StrGsub, StrLower, StrMatch, StrSub, TableConcat, TableSort, next =
+  string.find,
+  string.format,
+  string.gsub,
+  string.lower,
+  string.match,
+  string.sub,
+  table.concat,
+  table.sort,
+  next
 
 local fold, nearest = NameMatch.fold, NameMatch.nearest
 
@@ -38,6 +46,22 @@ local BattlePriority = PlaylistPriority.BattleVanilla - 1
 ---@return string
 local function labelOf(region) return region.name ~= '' and region.name or region.id end
 
+---@type table<string, true>
+local LayerNames = { combat = true }
+for index = 1, #FolderPlaylists.TimeLayers do
+  LayerNames[FolderPlaylists.TimeLayers[index].name] = true
+end
+
+---What the playlist of a score is called. The night folder of a score already has a playlist called
+---after both, so one that is a score by itself needs another name.
+---@param kind 'Region'|'Score'
+---@param path string
+---@return string
+local function scoreName(kind, path)
+  local last = StrMatch(StrLower(path), '/([^/]+)$')
+  return StrFormat(last and LayerNames[last] and '%s/%s (all)' or '%s/%s', kind, path)
+end
+
 ---@param folder string
 ---@param origin string
 ---@return S3maphoreScore
@@ -45,8 +69,7 @@ local function folderScore(folder, origin)
   local below = StrSub(folder, 1, #Parent + 1) == StrFormat('%s/', Parent)
   return {
     folder = folder,
-    name = below and StrFormat('Region/%s', StrSub(folder, #Parent + 2))
-      or StrFormat('Score/%s', folder),
+    name = below and scoreName('Region', StrSub(folder, #Parent + 2)) or scoreName('Score', folder),
     origin = origin,
   }
 end
@@ -107,7 +130,7 @@ local function findMusic(soundId, name, music)
   if folder then return folderScore(folder, soundId) end
   if playlist then
     return {
-      name = StrFormat('Score/%s', playlist.id),
+      name = scoreName('Score', playlist.id),
       origin = soundId,
       tracks = playlist.tracks,
     }

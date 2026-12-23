@@ -287,6 +287,41 @@ do
   checkProblems(problems, {})
 end
 
+-- One score is the night folder of another, or a playlist of that name.
+do
+  local found, problems, _, count = regions {
+    files = { 'moors/a.mp3', 'moors/night/b.mp3' },
+    playlists = { { id = 'Moors/Day', priority = 900, tracks = { 'music/c.mp3' } } },
+    records = {
+      { id = 's3m_score_moors', fileName = 'sound/' },
+      { id = 's3m_score_moors/night', fileName = 'sound/' },
+      { id = 's3m_score_moors/day', fileName = 'sound/' },
+    },
+    sounds = {
+      ['azura\'s coast region'] = { sound 's3m_score_moors/day' },
+      ['bitter coast region'] = { sound 's3m_score_moors' },
+      ['west gash region'] = { sound 's3m_score_moors/night' },
+    },
+  }
+  local coast = When.region { 'bitter coast region' }
+  assert(count == 4)
+  check(found['Score/moors'], Region, 'music/moors/a.mp3', coast)
+  check(
+    found['Score/moors/night'],
+    Region - 1,
+    'music/moors/night/b.mp3',
+    When.all { coast, When.timeOfDay(20, 6) }
+  )
+  check(found['Score/moors/night (all)'], Region, 'music/moors/night/b.mp3', WestGash)
+  check(
+    found['Score/Moors/Day (all)'],
+    Region,
+    'music/c.mp3',
+    When.region { 'azura\'s coast region' }
+  )
+  checkProblems(problems, {})
+end
+
 -- What an author gets wrong in a sound record, or in a region.
 do
   local _, problems, _, count = regions {
