@@ -1434,6 +1434,7 @@
 ---@field searchHints? string Words the options window's search finds the page by.
 ---@field groups (H3UI.SettingsGroupOptions|H3UI.SettingsGroupDescription)[]
 ---@field size? openmw.util.Vector2 The page's size in pixels. Defaults to the room the options window has as it first opens.
+---@field minWidth? number The narrowest the page may be without a `size`. The options window scrolls sideways where it has less room.
 ---@field enginePage? boolean|string Whether the engine also draws a page of its own for the groups, and the localisation key of its name if that differs. Defaults to false.
 
 ---@class H3UI.RegisteredSettingsPage
@@ -1442,6 +1443,7 @@
 ---@field searchHints? string
 ---@field groups H3UI.SettingsGroupDescription[]
 ---@field size? openmw.util.Vector2
+---@field minWidth? number
 ---@field events table
 ---@field offset? number How far down the page is scrolled.
 ---@field follow fun(layout?: openmw.ui.Layout) Explains the control that has focus.

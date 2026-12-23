@@ -513,7 +513,7 @@ The groups are registered with `I.Settings` under the page's `key`, so the engin
 
 - Only player sections can be described. A global section is refused.
 - A registered page takes navigation intents only while the pointer rests on one of its controls, as the input page does.
-- A page is as large as the options window is when it first opens: four fifths of the screen, less the window's own list and borders. Pass `size` to choose another. A page is laid out again when the game's own window changes size. The engine does not tell a script what size the options window has, so a page does not follow an options window the player has resized; the window scrolls a page it has become too small for.
+- A page is as large as the options window is when it first opens: four fifths of the screen, less the window's own list and borders. Pass `size` to choose another, or `minWidth` for the narrowest the page can be: the options window scrolls sideways where it has less room. A page is laid out again when the game's own window changes size. The engine does not tell a script what size the options window has, so a page does not follow an options window the player has resized; the window scrolls a page it has become too small for.
 - A field's name wraps in the room its control leaves, and a description wraps across the bottom of the page. A script cannot measure text, so the height of each is reckoned from its length, with room to spare.
 - The engine's own page, where asked for, does not know `enabledBy`, `minFrom` or `maxFrom`: it shows a field's own limits.
 

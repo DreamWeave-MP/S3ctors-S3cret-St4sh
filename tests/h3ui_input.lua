@@ -119,6 +119,7 @@ package.preload['scripts.h3.settingsPage.pages'] = function()
               button = component 'button',
               column = component 'column',
               row = component 'row',
+              spacer = component 'spacer',
               text = component 'text',
             },
             enabled = true,
@@ -392,7 +393,10 @@ local function testClearAndRestoreDefault()
   -- The mouse slot has no default: putting the action back empties it.
   activate(slotControls(4, 2).record)
   InputPage.onMouseButtonPress(5)
+  local field = registered[1].groups[1].fields[5]
+  assert(not field.isDefault(), 'a binding that was changed can be put back')
   restore(4)
+  assert(field.isDefault(), 'and then has nothing to put back')
   assertEngineRecord(
     Bindings.values['H3UI.NavigateRight.keyboard'],
     'keyboard',
@@ -474,7 +478,12 @@ local function testEveryButtonReportsThePointer()
   for definitionIndex = 1, 6 do
     for slotIndex = 1, 3 do
       local controls = slotControls(definitionIndex, slotIndex)
-      assert(controls.record.events == PageEvents and controls.clear.events == PageEvents)
+      assert(controls.record.events == PageEvents)
+      if controls.record.label == 'None' then
+        assert(controls.clear.kind == 'spacer', 'there is nothing to clear')
+      else
+        assert(controls.clear.events == PageEvents)
+      end
     end
   end
 end

@@ -289,6 +289,7 @@ local function testAGroupTheEngineHasNothingToStoreForStaysOurs()
     key = 'Keys',
     l10n = 'Test',
     name = 'keys',
+    minWidth = 1200,
     enginePage = 'keys_engine',
     groups = {
       {
@@ -305,6 +306,11 @@ local function testAGroupTheEngineHasNothingToStoreForStaysOurs()
   assertEqual(#engineGroups, groups, 'the engine is given no empty group')
   assertEqual(enginePages[#enginePages].name, 'keys_engine', 'its page may have its own name')
   assertEqual(listed[#listed].name, 'Test:keys', 'beside ours')
+  assertEqual(
+    listed[#listed].element.layout.page.size.x,
+    1200,
+    'and a page is as wide as it has to be'
+  )
 end
 
 local function testMistakesAreRefused()

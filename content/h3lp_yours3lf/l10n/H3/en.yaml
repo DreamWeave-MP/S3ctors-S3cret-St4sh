@@ -164,7 +164,7 @@ H3UIInputRemoveName: Remove
 H3UIInputRemoveDescription: Take away what is selected.
 settings_reset_field: Default
 settings_reset_group: Reset to defaults
-input_binding_listening: Press a button...
+input_binding_listening: Press...
 input_binding_clear: Clear
 input_binding_action: Action
 input_binding_keyboard: Keyboard

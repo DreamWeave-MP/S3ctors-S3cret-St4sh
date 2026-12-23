@@ -39,8 +39,9 @@ local SmallestPage = UtilVector2(480, 320)
 ---The room a page has in the options window as it first opens. The page scrolls its own rows:
 ---the window's scroll view does not hear the wheel over a page a script drew, and comes into
 ---play only once the player has made the window smaller than this.
+---@param minWidth? number
 ---@return openmw.util.Vector2
-local function pageSize()
+local function pageSize(minWidth)
   -- A layer is as large as the screen is in the interface's own pixels, whatever its scale.
   local layers, screen = ui.layers, nil
   for index = 1, #layers do
@@ -50,7 +51,7 @@ local function pageSize()
   screen = screen or ui.screenSize()
 
   return UtilVector2(
-    MathMax(SmallestPage.x, MathFloor(screen.x * WindowShare) - ChromeAcross),
+    MathMax(minWidth or SmallestPage.x, MathFloor(screen.x * WindowShare) - ChromeAcross),
     MathMax(SmallestPage.y, MathFloor(screen.y * WindowShare) - ChromeDown)
   )
 end
@@ -60,7 +61,7 @@ end
 local function layoutOf(page)
   return page.ui.settingsPage {
     groups = page.groups,
-    size = page.size or pageSize(),
+    size = page.size or pageSize(page.minWidth),
     events = page.events,
     controlEvents = page.events,
     offset = page.offset,
@@ -209,6 +210,7 @@ local function register(options)
     searchHints = options.searchHints,
     groups = groups,
     size = options.size,
+    minWidth = options.minWidth,
     events = events,
   }
   page.ui = H3UI.scope { element = function() return page.element end }

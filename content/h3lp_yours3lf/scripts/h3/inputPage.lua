@@ -17,9 +17,13 @@ local BindingStateSection = storage.playerSection 'H3UIInputBindingState'
 local InterfaceL10n, L10n = core.l10n 'Interface', core.l10n 'H3'
 local UiAlignment, UtilVector2 = ui.ALIGNMENT, util.vector2
 
-local ColumnGap, ColumnWidth, SlotHeight, HeadingHeight = 8, 128, 62, 20
+local ColumnGap, ColumnWidth, SlotHeight, HeadingHeight = 8, 112, 62, 20
+-- What the page has beside the columns: a name, the button that puts a row back, and its edges.
+local BesideColumns = 280
 local ColumnSize = UtilVector2(ColumnWidth, 0)
 local RecordButtonSize = UtilVector2(ColumnWidth, 28)
+-- What the button that clears a binding leaves behind when there is nothing to clear.
+local ClearRoom = UtilVector2(1, 24)
 
 local BindingState = H3Input.BindingState
 
@@ -211,7 +215,7 @@ local function bindingSlot(control, slot, definition)
           return true
         end,
       },
-      control.ui.button {
+      not isRecording and binding and binding.button and control.ui.button {
         name = 'clear',
         label = L10n 'input_binding_clear',
         events = control.events,
@@ -219,7 +223,7 @@ local function bindingSlot(control, slot, definition)
           clearInputBinding(slot, definition)
           return true
         end,
-      },
+      } or control.ui.spacer { props = { size = ClearRoom } },
     },
   }
 end
@@ -269,6 +273,16 @@ local function bindingField(definition)
     description = info.description,
     width = slotsWidth(slots),
     height = SlotHeight,
+    isDefault = function()
+      for index = 1, #slots do
+        local slot = slots[index]
+        local binding = BindingSection:get(slot.id)
+        if (binding and binding.button) ~= slot.default then return false end
+        if binding and binding.device ~= slot.device then return false end
+      end
+
+      return true
+    end,
     reset = function()
       inputBindingRecording = nil
       restoreInputBindings(definition)
@@ -311,6 +325,7 @@ local function register()
     l10n = 'H3',
     name = 'H3UIInputPageName',
     searchHints = 'H3 controls input bindings keyboard mouse controller navigation',
+    minWidth = slotsWidth(definitions[1].bindings) + BesideColumns,
     groups = {
       -- The engine keeps bindings in a section of its own; nothing is stored in this one.
       {
