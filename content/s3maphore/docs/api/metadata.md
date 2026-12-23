@@ -148,6 +148,12 @@ To put the playlists of another file into the same set, write its ID instead: `s
 
 A playlist in no set always may play. A playlist in a set that is off is loaded and can be edited, but never plays.
 
+## Changes made in the game
+
+Players can change names and credits in the [playlist window](@/s3maphore/docs/getting-started/playlist-editor.md). The changes are kept in their saved game, take the place of what the YAML files say, and are what the functions below return. The files are not touched. **Share** writes a playlist's metadata as a YAML file.
+
+Each change sends [`S3maphoreMetadataChanged`](@/s3maphore/docs/api/events.md) to the player.
+
 ## Reading metadata from Lua
 
 The public registry is available as `I.S3maphore.playlistMetadata`:

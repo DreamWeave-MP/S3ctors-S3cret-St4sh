@@ -10,15 +10,15 @@ kind = "guide"
 
 Press `F6` in game to open the playlist editor, and again to close it. S3maphore's settings page has a place to pick another key, or a controller button.
 
-The strip across the top is the [music player](#the-music-player). The two buttons below it switch between your playlists and the [add-ons](#add-ons).
+The two buttons at the top left switch between your playlists and the [add-ons](#add-ons). The bar across the bottom is the [music player](#the-music-player).
 
 The left side lists the playlists that have music to play. The buttons above the list switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; the button at the bottom shows them. A fourth list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
 
-Pick a playlist to see it on the right. The lines under its name say whether it can play, when, and what it is doing right now. If another playlist is playing instead, they name it. Nothing changes until you press **Save**, and leaving unsaved work asks what to do with it.
+Pick a playlist to see it on the right. Under its name is whether it is playing, and why not if it isn't. If another playlist is playing instead, that line names it. Nothing changes until you press **Save**, and leaving unsaved work asks what to do with it.
 
 ## The music player
 
-The strip shows the song that is playing, who made it, and the playlist it is from. When it is quiet, it counts down to the next song.
+The bar shows the song that is playing, who made it, and the playlist it is from. When it is quiet, it counts down to the next song.
 
 | Button | What it does |
 | --- | --- |
@@ -26,7 +26,7 @@ The strip shows the song that is playing, who made it, and the playlist it is fr
 | Next | Goes on to another song. |
 | Music | Switches all music on or off. |
 
-**Listen** at the top of a playlist plays it right away, wherever you are, and **Listen** beside a song starts with that one. To hear any other music file, press **Add songs** and then **Listen** above the list of files.
+**Listen** at the top of a playlist plays it right away, wherever you are, and **Listen** on the [Songs](#songs) page starts with the song you picked. To hear any other music file, press **Add songs** and then **Listen** above the list of files.
 
 Listening changes nothing in your game. It ends when you press **Stop**, close the window or go somewhere else, and the music that belongs there comes back.
 
@@ -34,7 +34,7 @@ With the window closed, `F7` goes back a song and `F8` skips one. Both keys can 
 
 ## Making a playlist
 
-**New playlist** asks what to call it, when it plays, and where, or against whom. It offers the place and region you are standing in. **Create, and pick songs** then lists the files in your `Music` folders: pick the ones you want, press **Done**, and **Save**.
+**New playlist** asks for a name, a description you can leave empty, when it plays, and where, or against whom. It offers the place and region you are standing in. **Create, and pick songs** then lists the files in your `Music` folders: pick the ones you want, press **Done**, and **Save**.
 
 A new playlist plays instead of the ones that came with S3maphore wherever it matches. If nothing limits where it plays, saving it asks whether you meant that.
 
@@ -50,23 +50,40 @@ A playlist plays when its rules are true. Each rule has a frame, and a group's f
 
 **+ Group** adds a set of rules of its own, so you can say "in a Dwemer ruin, and either at night or while fighting". Click a group to choose whether it needs all of its rules or just one.
 
-*This playlist's own check* stands for code in the playlist's file, which cannot be shown here. You can add rules around it, or remove it. **Go back to its own rules** undoes changes to the rules alone.
+*This playlist's own check* stands for code in the playlist's file, which cannot be shown here. You can add rules around it, or remove it. **Reset rules** undoes changes to the rules alone.
 
 ## Songs
 
-**Add songs** lists the files in your `Music` folders. Pick a file to add it, and pick it again to take it out. **Up** and **Down** change the order, which matters when the playlist does not shuffle. A song in red is not installed.
+Pick a song, and the buttons above the list are for that one:
+
+| Button | What it does |
+| --- | --- |
+| Listen | Plays it now, or stops it. Picking the song a second time plays it too. |
+| Up, Down | Changes the order, which matters when the playlist does not shuffle. |
+| Details | What the song is called, who made it, and its album and year. |
+| Remove | Takes it out of the playlist. |
+
+**Add songs** lists the files in your `Music` folders, and the box above them searches by name, artist, album and file. Pick a file to add it, and pick it again to take it out. A song that says *Missing* is not installed.
+
+What you write under **Details** belongs to the song, so it shows in every playlist the song is in. **Reset** brings back what it came with.
 
 ## Options
 
 | Option | What it does |
 | --- | --- |
 | Importance | What kind of playlist this is, such as *Region* or *City*. When several playlists match, the one with the lowest number plays. An installed playlist can only use the kinds of its own list: see [priority](@/s3maphore/docs/playlist-authoring/priority.md). |
-| Fine-tuning | Moves the playlist ahead of others of the same kind (`-1`, `-10`) or behind them (`+1`, `+10`). |
+| Fine-tuning | Shows the number, and moves the playlist ahead of others of the same kind (`-1`, `-10`) or behind them (`+1`, `+10`). |
 | When another could play | Whether other music can cut its song short. Rest the pointer on the value to read what it does. |
 | Fade out | How many seconds a song takes to fade when it is cut short. Empty uses the setting. |
 | Shuffle | Plays the songs in a random order. |
-| Repeat when all have played | Starts over after the last song. |
-| Play one song, then turn off | Plays a single song, and then nothing until you load a saved game. |
+| Repeat | Starts over after the last song. |
+| Play one song only | Plays a single song, and then nothing until you load a saved game. |
+| Silence between songs | How long it stays quiet after a song: as in the settings, not at all, or for a time you set here. *How often* is the chance of that silence; otherwise the settings decide. |
+| Borrow songs from | Other playlists whose songs this one plays now and then. *How often* is the chance of a borrowed song. |
+
+## About
+
+The playlist's name, its description, and who made its music. The name is what the list, the player and the message at the start of a song show.
 
 ## Add-ons
 
@@ -76,13 +93,13 @@ If S3maphore could not use a playlist file, **Problems** is at the top of that l
 
 ## Where edits are kept
 
-Edits, new playlists and the on/off switch are part of your saved game. Save the game to keep them. Another character's saves are not affected, and playlist files are never changed.
+Edits, names and credits, new playlists and the on/off switch are part of your saved game. Save the game to keep them. Another character's saves are not affected, and playlist files are never changed.
 
 **Undo all edits** throws away every edit to an installed playlist. A playlist made in the window has no file to go back to, so there the button says **Delete**.
 
 ## Sharing a playlist
 
-**Share** shows a playlist as a file. Select the text and copy it into a file that ends in `.lua`, in a `Playlists` folder. Below it are the music files it needs, which have to be given along with it. Whoever gets it can change it in their own playlist window. A playlist with a check of its own in code cannot be shared this way; give them its file instead.
+**Share** shows a playlist as a file. Select the text and copy it into a file that ends in `.lua`, in a `Playlists` folder. The second box holds the names and credits, for a file beside it that ends in `.yaml`. The last one lists the music files it needs, which have to be given along with it. Whoever gets it can change it in their own playlist window. A playlist with a check of its own in code cannot be shared this way; give them its file instead.
 
 ## Another language
 
@@ -92,4 +109,6 @@ What the window says is in `l10n/S3maphorePlaylists/en.yaml`. Copy that file to 
 
 The keys on the H3UI settings page move through the window: `W`, `A`, `S`, `D` to move, `Enter` to choose and `Backspace` to go back, unless you changed them. `Escape` also goes back one step at a time. Typing in a field still needs a click in it.
 
-On a controller, the left and right shoulder buttons go to the previous and next song while the window is open, and `Y` starts or stops listening to the open playlist.
+`Space`, or `X` on a controller, listens to the song that is picked on the Songs page, and to the open playlist everywhere else. `Delete`, or `Y` on a controller, removes the picked song. Both are on the H3UI settings page as *Use* and *Remove*.
+
+On a controller, the left and right shoulder buttons go to the previous and next song while the window is open.
