@@ -160,9 +160,10 @@ end
 --- Note: duplicate playlist/track keys across multiple YAML files are
 --- resolved by last-writer-wins, where the order is alphabetical.
 ---@param yamlFile string VFS path
-local function loadYamlFile(yamlFile)
+---@param text? string What it says, if that is only a part of the file.
+local function loadYamlFile(yamlFile, text)
   ---@type table<string, any>?
-  local data = markup.loadYaml(yamlFile)
+  local data = text and markup.decodeYaml(text) or markup.loadYaml(yamlFile)
   if type(data) ~= 'table' then
     error(
       StrFormat(
@@ -273,6 +274,18 @@ local function getDetails(kind, id, original)
   return details
 end
 
+---What can be edited of what a metadata file says about one playlist or track.
+---@param raw any
+---@return S3maphoreDetails
+local function readDetails(raw)
+  local details = {}
+  if type(raw) == 'string' then raw = { title = raw } end
+  for field, fieldType in next, type(raw) == 'table' and Fields or {} do
+    if type(raw[field]) == fieldType then details[field] = raw[field] end
+  end
+  return details
+end
+
 ---Whether the player changed the details of a playlist or track.
 ---@param kind S3maphoreMetadataKind
 ---@param id string
@@ -368,6 +381,7 @@ local MetadataRegistry = {
   iterTracks = iterTracks,
   load = load,
   loadYamlFile = loadYamlFile,
+  readDetails = readDetails,
   revision = function() return revision end,
   save = save,
   setDetails = setDetails,

@@ -25,6 +25,7 @@ local makeAbout = require 'scripts.s3.music.playlistEditor.about'
 local makeAddons = require 'scripts.s3.music.playlistEditor.addons'
 local makeConditions = require 'scripts.s3.music.playlistEditor.conditions'
 local makeNewPlaylist = require 'scripts.s3.music.playlistEditor.newPlaylist'
+local makePastePlaylist = require 'scripts.s3.music.playlistEditor.pastePlaylist'
 local makePlayerStrip = require 'scripts.s3.music.playlistEditor.playerStrip'
 local makePlaylistList = require 'scripts.s3.music.playlistEditor.playlistList'
 local makeProperties = require 'scripts.s3.music.playlistEditor.properties'
@@ -52,8 +53,6 @@ local ButtonPadding = 24
 local SmallestBody = 4 * LineHeight
 -- How many lines of music files the Share page shows before they have to be scrolled.
 local LongestMusicList = 8
--- How many lines of names and credits it shows.
-local DetailLines = 7
 
 local SongsTab = 2
 -- By what the open playlist does.
@@ -91,7 +90,7 @@ local windowPosition
 local windowSize
 
 local tab, view = 1, 1
----@type 'new'|'export'?
+---@type 'new'|'paste'|'export'?
 local mode
 ---@type string?
 local exported
@@ -113,6 +112,7 @@ local context = {
   select = function() end,
   show = function() end,
   startNew = function() end,
+  startPaste = function() end,
 }
 
 local addons = makeAddons(context)
@@ -129,8 +129,8 @@ local pages = {
   makeProperties(context),
   makeAbout(context),
 }
----@type S3maphorePlaylistEditorNewPage
-local newPage
+---@type S3maphorePlaylistEditorNewPage, S3maphorePlaylistEditorNewPage
+local newPage, pastePage
 
 ---@return nil
 local function resetPages()
@@ -369,7 +369,9 @@ end
 ---@param id? string
 ---@return nil
 function context.browse(id)
-  if id and mode ~= 'new' and not songToCopy() and not session.dirty() then openPlaylist(id) end
+  if id and mode ~= 'new' and mode ~= 'paste' and not songToCopy() and not session.dirty() then
+    openPlaylist(id)
+  end
   context.rebuildList()
 end
 
@@ -408,6 +410,13 @@ function context.startNew()
     mode = 'new'
     context.rebuild()
   end)
+end
+
+---@return nil
+function context.startPaste()
+  pastePage.reset()
+  mode = 'paste'
+  context.rebuild()
 end
 
 ---@return nil
@@ -453,6 +462,13 @@ newPage = makeNewPlaylist(context, function()
   resetPages()
   tab = SongsTab
   pages[SongsTab].start()
+  rebuildAll()
+end)
+
+pastePage = makePastePlaylist(context, function()
+  resetPages()
+  playlistList.reveal(session.id)
+  tab = SongsTab
   rebuildAll()
 end)
 
@@ -533,6 +549,7 @@ local function buildHeader(scope, size)
   end
 
   if mode == 'new' then return { titleLine(Text 'NewPlaylist') } end
+  if mode == 'paste' then return { titleLine(Text 'PasteTitle') } end
   if not session.id then return {} end
 
   local title = titleLine(playlistList.displayName(session.id))
@@ -668,8 +685,7 @@ local function buildExport(scope, size)
   local tracks = session.working.properties.tracks
   local textSize = Widgets.textSize(scope)
   local listHeight = MathMin(#tracks, LongestMusicList) * textSize + 2 * Gap
-  local room = size.y - 3 * LineHeight - 5 * Gap - listHeight
-  local detailsHeight = MathMin(DetailLines * textSize + 2 * Gap, MathFloor(room / 2))
+  local room = size.y - 2 * LineHeight - 3 * Gap - listHeight
 
   ---@param name string
   ---@param text string
@@ -698,9 +714,7 @@ local function buildExport(scope, size)
         scope.text { text = Text 'ShareHowTo' },
       },
     }),
-    copyBox('lua', exported or '', room - detailsHeight),
-    Widgets.caption(scope, Text 'ShareDetails', size.x),
-    copyBox('details', session.exportDetails(), detailsHeight),
+    copyBox('lua', exported or '', room),
     Widgets.caption(scope, Text('ShareMusic', { count = #tracks }), size.x),
     copyBox('music', TableConcat(tracks, '\n'), listHeight),
   }
@@ -713,6 +727,7 @@ local function buildBody(scope, size)
   local other = otherViews[view]
   if other then return other.buildBody(scope, size) end
   if mode == 'new' then return newPage.build(scope, size) end
+  if mode == 'paste' then return pastePage.build(scope, size) end
   if mode == 'export' then return buildExport(scope, size) end
 
   if not session.id then return { Widgets.caption(scope, Text 'PickPlaylist', size.x) } end

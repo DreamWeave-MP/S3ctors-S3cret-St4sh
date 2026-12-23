@@ -103,7 +103,7 @@ summary = "One folder to install, a window to see and change what plays where, a
 added = [
   "All playlists are in 00 Core now, instead of in fifteen numbered folders. If you installed by hand, delete every S3maphore data= line from openmw.cfg except the one for 00 Core. 07 Starwind Playlists is now 01 Starwind, and 06 Songbook of the North is now 02 Songbook of the North.",
   "An Add-ons page, opened with F6: see which music mods S3maphore supports, whether their music was found, and switch each set of playlists on or off.",
-  "A playlist window, opened with F6: see in plain words when each playlist plays, change that, its songs and its options, make playlists of your own, and share them as a file.",
+  "A playlist window, opened with F6: see in plain words when each playlist plays, change that, its songs and its options, make playlists of your own, and share them as text that a friend can paste into theirs.",
   "A music player across the bottom of that window: see what is playing, go back or skip, listen to any song or playlist wherever you are, and read why a playlist is not playing right now.",
   "Names, artists and albums, for playlists and songs, which you can change in the window and share along with a playlist. They are searched when you add songs.",
   "A playlist can set its own silence between songs, and borrow songs from other playlists.",

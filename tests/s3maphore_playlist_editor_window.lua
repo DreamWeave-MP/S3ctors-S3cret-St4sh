@@ -269,7 +269,10 @@ local Yaml = {
     set = { id = 'woods', title = 'Deep Woods', group = 'Outdoors' },
   },
 }
-modules['openmw.markup'] = { loadYaml = function(path) return Yaml[path] end }
+modules['openmw.markup'] = {
+  decodeYaml = require('support.yaml').decode,
+  loadYaml = function(path) return Yaml[path] end,
+}
 
 for name, module in next, modules do
   package.loaded[name] = module
@@ -960,12 +963,27 @@ local function testMakingAPlaylist()
   assert(shows 'condition = When.all {}', 'its Lua is shown')
   assert(shows 'title: "Caverns"', 'its name goes along')
   assert(shows 'Needs 1 music file', 'and what else a friend needs')
+  local shared = find('lua/text').props.text
   press 'cancel'
 
   click 'actions/revert'
   assert(shows 'Delete "Caverns"', 'nothing but the editor defines it, so reverting deletes')
   click 'Dialog/confirm'
   assertEqual(listed 'Explore', 'Fields Halls', 'and it is gone')
+
+  click 'new/new'
+  click 'actions/paste'
+  typeIn('shared', 'hello')
+  click 'actions/open'
+  assert(shows 'This is not a playlist', 'what is no playlist stays on the page')
+  typeIn('shared', shared)
+  click 'actions/open'
+  assert(shows 'Caverns' and find('actions/save').events.mouseClick, 'a shared one is open to save')
+  click 'actions/save'
+  click 'Dialog/save'
+  assertEqual(listed 'Explore', 'Caverns Fields Halls', 'and is back')
+  click 'actions/revert'
+  click 'Dialog/confirm'
 
   -- An answer to where it plays is its first rule.
   click 'new/new'

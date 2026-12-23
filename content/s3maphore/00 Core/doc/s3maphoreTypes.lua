@@ -84,7 +84,7 @@ tes3 = tes3
 ---@field condition fun(): S3maphoreConditionNode
 ---@field setCondition fun(root: S3maphoreConditionNode)
 ---@field export fun(): string?, string?
----@field exportDetails fun(): string
+---@field paste fun(text: string): string? Opens a playlist from what `export` gave someone. Returns why it cannot.
 ---@field parseSeconds fun(text: string): number?, string?
 
 ---The names and credits being edited along with a playlist.
@@ -99,6 +99,7 @@ tes3 = tes3
 ---@field needsTitle boolean?
 
 ---@class S3maphorePlaylistCatalog
+---@field adopt fun(playlist: S3maphorePlaylist): S3maphorePlaylistEditorWorking What a playlist file says, as a playlist of the player's own.
 ---@field canCreate fun(id: string): boolean
 ---@field canEdit fun(id: string): boolean
 ---@field category fun(priority: number): string
@@ -291,6 +292,7 @@ tes3 = tes3
 ---@field select fun(id: string)
 ---@field show fun(id: string) Opens a playlist from another view.
 ---@field startNew fun()
+---@field startPaste fun()
 
 ---@class S3maphorePlaylistEditorAddon
 ---@field grouped boolean?
@@ -774,6 +776,7 @@ tes3 = tes3
 ---@class S3maphoreMusicMetadataRegistry
 ---@field getDetails fun(kind: S3maphoreMetadataKind, id: string, original?: boolean): S3maphoreDetails A copy to edit, with the player's changes unless `original` is set.
 ---@field isEdited fun(kind: S3maphoreMetadataKind, id: string): boolean Whether the player changed it.
+---@field readDetails fun(raw: any): S3maphoreDetails What can be edited of what a metadata file says.
 ---@field load fun(data: any) Takes in what a saved game kept.
 ---@field revision fun(): integer A number that is another one after every change.
 ---@field save fun(): S3maphoreMetadataSave
@@ -785,7 +788,7 @@ tes3 = tes3
 ---@field getTrackDisplayName fun(path: string): string
 ---@field getPlaylistMetadata fun(id: string): S3maphorePlaylistMetadata?
 ---@field getTrackMetadata fun(trackPath: string): S3maphoreTrackMetadata?
----@field loadYamlFile fun(path: string)
+---@field loadYamlFile fun(path: string, text?: string) The text is what it says, if that is only a part of the file.
 ---@field iterPlaylists fun(): fun(state: table<string, S3maphorePlaylistMetadata>, key: string?): string, S3maphorePlaylistMetadata
 ---@field iterTracks fun(): fun(state: table<string, S3maphoreTrackMetadata>, key: string?): string, S3maphoreTrackMetadata
 

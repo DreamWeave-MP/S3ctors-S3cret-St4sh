@@ -36,7 +36,7 @@ return function(id, entry, source)
   end
 
   local lines = {
-    '-- S3maphore playlist module: place under Playlists/ in an OpenMW data directory.',
+    '-- S3maphore playlist: paste it under New playlist, or put it in a Playlists folder.',
     'return {',
     '  {',
   }

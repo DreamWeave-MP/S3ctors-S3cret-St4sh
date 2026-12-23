@@ -107,7 +107,11 @@ Edits, names and credits, new playlists and the on/off switch are part of your s
 
 ## Sharing a playlist
 
-**Share** shows a playlist as a file. Select the text and copy it into a file that ends in `.lua`, in a `Playlists` folder. The second box holds the names and credits, for a file beside it that ends in `.yaml`. The last one lists the music files it needs, which have to be given along with it. Whoever gets it can change it in their own playlist window. A playlist with a check of its own in code cannot be shared this way; give them its file instead.
+**Share** shows a playlist as one text, with its names and credits. Click in it, select everything with `Ctrl+A`, and copy it with `Ctrl+C`. Below it are the music files the playlist needs, which have to be given along with it.
+
+To use one that somebody gave you, press **New playlist** and then **Paste a shared one**. Click in the box, paste with `Ctrl+V`, and press **Open**. Look it over, and press **Save** to keep it. Changes to a playlist you have installed too are made to that one. Any other is a new playlist, and gets a number if you already have one of that name.
+
+The same text also works as a file that ends in `.lua`, in a `Playlists` folder. A playlist with a check of its own in code cannot be shared this way; give them its file instead.
 
 ## Another language
 

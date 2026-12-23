@@ -198,6 +198,11 @@ return function(context, created)
     sheet.line('actions', {
       Widgets.action(ui, { name = 'create', label = Text 'CreateAndPick', onActivate = create }),
       Widgets.action(ui, {
+        name = 'paste',
+        label = Text 'PasteTitle',
+        onActivate = context.startPaste,
+      }),
+      Widgets.action(ui, {
         name = 'cancel',
         label = Text 'Cancel',
         onActivate = context.leavePage,

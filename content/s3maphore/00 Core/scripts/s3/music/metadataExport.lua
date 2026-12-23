@@ -17,12 +17,13 @@ local function escape(character)
   return Escapes[character] or StrFormat('\\x%02X', StrByte(character))
 end
 
----Every text is quoted, so that none can be read as a number, a list or a comment.
+---Every text is quoted, so that none can be read as a number, a list or a comment. A text field
+---takes # for the start of a color, and ] could end the comment this is put in.
 ---@param value string|number
 ---@return string
 local function quoted(value)
   if Type(value) == 'number' then return ToString(value) end
-  return StrFormat('"%s"', (StrGsub(value, '[%c"\\]', escape)))
+  return StrFormat('"%s"', (StrGsub(value, '[%c"\\#%]]', escape)))
 end
 
 ---@param lines string[]

@@ -25,6 +25,7 @@ local musicUtil = require 'scripts.s3.music.util'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local SharedDetails = require 'scripts.s3.music.sharedDetails'
 local Text = require 'scripts.s3.music.text'
 
 local GetRealTime = core.getRealTime
@@ -82,6 +83,7 @@ end
 
 ---@param file string
 ---@return S3maphorePlaylist[]
+---@return string? details Names and credits, as a metadata file has them.
 local function readPlaylists(file)
   local handle, openError = vfs.open(file)
   if not handle then reject(Text 'FileNotOpened', openError) end
@@ -103,7 +105,7 @@ local function readPlaylists(file)
       reject(Text 'FileOddList', StrFormat('unexpected key %s', ToString(key)))
     end
   end
-  return result
+  return result, SharedDetails.find(code)
 end
 
 ---A name for one playlist of a file, for a player to find it by.
@@ -121,7 +123,7 @@ end
 local function loadPlaylistFile(file)
   musicUtil.debugLog('reading playlist file: %s', file)
 
-  local read, result = pcall(readPlaylists, file)
+  local read, result, details = pcall(readPlaylists, file)
   if not read then
     ---@type any
     local failure = result
@@ -132,6 +134,11 @@ local function loadPlaylistFile(file)
       rejected and failure.failure or not rejected and failure or nil
     )
     return
+  end
+
+  if details then
+    local ok, failure = pcall(MusicManager.playlistMetadata.loadYamlFile, file, details)
+    if not ok then LoadProblems.add(file, Text 'MetadataUnreadable', failure) end
   end
 
   local owner = StrLower((StrGsub(file, '\\', '/')))

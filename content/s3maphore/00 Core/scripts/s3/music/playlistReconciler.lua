@@ -247,6 +247,22 @@ function PlaylistReconciler.new(adapter)
     return PlaylistConditions.serialize(root)
   end
 
+  ---What a playlist file says, as a playlist of the player's own.
+  ---@param playlist S3maphorePlaylist
+  ---@return S3maphorePlaylistEditorWorking
+  function reconciler.adopt(playlist)
+    local source = copy(playlist)
+    local condition = adoptCondition(source)
+    if adapter.prepare then adapter.prepare(source) end
+    local working = { kind = 'user', properties = {}, condition = condition }
+    for i = 1, #PlaylistReconciler.properties do
+      local key = PlaylistReconciler.properties[i]
+      working.properties[key] = source[key]
+    end
+    validateProperties(working.properties)
+    return working
+  end
+
   function reconciler.registerSource(playlist, owner)
     assert(type(owner) == 'string' and owner ~= '', 'Source owner required')
     assert(playlist.id ~= 'Special', 'Special is reserved for runtime playback')

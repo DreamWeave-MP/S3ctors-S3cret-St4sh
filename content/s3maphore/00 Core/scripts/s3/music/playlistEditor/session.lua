@@ -7,10 +7,12 @@
 local MetadataExport = require 'scripts.s3.music.metadataExport'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistExport = require 'scripts.s3.music.playlistExport'
+local PlaylistImport = require 'scripts.s3.music.playlistImport'
+local SharedDetails = require 'scripts.s3.music.sharedDetails'
 local Text = require 'scripts.s3.music.text'
 
-local MathHuge, Next, PCall, StrLower, TableInsert, ToNumber, ToString =
-  math.huge, next, pcall, string.lower, table.insert, tonumber, tostring
+local MathHuge, Next, PCall, StrFormat, StrLower, TableInsert, ToNumber, ToString, Type =
+  math.huge, next, pcall, string.format, string.lower, table.insert, tonumber, tostring, type
 
 -- Ahead of every playlist that comes with S3maphore: whoever makes one wants to hear it.
 local NewPriorities = { Explore = 300, Battle = 150, Special = 40 }
@@ -303,22 +305,9 @@ local function new(catalog, registry)
   ---@return nil
   function session.setCondition(root) session.working.condition = PlaylistConditions.serialize(root) end
 
-  ---@return string? lua
-  ---@return string? problem
-  function session.export()
-    local problem = session.problem()
-    if problem then return nil, problem end
-    if PlaylistConditions.usesOwn(session.condition()) then return nil, Text 'ProblemShareOwn' end
-
-    local ok, result =
-      PCall(PlaylistExport, session.id, session.working, catalog.source(session.id))
-    if ok then return result end
-    return nil, plainMessage(result)
-  end
-
   ---The names and credits that go along with the playlist, as a metadata file.
   ---@return string yaml
-  function session.exportDetails()
+  local function exportDetails()
     local songs = {}
     local tracks = session.working.properties.tracks
     for index = 1, #tracks do
@@ -329,6 +318,87 @@ local function new(catalog, registry)
       end
     end
     return MetadataExport(session.id, session.details.playlist, songs)
+  end
+
+  ---The open playlist as one text, for someone else to paste or keep as a playlist file.
+  ---@return string? text
+  ---@return string? problem
+  function session.export()
+    local problem = session.problem()
+    if problem then return nil, problem end
+    if PlaylistConditions.usesOwn(session.condition()) then return nil, Text 'ProblemShareOwn' end
+
+    local ok, result =
+      PCall(PlaylistExport, session.id, session.working, catalog.source(session.id))
+    if ok then return SharedDetails.add(result, exportDetails()) end
+    return nil, plainMessage(result)
+  end
+
+  ---An ID like this one that no playlist has yet.
+  ---@param id string
+  ---@return string free
+  ---@return integer? number What was added to it.
+  local function freeId(id)
+    if catalog.canCreate(id) then return id end
+    local number = 2
+    while not catalog.canCreate(StrFormat('%s %d', id, number)) do
+      number = number + 1
+    end
+    return StrFormat('%s %d', id, number), number
+  end
+
+  ---Open a playlist someone shared, to be saved. One that is installed here too gets the changes they
+  ---made to it, and any other is a new playlist.
+  ---@param text string
+  ---@return string? problem
+  function session.paste(text)
+    local diagnostic = catalog.documentDiagnostic()
+    if diagnostic then return diagnostic end
+
+    local playlist, given = PlaylistImport(text)
+    if not playlist or playlist.id == '' or playlist.id == 'Special' then
+      return Text 'ProblemPaste'
+    end
+    local adopted, working = PCall(catalog.adopt, playlist)
+    if not adopted then return Text 'ProblemPaste' end
+    if PlaylistConditions.usesOwn(PlaylistConditions.deserialize(working.condition)) then
+      return Text 'ProblemPasteOwn'
+    end
+
+    local shared = given and Type(given.playlists) == 'table' and given.playlists[playlist.id]
+    local details = registry.readDetails(shared)
+    local source = catalog.source(playlist.id)
+    if
+      source
+      and catalog.canEdit(playlist.id)
+      and catalog.category(source.playlist.priority)
+        == catalog.category(working.properties.priority)
+    then
+      session.open(playlist.id)
+      session.working.properties, session.working.condition = working.properties, working.condition
+      if shared then session.details.playlist = details end
+    else
+      local id, number = freeId(playlist.id)
+      forget()
+      session.id, session.working, session.details.playlist = id, working, details
+      details.title = details.title or playlist.id
+      if number then details.title = StrFormat('%s %d', details.title, number) end
+    end
+
+    -- What the player wrote about a song themselves stays.
+    local songs = {}
+    for path, song in Next, given and Type(given.tracks) == 'table' and given.tracks or {} do
+      songs[StrLower(path)] = song
+    end
+    local tracks = session.working.properties.tracks
+    for index = 1, #tracks do
+      local path = tracks[index]
+      local song = songs[StrLower(path)]
+      if song and not registry.isEdited('tracks', path) then
+        session.song(path)
+        session.details.songs[path] = registry.readDetails(song)
+      end
+    end
   end
 
   ---@param text string

@@ -147,8 +147,11 @@ DetailYear: "Year"
 ProblemYear: "Enter a year, such as 2002."
 
 # Sharing
-ShareHowTo: "A .lua file, for a Playlists folder"
-ShareDetails: "Names and credits, for a .yaml file beside it"
+ShareHowTo: "Copy all of it, to paste under New playlist"
+PasteTitle: "Paste a shared one"
+PasteOpen: "Open"
+ProblemPaste: "This is not a playlist. Copy all of what Share shows."
+ProblemPasteOwn: "Its rules are code. Save it as a .lua file in a Playlists folder instead."
 ShareMusic: "Needs {count, plural, one {# music file} other {# music files}}"
 
 # Options

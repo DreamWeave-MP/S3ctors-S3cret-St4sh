@@ -263,9 +263,10 @@ function PlaylistConditions.deserialize(data)
   return PlaylistConditions.validate(data.root)
 end
 
+-- A text field, which a playlist can be pasted in, takes # for the start of a color.
 local function quote(s)
   return '"'
-    .. s:gsub('[%z\1-\31\\"]', function(c)
+    .. s:gsub('[%z\1-\31\\"#]', function(c)
       if c == '\\' then
         return '\\\\'
       elseif c == '"' then

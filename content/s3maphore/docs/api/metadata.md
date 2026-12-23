@@ -12,6 +12,16 @@ Metadata is separate from playlist behavior. A Lua playlist file defines what ca
 
 Put a `.yaml` or `.yml` file under the same VFS `Playlists/` directory as the Lua playlist files. S3maphore loads both formats automatically.
 
+A Lua file can also hold the metadata itself, as a comment at its very end. That is what **Share** in the [playlist window](@/s3maphore/docs/getting-started/playlist-editor.md#sharing-a-playlist) writes:
+
+```lua
+--[==[ Names and credits
+playlists:
+  "my-mod/explore":
+    title: "My Mod Explore Music"
+]==]
+```
+
 ## Metadata file format
 
 Metadata is divided into `playlists` and `tracks`:
