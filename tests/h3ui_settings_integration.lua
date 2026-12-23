@@ -157,8 +157,14 @@ end
 -- styles nothing.
 local registry = newRegistry(adapters)
 local publicComponents = registry.publicComponents()
-local theme =
-  themeModule.new({ name = 'plain', tokens = { spacing = { sm = 4 } }, rules = {} }, registry)
+local theme = themeModule.new(
+  {
+    name = 'plain',
+    tokens = { spacing = { sm = 4 }, textSize = { normal = 16, header = 18 } },
+    rules = {},
+  },
+  registry
+)
 local focus = newFocusManager(registry)
 local environment = {
   resolveTheme = function() return theme end,
@@ -282,7 +288,31 @@ local function testAChangeMadeElsewhereReachesTheMountedPage()
   assertEqual(#writes, 0, 'with nothing written back')
 end
 
+---@param layout table
+---@return table?
+local function editBox(layout)
+  if layout.type == 'TextEdit' then return layout end
+  local content = layout.content
+  for index = 1, content and #content or 0 do
+    local found = Type(content[index]) == 'table' and editBox(content[index])
+    if found then return found end
+  end
+end
+
+local function testTypedTextIsStoredWhenEditingEnds()
+  values, writes = { on = true, low = 10, volume = 0.25, mode = 'loud', label = 'hello' }, {}
+  local element = mount()
+  local box = editBox(find(element.layout, 'field_SettingsTest_label'))
+  assert(box, 'the field holds a text box')
+
+  box.events.textChanged('hello there', box)
+  assertEqual(#writes, 0, 'nothing is written while typing')
+  box.events.focusLoss(nil, box)
+  assertEqual(writes[1], 'label=hello there', 'what was typed is written when editing ends')
+end
+
 testThePageIsBuiltFromTheShippedComponents()
+testTypedTextIsStoredWhenEditingEnds()
 testFocusWalksTheControlsAndActivateChangesOne()
 testAChangeMadeElsewhereReachesTheMountedPage()
 

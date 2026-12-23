@@ -65,7 +65,8 @@ local function textInput(options)
   end
 
   eventHandlers.add(events, 'keyPress', claimKey)
-  if options.onChange then
+  -- The engine keeps what is typed to itself, so the layout is told; a commit reads it there.
+  if options.onChange or options.onCommit then
     eventHandlers.add(
       events,
       'textChanged',
@@ -74,7 +75,7 @@ local function textInput(options)
       ---@return boolean?
       function(value, layout)
         layout.props.text = value
-        return options.onChange(value, layout)
+        if options.onChange then return options.onChange(value, layout) end
       end,
       true
     )
