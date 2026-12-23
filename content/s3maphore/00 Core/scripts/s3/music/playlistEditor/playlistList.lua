@@ -15,9 +15,9 @@ local StrFormat, StrLower, TableSort = string.format, string.lower, table.sort
 
 local UtilVector2 = util.vector2
 
--- The last is only offered while there is something in it.
-local Missing = 'Missing'
-local Categories = { 'Explore', 'Battle', 'Special', Missing }
+-- Some are only offered while there is something in them.
+local Categories = { 'Explore', 'Battle', 'Special', 'Stinger', 'Missing' }
+local Occasional = { Missing = true, Stinger = true }
 -- The search field and the button that clears it.
 local SearchHeight, ClearWidth = 24, 28
 -- What a button is wider than its label.
@@ -119,10 +119,12 @@ return function(context)
   ---@return openmw.ui.LayoutOrElement[]
   function list.build(ui, size)
     local sections, labels = Catalog.sections(), {}
+    local offered, selectedTab = {}, 1
     for index = 1, #Categories do
       local name = Categories[index]
-      if name ~= Missing or index == category or #sections[name] > 0 then
-        labels[#labels + 1] = Text(StrFormat('Category_%s', name))
+      if not Occasional[name] or index == category or #sections[name] > 0 then
+        labels[#labels + 1], offered[#offered + 1] = Text(StrFormat('Category_%s', name)), index
+        if index == category then selectedTab = #offered end
       end
     end
 
@@ -234,13 +236,13 @@ return function(context)
       ui.tabs {
         name = 'category',
         items = labels,
-        selected = category,
+        selected = selectedTab,
         joined = true,
         props = { size = UtilVector2(size.x, Widgets.LineHeight) },
         ---@param index integer
         ---@return nil
         onSelect = function(index)
-          category, offset, query = index, 0, ''
+          category, offset, query = offered[index], 0, ''
           context.browse(list.first())
         end,
       },

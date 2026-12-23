@@ -40,7 +40,14 @@ end
 ---@return S3maphorePlaylist?
 function Borrowing.lender(playlistId)
   local playlist = MusicManager.registeredPlaylists[playlistId]
-  if not playlist or not playlist.active or not PlaylistSets.allows(playlistId) then return end
+  if
+    not playlist
+    or playlist.trigger
+    or not playlist.active
+    or not PlaylistSets.allows(playlistId)
+  then
+    return
+  end
   return Borrowing.firstWithSongs(playlist)
 end
 

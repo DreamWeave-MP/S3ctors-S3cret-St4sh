@@ -1030,6 +1030,59 @@ function PlaylistRules.killCount(countRanges)
   return false
 end
 
+--- Returns whether the player is talking to one of these people, by record ID
+---
+--- Example usage:
+---
+--- playlistRules.talkingTo { ['caius cosades'] = true, }
+---@param people IDPresenceMap
+---@return boolean
+function PlaylistRules.talkingTo(people)
+  local speaker = PlaylistState.speaker
+  return speaker ~= nil and people[speaker.recordId] == true
+end
+
+--- Returns whether the player is talking to a member of one of these factions
+---
+--- Example usage:
+---
+--- playlistRules.talkingToFaction { ['temple'] = true, }
+---@param factions IDPresenceMap
+---@return boolean
+function PlaylistRules.talkingToFaction(factions)
+  local speaker = PlaylistState.speaker
+  if not speaker then return false end
+
+  for faction in Next, speaker.factions do
+    if factions[faction] then return true end
+  end
+  return false
+end
+
+--- Returns whether the player is talking to someone of one of these classes
+---
+--- Example usage:
+---
+--- playlistRules.talkingToClass { ['ordinator'] = true, }
+---@param classes IDPresenceMap
+---@return boolean
+function PlaylistRules.talkingToClass(classes)
+  local speaker = PlaylistState.speaker
+  return speaker ~= nil and classes[speaker.class] == true
+end
+
+--- Returns whether the player is talking to someone of one of these races
+---
+--- Example usage:
+---
+--- playlistRules.talkingToRace { ['dark elf'] = true, }
+---@param races IDPresenceMap
+---@return boolean
+function PlaylistRules.talkingToRace(races)
+  local speaker = PlaylistState.speaker
+  return speaker ~= nil and races[speaker.race] == true
+end
+
 ---@hidden
 ---@param key S3maphoreCacheKey?
 local function setCombatTargetCacheKey(key)

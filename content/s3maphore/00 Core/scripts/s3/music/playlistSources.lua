@@ -7,4 +7,6 @@
 ---@type S3maphorePlaylistSource[]
 return {
   require 'scripts.s3.music.markerPlaylists',
+  require 'scripts.s3.music.stingerFolders',
+  require 'scripts.s3.music.themeFolders',
 }

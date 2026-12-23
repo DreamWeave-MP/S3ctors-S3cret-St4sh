@@ -31,10 +31,12 @@ local PlaylistState = {
   currentGrid = nil,
   isExploring = true,
   isInCombat = false,
+  isTalking = false,
   selectedSpellSchool = nil,
   musicPlace = nil,
   musicPlaceSince = nil,
   atMarkerCenter = false,
+  speaker = nil,
 }
 
 -- Cached cell grid for updateCellMetadata, avoids creating new table objects each call

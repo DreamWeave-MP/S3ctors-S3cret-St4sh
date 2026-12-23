@@ -182,6 +182,8 @@ local modules = {
   },
   ['openmw.types'] = require 'support.recordStores' {
     Activator = { { id = 'active_shrine', name = 'Shrine' } },
+    Creature = { { id = 'vivec_god', name = 'Vivec' } },
+    NPC = { { id = 'caius cosades', name = 'Caius Cosades' } },
     Static = { 'ex_dae_azura' },
   },
   ['openmw.util'] = {
@@ -715,6 +717,67 @@ local function testPickingKeys()
   assertEqual(bindings[skip].button, 65, 'and Reset brings them all back')
   assertEqual(bindings['S3maphoreSkipSong.controller'], nil, 'and leaves no trace of the others')
   click 'views/tab_1'
+end
+
+local function testMakingAStinger()
+  assert(not find 'category/tab_4', 'there are no stingers to list')
+  click 'new/new'
+  typeIn('playlistName', 'Fanfare')
+  click 'category/previous'
+  assert(shows 'As a short cue' and shows 'Finding a new place', 'what sets it off is asked')
+  click 'trigger/next'
+  assert(shows 'Gaining a level', 'one is picked')
+  click 'actions/create'
+  click 'h3ui_scroll_content/music/explore/one.mp3'
+  click 'browser/done'
+  click 'actions/save'
+  assertEqual(listed 'Stinger', 'Fanfare', 'it is saved without being asked about everywhere')
+  assertEqual(listed 'Explore', 'Fields Halls', 'and apart from other playlists')
+  assert(find 'category/tab_4' and find 'h3ui_scroll_content/Fanfare', 'the list has them now')
+  click 'tabs/tab_3'
+  assert(not find 'priorityTier/open' and not find 'borrow/pick', 'nothing here is of no use to it')
+  click 'trigger/previous'
+  click 'trigger/next'
+  assert(shows 'It waits for: Gaining a level.', 'the line under its name says for what')
+  assert(not find 'fadeOut', 'one over the music fades nothing out')
+  click 'trigger/next'
+  click 'stingerMode/next'
+  assert(find 'fadeOut', 'one instead of the music does')
+  typeIn('stingerCooldown', '-1')
+  assert(shows 'Must be 0 or more.', 'a mistake is named')
+  typeIn('stingerCooldown', '30')
+  click 'actions/save'
+  local properties = Catalog.entry('Fanfare').properties
+  assertEqual(properties.trigger, 'questStarted', 'the trigger')
+  assertEqual(properties.stinger.mode, 'replace', 'the mode')
+  assertEqual(properties.stinger.cooldown, 30, 'the time after it')
+
+  click 'actions/share'
+  assert(shows 'trigger = "questStarted"', 'its Lua says so too')
+  local shared = find('lua/text').props.text
+  press 'cancel'
+  click 'actions/revert'
+  click 'Dialog/confirm'
+  assertEqual(listed 'Stinger', '', 'it is gone')
+
+  click 'new/new'
+  click 'actions/paste'
+  typeIn('shared', shared)
+  click 'actions/open'
+  click 'actions/save'
+  assertEqual(listed 'Stinger', 'Fanfare', 'a shared one is a stinger again')
+  assertEqual(Catalog.entry('Fanfare').properties.stinger.cooldown, 30, 'as it was')
+
+  click 'tabs/tab_1'
+  addRule('talking to...', 'talkingTo')
+  click 'values1/choose'
+  assert(shows 'Vivec' and shows 'Caius Cosades', 'people, and creatures one can talk to')
+  click 'h3ui_scroll_content/vivec_god'
+  click 'chooser/done'
+  assert(shows 'You are talking to Vivec', 'by name')
+  click 'actions/revert'
+  click 'Dialog/confirm'
+  click 'category/tab_1'
 end
 
 local function testProperties()
@@ -1260,6 +1323,7 @@ testListIsInOrderOfName()
 testLongNamesWrap()
 testCardsNest()
 testMakingAPlaylist()
+testMakingAStinger()
 testDetails()
 testPlaying()
 testMissingPlaylists()

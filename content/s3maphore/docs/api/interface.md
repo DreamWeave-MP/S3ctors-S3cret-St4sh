@@ -21,6 +21,7 @@ local S3maphore = I.S3maphore
 | --- | --- | --- |
 | `skipTrack` | `fun()` | Stops the current track. Normal resolution chooses the next track or playlist. |
 | `playSpecialTrack` | `fun(trackPath, reason?)` | Plays one VFS track as a one-off special track. |
+| `playStinger` | `fun(trigger: string) → boolean` | Sets off a trigger, one of S3maphore's or one of your own. One [stinger](@/s3maphore/docs/getting-started/stingers.md) that waits for it plays. Returns `false` if none does: there may be none for it here and now, it may be too soon after another, the player may be dead, or stingers or music may be off. |
 | `overrideMusicEnabled` | `fun(enabled?)` | Sets whether music playback is enabled. With `nil`, toggles the current value. |
 | `getEnabled` | `fun() → boolean` | Returns whether music playback is enabled. |
 | `setPlaylistActive` | `fun(id, state)` | Enables or disables a registered playlist. |
@@ -71,7 +72,7 @@ Handlers should return quickly and treat event data as read-only.
 | `STATE` | `Died`, `Disabled`, `NoPlaylist`, `PlaylistChanged`, `SpecialTrackPlaying`, `TrackChanged` |
 | `TIME_MAP` | `night`, `morning`, `afternoon`, `evening` by numeric time bucket |
 | `INTERRUPT` | `Me = 0`, `Other = 1`, `Never = 2`, `Override = 3` |
-| `STATE_FLAGS` | `TOD = 1`, `MOVEMENT = 2`, `SPELL_SCHOOL = 4`, `STANCE = 8`, `PLACE = 16`, `GLOBAL = 64`, `NEARBY = 128`, `KILLS = 256` |
+| `STATE_FLAGS` | `TOD = 1`, `MOVEMENT = 2`, `SPELL_SCHOOL = 4`, `STANCE = 8`, `PLACE = 16`, `SPEAKER = 32`, `GLOBAL = 64`, `NEARBY = 128`, `KILLS = 256` |
 
 ## Example: inspect and control playback
 

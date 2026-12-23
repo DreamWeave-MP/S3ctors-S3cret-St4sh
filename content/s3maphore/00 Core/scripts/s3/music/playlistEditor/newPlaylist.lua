@@ -6,12 +6,14 @@
 local Choices = require 'scripts.s3.music.playlistEditor.choices'
 local ConditionTree = require 'scripts.s3.music.playlistEditor.conditionTree'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
+local StingerFields = require 'scripts.s3.music.playlistEditor.stingerFields'
+local StingerTriggers = require 'scripts.s3.music.stingerTriggers'
 local Text = require 'scripts.s3.music.text'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
 local StrFormat, StrMatch = string.format, string.match
 
-local Categories = { 'Explore', 'Battle', 'Special' }
+local Categories = { 'Explore', 'Battle', 'Special', 'Stinger' }
 local LabelWidth, NameFieldWidth = 100, 220
 local BoxLines = 5
 
@@ -21,6 +23,7 @@ local BoxLines = 5
 return function(context, created)
   local session = context.session
   local name, description, category, place, offset = '', '', 1, 1, 0
+  local trigger = StingerTriggers.known[1]
   ---@type string?
   local failure
 
@@ -29,6 +32,7 @@ return function(context, created)
   ---@return nil
   function page.reset()
     name, description, category, place, offset, failure = '', '', 1, 1, 0, nil
+    trigger = StingerTriggers.known[1]
   end
 
   ---What the second question can be answered with, and the condition each answer makes.
@@ -174,6 +178,16 @@ return function(context, created)
       end,
     })
     line('categoryLine', Text 'Question_When', categories)
+    local isStinger = Categories[category] == 'Stinger'
+    if isStinger then
+      local triggers, triggersHeight = StingerFields.triggers(
+        ui,
+        middle,
+        trigger,
+        function(picked) trigger = picked end
+      )
+      line('triggerLine', Text 'StingerTrigger', triggers, triggersHeight)
+    end
     local choices, choicesHeight = Widgets.selector(ui, {
       name = 'place',
       width = middle,
@@ -194,7 +208,8 @@ return function(context, created)
         trimmed(),
         Categories[category],
         places[place].condition,
-        about ~= '' and about or nil
+        about ~= '' and about or nil,
+        isStinger and trigger or nil
       )
       if failure then
         context.rebuild()

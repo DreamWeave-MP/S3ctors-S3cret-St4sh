@@ -55,6 +55,7 @@ end
 ---@return boolean
 function Status.newlyEverywhere(session)
   local priority = session.working.properties.priority
+  if session.working.properties.trigger then return false end
   if priority == MathHuge or Catalog.category(priority) == 'Special' then return false end
   if ConditionTree.settled(session.condition()) ~= true then return false end
 

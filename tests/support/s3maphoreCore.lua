@@ -29,6 +29,7 @@ end
 ---@field settings? table<string, any>
 ---@field modules? table<string, any> Stand-ins that replace the usual ones.
 ---@field missing? table<string, true> Music that is not installed.
+---@field prepare? fun(modules: table<string, any>) Changes the stand-ins before anything is loaded. One taken out is the real one.
 ---@field yaml? table<string, table> What each YAML file holds, by path.
 ---@field activators? { id: string, name: string, model: string? }[]
 ---@field music? string[] What is in the music folder.
@@ -242,6 +243,7 @@ local function bootCore(options)
   for name, module in next, options.modules or {} do
     modules[name] = module
   end
+  if options.prepare then options.prepare(modules) end
   for name, module in next, modules do
     package.loaded[name] = module
   end

@@ -100,7 +100,9 @@ local Records = {
   Class = function() return types.NPC.classes.records end,
   Faction = function() return core.factions.records end,
   MusicMarker = function() return MusicMarkers.all().places end,
+  Person = function() return types.NPC.records end,
   Quest = function() return core.dialogue.journal.records end,
+  Race = function() return types.NPC.races.records end,
   Region = function() return core.regions.records end,
   Weather = function() return core.weather.records end,
 }
@@ -150,6 +152,8 @@ function Choices.name(kind, value)
 
   local read = Records[kind]
   local record = read and read()[value] --[[@as any]]
+  -- Some of those one can talk to are creatures, a few gods among them.
+  if not record and kind == 'Person' then record = types.Creature.records[value] end
   if not record then return value end
   local name = kind == 'Quest' and record.questName or record.name
   return name and name ~= '' and name or value
@@ -186,14 +190,20 @@ function Choices.list(kind)
       result[#result + 1] = { label = name, value = name }
     end
   elseif read then
-    local records = read()
-    for index = 1, #records do
-      local record = records[index] --[[@as any]]
-      local id = StrLower(kind == 'Weather' and record.recordId or record.id)
-      local name = Choices.name(kind, id)
-      -- Quests share names, and most of what mods add to a kind has only an ID.
-      result[index] = { detail = name ~= id and id or nil, label = name, value = id }
+    ---@param records any
+    ---@return nil
+    local function add(records)
+      for index = 1, #records do
+        local record = records[index] --[[@as any]]
+        local id = StrLower(kind == 'Weather' and record.recordId or record.id)
+        local name = Choices.name(kind, id)
+        -- Quests share names, and most of what mods add to a kind has only an ID.
+        result[#result + 1] = { detail = name ~= id and id or nil, label = name, value = id }
+      end
     end
+
+    add(read())
+    if kind == 'Person' then add(types.Creature.records) end
   end
 
   TableSort(result, byLabel)

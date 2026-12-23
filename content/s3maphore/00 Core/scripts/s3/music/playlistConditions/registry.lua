@@ -139,6 +139,14 @@ add('Fighting', 'rule', {
   { id = 'dynamicStatThreshold', arguments = { 'stats' } },
 })
 
+add('Talking', 'state', { { id = 'isTalking', valueType = 'boolean' } })
+add('Talking', 'rule', {
+  { id = 'talkingTo', arguments = { 'nameSet' }, options = 'Person' },
+  { id = 'talkingToFaction', arguments = { 'nameSet' }, options = 'Faction' },
+  { id = 'talkingToClass', arguments = { 'nameSet' }, options = 'Class' },
+  { id = 'talkingToRace', arguments = { 'nameSet' }, options = 'Race' },
+})
+
 add('You', 'state', {
   { id = 'normalizedHealth', percent = true, valueType = 'number' },
   { id = 'normalizedMagicka', percent = true, valueType = 'number' },

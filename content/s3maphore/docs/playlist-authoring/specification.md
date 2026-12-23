@@ -28,6 +28,8 @@ Every playlist requires a string `id`, a numeric `priority`, and either a `condi
 | `fallback` | `PlaylistFallback?` | Adds fallback playlists or tracks. |
 | `exclusions` | `S3maphorePlaylistExclusions?` | Removes tracks or playlist folders from discovery. |
 | `silenceBetweenTracks` | `PlaylistSilenceParams?` | Optional playlist-specific silence interval and chance. |
+| `trigger` | `string?` | Makes it a [stinger](#stingers), set off by this and never playing by itself. |
+| `stinger` | `S3maphoreStingerOptions?` | How a stinger plays. |
 
 `silenceBetweenTracks` accepts `min`, `max`, and `chance`:
 
@@ -54,6 +56,22 @@ silenceBetweenTracks = {
 Fallback playlist resolution supports nested chains up to depth 10. An inactive or empty fallback returns control to the original playlist.
 
 A playlist with a `playlistChance` of `1` borrows every song, so it needs none of its own: give it `tracks = {}`. It plays as long as at least one of the playlists it borrows from has songs. With any lower chance, a playlist without songs never plays.
+## Stingers
+
+A playlist with a `trigger` is a [stinger](@/s3maphore/docs/getting-started/stingers.md). It is kept apart from the others: it is never picked to play by itself, and no playlist can borrow from it.
+
+S3maphore sets off `discovery`, `levelUp`, `questStarted`, `questCompleted`, `combatWon`, `bounty` and `promotion`. Any other name is for a mod that sets it off with [`playStinger`](@/s3maphore/docs/api/interface.md#playback-control) or [`S3maphoreStinger`](@/s3maphore/docs/api/events.md#control-events). A playlist file with a name of its own is not reported, so check the spelling if it stays quiet.
+
+When a trigger is set off, the stinger with the lowest `priority` whose `condition` matches plays. Both can be left out: the priority is then `500`, and it matches always.
+
+`stinger` accepts:
+
+| Field | Type | Purpose |
+| --- | --- | --- |
+| `mode` | `'overlay'\|'replace'` | `overlay`, the default, plays it over the music, at the volume of effects. `replace` plays it instead, and goes on with another song after it. |
+| `cooldown` | `number?` | Seconds before the same trigger can set off another. Defaults to `10`. |
+
+`fadeOut` only does something with `replace`. `silenceBetweenTracks`, `interruptMode`, `cycleTracks` and `playOneTrack` do nothing for a stinger, and `fallback` is a mistake.
 
 ## Exclusions
 

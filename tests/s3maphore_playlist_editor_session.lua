@@ -65,6 +65,7 @@ local function newCatalog()
   function catalog.category(priority)
     return priority <= 50 and 'Special' or priority <= 200 and 'Battle' or 'Explore'
   end
+  catalog.kind = require 'scripts.s3.music.playlistKind'
   function catalog.canEdit(id)
     local info = catalog.info(id)
     return not catalog.documentDiagnostic()
