@@ -26,6 +26,23 @@ end
 
 Quest IDs are the engine quest identifiers. Keep the table outside the callback so the journal cache can reuse it.
 
+## `globalVariable`
+
+{{ api_signature(value="Playback.rules.globalVariable(variableRanges) -> boolean") }}
+
+Returns `true` when any one of the named MWScript global variables is inside its inclusive `min`/`max` range. A missing bound is unbounded, and a plain number is the only value that matches.
+
+```lua
+condition = When.globalVariable { MyMod_Mood = 3 }
+condition = When.globalVariable { MyMod_Danger = { min = 50 } }
+```
+
+Names may be written in upper or lower case. For several variables that all have to match, put one `When.globalVariable` for each in `When.all`.
+
+S3maphore looks at the variables that playlists ask about twice a second, also while a dialogue is open, and at none if no playlist does. A variable has no value until it was looked at for the first time, just after loading. One that no installed mod has never matches, and is listed among the problems in the playlist window with the playlist that asks for it.
+
+[Let Your Quest Set the Mood](@/s3maphore/docs/examples/quest-mood.md) shows the whole of it.
+
 ## `localMerchantType`
 
 {{ api_signature(value="Playback.rules.localMerchantType(services) -> boolean") }}

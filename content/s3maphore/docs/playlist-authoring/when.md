@@ -55,10 +55,13 @@ When.combatTargetExact { ['ordinator'] = true, ['high ordinator'] = true }
 When.cellNameMatch { allowed = { 'vivec' }, disallowed = { 'sewer' } }
 When.timeOfDay(20, 4)
 When.journal { a1_1_findspymaster = { min = 1, max = 14 } }
+When.globalVariable { MyMod_Mood = 3 }
 When.fightingVampires()
 ```
 
 Names are compared in lower case, however you write them. A name set to `false` is a mistake: put what must not match in `When.isNot`.
+
+Where a rule takes a `min` and a `max` for each name, either can be left out, and a plain number stands for both.
 
 ## States
 
