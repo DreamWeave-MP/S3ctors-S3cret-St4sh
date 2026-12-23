@@ -299,6 +299,13 @@ local function editBox(layout)
   end
 end
 
+local function testANumberOnAStepHasNoDigitsOfItsOwn()
+  local _, scope = mount()
+  local box = scope.numberInput { value = 0.84, min = 0, max = 1, step = 0.05 }
+  -- 17 steps of 0.05 come to 0.8500000000000001.
+  assertEqual(box.props.text, '0.85', 'the nearest step is shown as it would be written')
+end
+
 local function testTypedTextIsStoredWhenEditingEnds()
   values, writes = { on = true, low = 10, volume = 0.25, mode = 'loud', label = 'hello' }, {}
   local element = mount()
@@ -312,6 +319,7 @@ local function testTypedTextIsStoredWhenEditingEnds()
 end
 
 testThePageIsBuiltFromTheShippedComponents()
+testANumberOnAStepHasNoDigitsOfItsOwn()
 testTypedTextIsStoredWhenEditingEnds()
 testFocusWalksTheControlsAndActivateChangesOne()
 testAChangeMadeElsewhereReachesTheMountedPage()

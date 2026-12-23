@@ -3,8 +3,8 @@
 local eventHandlers = require 'scripts.h3.components.eventHandlers'
 local textInput = require 'scripts.h3.components.textInput'
 
-local Assert, MathCeil, MathFloor, MathMax, MathMin, Next, ToNumber, ToString =
-  assert, math.ceil, math.floor, math.max, math.min, next, tonumber, tostring
+local Assert, MathCeil, MathFloor, MathMax, MathMin, Next, StrFormat, ToNumber, ToString =
+  assert, math.ceil, math.floor, math.max, math.min, next, string.format, tonumber, tostring
 
 local EmptyOptions = {}
 
@@ -39,6 +39,8 @@ local function numberInput(options)
 
     if step then
       nextValue = stepOrigin + MathFloor((nextValue - stepOrigin) / step + 0.5) * step
+      -- 17 steps of 0.05 come to 0.8500000000000001, which nobody chose.
+      nextValue = ToNumber(StrFormat('%.12g', nextValue)) --[[@as number]]
     end
 
     if minimum then nextValue = MathMax(minimum, nextValue) end
