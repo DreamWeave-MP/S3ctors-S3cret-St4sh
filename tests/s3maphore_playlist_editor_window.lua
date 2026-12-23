@@ -180,7 +180,21 @@ local modules = {
     showMessage = function(text) messages[#messages + 1] = text end,
     texture = function(value) return value end,
   },
-  ['openmw.types'] = { NPC = { classes = { records = {} } } },
+  ['openmw.types'] = {
+    Creature = {
+      records = {
+        { id = 'vivec_god', name = 'Vivec' },
+        vivec_god = { id = 'vivec_god', name = 'Vivec' },
+      },
+    },
+    NPC = {
+      classes = { records = {} },
+      records = {
+        { id = 'caius cosades', name = 'Caius Cosades' },
+        ['caius cosades'] = { id = 'caius cosades', name = 'Caius Cosades' },
+      },
+    },
+  },
   ['openmw.util'] = {
     clamp = function(value, low, high) return math.max(low, math.min(value, high)) end,
     color = {
@@ -738,6 +752,13 @@ local function testMakingAStinger()
   assertEqual(listed 'Stinger', 'Fanfare', 'a shared one is a stinger again')
   assertEqual(Catalog.entry('Fanfare').properties.stinger.cooldown, 30, 'as it was')
 
+  click 'tabs/tab_1'
+  addRule('talking to...', 'talkingTo')
+  click 'values1/choose'
+  assert(shows 'Vivec' and shows 'Caius Cosades', 'people, and creatures one can talk to')
+  click 'h3ui_scroll_content/vivec_god'
+  click 'chooser/done'
+  assert(shows 'You are talking to Vivec', 'by name')
   click 'actions/revert'
   click 'Dialog/confirm'
   click 'category/tab_1'

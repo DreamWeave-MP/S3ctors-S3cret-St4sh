@@ -40,6 +40,7 @@ tes3 = tes3
 ---@field MOVEMENT 2
 ---@field SPELL_SCHOOL 4
 ---@field STANCE 8
+---@field SPEAKER 32
 
 ---@class StateChangeReasons: StrictReadOnlyTable
 ---@field Died 'DIED'
@@ -135,7 +136,7 @@ tes3 = tes3
 ---@class S3maphoreConditionSpec
 ---@field kind 'rule'|'state'
 ---@field id string
----@field question 'Where'|'When'|'Fighting'|'You'|'Modders' What it is listed under.
+---@field question 'Where'|'When'|'Fighting'|'Talking'|'You'|'Modders' What it is listed under.
 ---@field arguments string[]
 ---@field valueType 'boolean'|'number'|'string'?
 ---@field choices string[]? Everything a state can be.
@@ -171,6 +172,11 @@ tes3 = tes3
 ---@field combatTargetTagged fun(tags: string[]): S3maphoreConditionNode
 ---@field dynamicStatThreshold fun(stats: StatThresholdMap): S3maphoreConditionNode
 ---@field fightingVampires fun(): S3maphoreConditionNode
+---@field isTalking fun(isTalking: boolean?): S3maphoreConditionNode
+---@field talkingTo fun(people: S3maphoreNames): S3maphoreConditionNode By record ID.
+---@field talkingToFaction fun(factions: S3maphoreNames): S3maphoreConditionNode
+---@field talkingToClass fun(classes: S3maphoreNames): S3maphoreConditionNode
+---@field talkingToRace fun(races: S3maphoreNames): S3maphoreConditionNode
 ---@field objectExact fun(objects: S3maphoreNames): S3maphoreConditionNode Also takes one of the `Tilesets`.
 ---@field typeCount fun(count: { type: string, min: number?, max: number? }): S3maphoreConditionNode
 ---@field staticContentFile fun(files: S3maphoreNames): S3maphoreConditionNode
@@ -478,6 +484,20 @@ tes3 = tes3
 ---@field movementMode S3maphoreMovementMode
 ---@field weather string
 ---@field selectedSpellSchool string?
+---@field isTalking boolean Whether a conversation is open.
+---@field speaker S3maphoreSpeaker? Who it is with.
+
+---Whoever the player is talking to. Every ID is in lower case.
+---@class S3maphoreSpeaker
+---@field class string? Nil for a creature.
+---@field factions table<string, true>
+---@field race string? Nil for a creature.
+---@field recordId string
+
+---What a theme can be for.
+---@class S3maphoreSpeakerKind
+---@field find fun(id: string): any The record of an ID in lower case, or nil.
+---@field rule string The rule that asks for it.
 
 ---@class CellMatchPatterns
 ---@field disallowed string[]?

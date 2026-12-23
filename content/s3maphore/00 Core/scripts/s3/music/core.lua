@@ -42,10 +42,12 @@ local PlaylistCatalog = require 'scripts.s3.music.playlistCatalog'
 local PlaylistEditor = require 'scripts.s3.music.playlistEditor'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
+local Speaker = require 'scripts.s3.music.speaker'
 local StateWatchers = require 'scripts.s3.music.stateWatchers'
 local Stingers = require 'scripts.s3.music.stingers'
 local Text = require 'scripts.s3.music.text'
 local TrackSelection = require 'scripts.s3.music.trackSelection'
+local checkSpeakers = require 'scripts.s3.music.speakerCheck'
 local musicUtil = require 'scripts.s3.music.util'
 local stalledFor = require 'scripts.s3.music.stallWatchdog'
 ---@type Rand
@@ -299,6 +301,10 @@ local function realResolvePlaylist()
   if newPlaylist == MusicManager.desiredPlaylist then return end
   MusicManager.desiredPlaylist = newPlaylist
   resolverDirty = true
+  -- One that starts at once does not wait for the silence between two songs either.
+  if newPlaylist and newPlaylist.interruptMode == MusicManager.INTERRUPT.Override then
+    SilenceManager.time = 0
+  end
 end
 
 ---Drop every playlist to borrow from that is not there or a stinger, and report it to whoever wrote the file.
@@ -405,6 +411,7 @@ StateMachine:state('init_player', function()
   updateCellMetadata()
 
   dropMissingLenders()
+  checkSpeakers()
   announceProblems()
 
   musicUtil.debugLog 'Coroutine load complete, initializing cell presence'
@@ -854,8 +861,11 @@ local scriptInterface = {
       MusicManager.callTrackChangedHandlers(eventData)
     end,
 
+    DialogueResponse = Speaker.onDialogueResponse,
+
     ---@param eventData { oldMode: string, newMode: string, arg: any }
     UiModeChanged = function(eventData)
+      Speaker.onUiModeChanged(eventData)
       if eventData.oldMode == Interfaces.UI.MODE.Interface then
         PlaylistEditor.onInterfaceLeft(eventData.newMode)
       end
