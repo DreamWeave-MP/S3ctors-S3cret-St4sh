@@ -5,44 +5,11 @@ local StrFormat = string.format
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_parity_theme%.lua$' or '.'
 
-package.path = StrFormat('%s/content/h3lp_yours3lf/?.lua;%s', root, package.path)
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-package.preload['openmw.async'] = function()
-  return { callback = function(_, callback) return callback end }
-end
-package.preload['openmw.interfaces'] = function() return {} end
-package.preload['openmw.ui'] = function()
-  local function content(value)
-    return setmetatable({}, {
-      __index = function(_, key) return value[key] end,
-      __len = function() return #value end,
-    })
-  end
+require 'support.openmw.init'()
 
-  return {
-    ALIGNMENT = { Center = 'Center', End = 'End', Start = 'Start' },
-    TYPE = {
-      Container = 'Container',
-      Flex = 'Flex',
-      Image = 'Image',
-      Text = 'Text',
-      TextEdit = 'TextEdit',
-      Widget = 'Widget',
-    },
-    content = content,
-    texture = function(value) return value end,
-  }
-end
-package.preload['openmw.util'] = function()
-  return {
-    color = {
-      rgb = function(red, green, blue) return { red, green, blue } end,
-      rgba = function(red, green, blue, alpha) return { red, green, blue, alpha } end,
-    },
-    vector2 = function(x, y) return { x = x, y = y } end,
-    vector4 = function(x, y, z, w) return { x = x, y = y, z = z, w = w } end,
-  }
-end
 package.preload['scripts.omw.mwui.constants'] = function()
   return { padding = 2, border = 2, thickBorder = 4, whiteTexture = { path = 'white' } }
 end

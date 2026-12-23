@@ -1,132 +1,24 @@
 ---@omw-context none
 
+local StrFormat = string.format
+
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_appearance%.lua$' or '.'
 
-package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-local ContentFiles = { ['StarwindRemasteredV1.15.esm'] = true }
-local values = {}
-local customValues = {}
-local subscriber
-local customSubscriber
-local timers = {}
-local requestedSections = {}
-local defaultThemeExists = false
 local DefaultThemeHint = 'morrowind'
-
--- Luau's typeof reads a metatable __type only from engine-tagged userdata, never from newproxy,
--- so the mock records each engine type name and answers for it the way the engine's typeof does.
-local IsLuau = _VERSION == 'Luau'
-local EngineTypeNames = setmetatable({}, { __mode = 'k' })
-
-if IsLuau then
-  local builtinTypeof = typeof
-  typeof = function(value) return EngineTypeNames[value] or builtinTypeof(value) end
-end
-
-local function engineColor(hex)
-  local color = newproxy(true)
-  local metatable = getmetatable(color)
-
-  if IsLuau then
-    EngineTypeNames[color] = 'openmw.util.Color'
-    metatable.__index = { asHex = function() return hex end }
-  else
-    metatable.__index = {
-      __type = { name = 'Misc::Color' },
-      asHex = function() return hex end,
-    }
-  end
-
-  return color
-end
-
-package.preload['openmw.vfs'] = function()
-  return {
-    fileExists = function(path)
-      assert(path == 'scripts/h3/ui/defaultTheme.lua')
-      return defaultThemeExists
-    end,
-  }
-end
-
-package.preload['scripts.h3.ui.defaultTheme'] = function() return DefaultThemeHint end
-
-package.preload['openmw.async'] = function()
-  return {
-    callback = function(_, callback) return callback end,
-    newUnsavableSimulationTimer = function(_, _, callback) timers[#timers + 1] = callback end,
-  }
-end
-
-package.preload['openmw.core'] = function()
-  return {
-    contentFiles = {
-      has = function(name) return ContentFiles[name] == true end,
-    },
+local files = {}
+local standIn = require 'support.openmw.init' {
+  core = {
+    contentFiles = { ['StarwindRemasteredV1.15.esm'] = true },
     l10n = function()
       return function(key) return key end
     end,
-  }
-end
-
-package.preload['openmw.storage'] = function()
-  local function newSection(data, onSet)
-    local section = {
-      get = function(_, key) return data[key] end,
-      asTable = function()
-        local copy = {}
-        for key, value in next, data do
-          copy[key] = value
-        end
-        return copy
-      end,
-      set = function(_, key, value)
-        data[key] = value
-        if onSet then onSet(section, key) end
-      end,
-      subscribe = function(_, callback)
-        if data == values then
-          subscriber = callback
-        else
-          customSubscriber = callback
-        end
-      end,
-    }
-    return section
-  end
-
-  local section = newSection(values, function(section, key)
-    if subscriber then subscriber(section, key) end
-  end)
-  local customSection = newSection(customValues, function(section, key)
-    if customSubscriber then customSubscriber(section, key) end
-  end)
-
-  return {
-    playerSection = function(name)
-      requestedSections[name] = true
-      if name == 'SettingsPlayerH3UICustom' then return customSection end
-      return section
-    end,
-  }
-end
-
-package.preload['openmw.util'] = function()
-  return {
-    clamp = function(value, minimum, maximum) return math.max(minimum, math.min(value, maximum)) end,
-    color = {
-      hex = engineColor,
-      rgb = function(red, green, blue) return { red, green, blue } end,
-      rgba = function(red, green, blue, alpha) return { red, green, blue, alpha } end,
-    },
-    vector2 = function(x, y) return { x = x, y = y } end,
-  }
-end
-
-package.preload['openmw.interfaces'] = function()
-  return {
+  },
+  files = files,
+  interfaces = {
     MWUI = {
       templates = {
         borders = {},
@@ -137,8 +29,20 @@ package.preload['openmw.interfaces'] = function()
         padding = {},
       },
     },
-  }
-end
+  },
+  settings = { SettingsPlayerH3UI = {}, SettingsPlayerH3UICustom = {} },
+}
+
+local storage = require 'openmw.storage'
+local ui = require 'openmw.ui'
+local util = require 'openmw.util'
+
+local settings = storage.playerSection 'SettingsPlayerH3UI'
+local customSettings = storage.playerSection 'SettingsPlayerH3UICustom'
+local values = standIn.stored.SettingsPlayerH3UI
+local customValues = standIn.stored.SettingsPlayerH3UICustom
+
+package.preload['scripts.h3.ui.defaultTheme'] = function() return DefaultThemeHint end
 
 package.preload['scripts.omw.mwui.constants'] = function()
   return {
@@ -153,31 +57,10 @@ package.preload['scripts.omw.mwui.constants'] = function()
   }
 end
 
-package.preload['openmw.ui'] = function()
-  return {
-    content = function(value) return value end,
-    ALIGNMENT = { Center = 'Center' },
-    TYPE = {
-      Container = 'Container',
-      Flex = 'Flex',
-      Image = 'Image',
-      Text = 'Text',
-      TextEdit = 'TextEdit',
-      Widget = 'Widget',
-    },
-    texture = function(value) return value end,
-  }
-end
-
 local appearance = require 'scripts.h3.ui.appearance'
 local themeModule = require 'scripts.h3.ui.theme'
 
-local function flushTimers()
-  while #timers > 0 do
-    local callback = table.remove(timers, 1)
-    callback()
-  end
-end
+local flushTimers = standIn.timers.run
 
 local registry = {}
 local morrowind = themeModule.new({
@@ -193,7 +76,7 @@ local morrowind = themeModule.new({
       bigAnswerPressed = 'f3ed16',
     },
     spacing = { padding = 2 },
-    texture = { white = { path = 'white' } },
+    texture = { white = ui.texture { path = 'white' } },
   },
 }, registry)
 local starwind = themeModule.new({
@@ -201,7 +84,7 @@ local starwind = themeModule.new({
   tokens = {
     color = {
       text = '22affb',
-      header = engineColor '80fff5',
+      header = util.color.hex '80fff5',
       active = '22affb',
       accent = '22affb',
       misc = '22affb',
@@ -237,13 +120,16 @@ appearance.registerTheme {
 
 appearance.selectTheme 'customChrome'
 local directBookFrame = require 'scripts.h3.components.bookFrame' {}
-assert(directBookFrame.template.content[1].props.resource.path == 'white')
+assert(standIn.source(directBookFrame.template.content[1].props.resource).path == 'white')
 assert(directBookFrame.template.content[2].name == 'h3ui_content')
 assert(
   directBookFrame.template.content[2].external ~= nil
     and directBookFrame.template.content[2].external.slot
 )
-assert(directBookFrame.template.content[3].props.resource.path == 'textures/custom/top-left.dds')
+assert(
+  standIn.source(directBookFrame.template.content[3].props.resource).path
+    == 'textures/custom/top-left.dds'
+)
 assert(directBookFrame.template.content[3].props.size.x == 3)
 appearance.selectTheme 'starwind'
 flushTimers()
@@ -275,7 +161,8 @@ assert(directBox.template.content[2].props.size == nil)
 assert(directBox.template.content[3].props.relativePosition.x == 1)
 assert(directBox.template.content[3].props.position.x == 4)
 assert(
-  directBox.template.content[4].props.resource.path == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
+  standIn.source(directBox.template.content[4].props.resource).path
+    == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
 )
 local function templatePart(layout, name)
   for index = 1, #layout.template.content do
@@ -317,13 +204,11 @@ local buttonLabel = findDescendant(
 assert(buttonLabel and buttonLabel.props.textColor == appearance.token 'color.text')
 assert(directButton.template.content[1].name == 'h3ui_content')
 assert(
-  directButton.template.content[2].props.resource.path
+  standIn.source(directButton.template.content[2].props.resource).path
     == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
 )
 assert(button({ label = 'Another button' }).template == directButton.template)
 
-assert(requestedSections.SettingsPlayerH3UI)
-assert(requestedSections.SettingsPlayerH3UICustom)
 assert(appearance.currentThemeId() == 'starwind')
 assert(values.theme == 'starwind')
 assert(values.text == '22affb')
@@ -343,41 +228,32 @@ assert(appearance.activeTheme().chrome().preferredSource == 'h3ui')
 
 local cachedAppearance = appearance.current()
 assert(cachedAppearance == appearance.activeTheme())
-values.chromeSource = 'theme'
-subscriber(nil, 'chromeSource')
+settings:set('chromeSource', 'theme')
 assert(appearance.chromeSource() == 'theme')
 assert(appearance.current() ~= cachedAppearance)
 assert(appearance.activeTheme().chrome().preferredSource == 'h3ui')
 
 assert(appearance.normalizeChromeSource 'h3ui:nope' == nil)
-values.chromeSource = 'h3ui:nope'
-subscriber(nil, 'chromeSource')
+settings:set('chromeSource', 'h3ui:nope')
 assert(appearance.chromeSource() == 'auto')
 assert(appearance.normalizeMaterialFamily 'stone' == 'stone')
 assert(appearance.normalizeMaterialFamily 'nope' == nil)
-values.chromeMaterialFamily = 'stone'
-subscriber(nil, 'chromeMaterialFamily')
+settings:set('chromeMaterialFamily', 'stone')
 assert(appearance.chromeMaterialFamily() == 'stone')
-values.chromeMaterial = 'dark_rock'
-subscriber(nil, 'chromeMaterial')
+settings:set('chromeMaterial', 'dark_rock')
 assert(appearance.chromeMaterial() == 'dark_rock')
-values.chromeMaterialFamily = 'wood'
-subscriber(nil, 'chromeMaterialFamily')
+settings:set('chromeMaterialFamily', 'wood')
 assert(appearance.chromeMaterial() == 'bamboo_wall')
-values.chromeMaterialFamily = 'nope'
-subscriber(nil, 'chromeMaterialFamily')
+settings:set('chromeMaterialFamily', 'nope')
 assert(appearance.chromeMaterialFamily() == 'concrete')
 assert(appearance.chromeMaterial() == 'coral_fort_wall_02')
 appearance.selectMaterialFamily 'wood'
 assert(values.chromeMaterialFamily == 'wood')
 assert(values.chromeMaterial == 'bamboo_wall')
 assert(appearance.chromeMaterial() == 'bamboo_wall')
-values.chromeSource = 'h3ui'
-subscriber(nil, 'chromeSource')
-values.chromeMaterialFamily = 'stone'
-subscriber(nil, 'chromeMaterialFamily')
-values.chromeMaterial = 'dark_rock'
-subscriber(nil, 'chromeMaterial')
+settings:set('chromeSource', 'h3ui')
+settings:set('chromeMaterialFamily', 'stone')
+settings:set('chromeMaterial', 'dark_rock')
 local resolvedChrome = appearance.activeTheme().chrome()
 assert(resolvedChrome.frame.thin.path == 'textures/h3ui/chrome/dark_rock.dds')
 assert(resolvedChrome.caption.path == 'textures/h3ui/chrome/dark_rock.dds')
@@ -395,12 +271,10 @@ assert(values.theme == 'custom')
 assert(appearance.activeTheme().token('color.text'):asHex() == '123456')
 assert(appearance.activeTheme().token('color.header'):asHex() == 'dfc99f')
 local customCachedAppearance = appearance.current()
-customValues.text = '654321'
-customSubscriber(nil, 'text')
+customSettings:set('text', '654321')
 assert(appearance.current() ~= customCachedAppearance)
 assert(appearance.activeTheme().token('color.text'):asHex() == '654321')
-customValues.text = '123456'
-customSubscriber(nil, 'text')
+customSettings:set('text', '123456')
 
 appearance.selectTheme 'starwind'
 flushTimers()
@@ -413,14 +287,11 @@ assert(values.theme == 'custom')
 assert(values.text == '123456')
 assert(values.header == 'dfc99f')
 
-values.menuTransparency = 1.5
-subscriber(nil, 'menuTransparency')
+settings:set('menuTransparency', 1.5)
 assert(appearance.activeTheme().token 'transparency.menu' == 1)
-values.chromeTransparency = 0.25
-subscriber(nil, 'chromeTransparency')
+settings:set('chromeTransparency', 0.25)
 assert(appearance.activeTheme().token 'transparency.chrome' == 0.25)
-values.textSizeNormal = 24
-subscriber(nil, 'textSizeNormal')
+settings:set('textSizeNormal', 24)
 assert(appearance.activeTheme().token 'textSize.normal' == 24)
 
 appearance.reset()
@@ -433,10 +304,8 @@ assert(values.textSizeHeader == 18)
 assert(values.chromeSource == 'auto')
 assert(customValues.text == '123456')
 
-values.theme = 'starwind'
-subscriber(nil, 'theme')
-values.text = '22affb'
-subscriber(nil, 'text')
+settings:set('theme', 'starwind')
+settings:set('text', '22affb')
 flushTimers()
 assert(values.theme == 'starwind')
 assert(values.text == '22affb')
@@ -446,8 +315,7 @@ appearance.selectTheme 'custom'
 assert(values.theme == 'custom')
 assert(values.text == '123456')
 
-values.theme = 'morrowind'
-subscriber(nil, 'theme')
+settings:set('theme', 'morrowind')
 assert(values.text == '123456')
 flushTimers()
 assert(values.text == 'caa560')
@@ -461,8 +329,7 @@ flushTimers()
 assert(values.theme == 'starwind')
 assert(values.text == '22affb')
 
-values.theme = 'missing-theme'
-subscriber(nil, 'theme')
+settings:set('theme', 'missing-theme')
 assert(appearance.currentThemeId() == 'starwind')
 assert(values.theme == 'missing-theme')
 
@@ -504,8 +371,7 @@ flushTimers()
 assert(values.theme == 'starwind')
 assert(values.text == '22affb', 'initial preset must replace orphaned palette values')
 assert(customValues.text == 'caa560', 'orphaned colors must not be migrated into Custom')
-values.theme = 'morrowind'
-subscriber(nil, 'theme')
+settings:set('theme', 'morrowind')
 assert(fresh.currentThemeId() == 'morrowind', 'external theme selection must remain authoritative')
 flushTimers()
 assert(fresh.activeTheme().token('color.text'):asHex() == 'caa560')
@@ -525,7 +391,7 @@ assert(
   fresh.currentThemeId() == 'starwind',
   'absent default theme hint must use environment detection'
 )
-defaultThemeExists = true
+files['scripts/h3/ui/defaultTheme.lua'] = true
 fresh = freshSettings()
 assert(
   fresh.currentThemeId() == 'morrowind',
@@ -545,7 +411,7 @@ DefaultThemeHint = 42
 fresh = freshSettings()
 local ok, err = pcall(fresh.currentThemeId)
 assert(not ok and tostring(err):find('must return a theme ID string', 1, true))
-defaultThemeExists = false
+files['scripts/h3/ui/defaultTheme.lua'] = nil
 flushTimers()
 
 fresh = freshSettings()

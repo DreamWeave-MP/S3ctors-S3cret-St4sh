@@ -1,88 +1,23 @@
 ---@omw-context none
 
+local StrFormat = string.format
+
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_settings_integration%.lua$' or '.'
 
-package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-local GetMetatable, NewProxy, PCall, StrFind, StrFormat, ToString, Type =
-  getmetatable, newproxy, pcall, string.find, string.format, tostring, type
+local ToString, Type = tostring, type
 
-package.preload['openmw.async'] = function()
-  return { callback = function(_, fn) return fn end }
-end
-
-package.preload['openmw.input'] = function()
-  return { isMouseButtonPressed = function() return false end }
-end
-
-package.preload['openmw.ui'] = function()
-  -- Content as the engine gives it: by position, by a child's name, and with add and indexOf.
-  local function content(value)
-    local function find(key)
-      for index = 1, #value do
-        local child = value[index]
-        if child == key or (Type(child) == 'table' and child.name == key) then return index end
-      end
-    end
-
-    local methods = {
-      add = function(_, child) value[#value + 1] = child end,
-      indexOf = function(_, key) return find(key) end,
-    }
-
-    local proxy = NewProxy(true)
-    local metatable = GetMetatable(proxy)
-    metatable.__index = function(_, key)
-      if Type(key) == 'number' then return value[key] end
-      if methods[key] then return methods[key] end
-      local index = find(key)
-      return index and value[index] or nil
-    end
-    metatable.__newindex = function(_, key, child)
-      local index = Type(key) == 'number' and key or find(key)
-      if child == nil then
-        if index then table.remove(value, index) end
-      elseif index then
-        value[index] = child
-      else
-        value[#value + 1] = child
-      end
-    end
-    metatable.__len = function() return #value end
-    return proxy
-  end
-
-  return {
-    content = content,
-    layers = { indexOf = function() return 1 end },
-    screenSize = function() return { x = 1920, y = 1080 } end,
-    texture = function(options) return options end,
-    ALIGNMENT = { Start = 'Start', Center = 'Center', End = 'End' },
-    TYPE = {
-      Flex = 'Flex',
-      Image = 'Image',
-      Text = 'Text',
-      TextEdit = 'TextEdit',
-      Widget = 'Widget',
-    },
-  }
-end
-
-package.preload['openmw.util'] = function()
-  return {
-    clamp = function(value, low, high)
-      if value < low then return low end
-      if value > high then return high end
-      return value
+local standIn = require 'support.openmw.init' {
+  core = {
+    -- A name as its context and key, so a test can tell which context resolved it.
+    l10n = function(context)
+      return function(key) return StrFormat('%s:%s', context, key) end
     end,
-    color = {
-      rgb = function(r, g, b) return { r = r, g = g, b = b } end,
-      rgba = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end,
-    },
-    vector2 = function(x, y) return { x = x, y = y } end,
-  }
-end
+  },
+}
 
 package.preload['scripts.h3.ui.appearance'] = function()
   return {
@@ -95,7 +30,7 @@ end
 local function plainFrame(options)
   local ui = require 'openmw.ui'
   return {
-    type = 'Widget',
+    type = ui.TYPE.Widget,
     name = options.name,
     props = options.props,
     external = options.external,
@@ -110,41 +45,20 @@ package.preload['scripts.h3.ui.surface'] = function() return { build = plainFram
 package.preload['scripts.h3.ui.chrome'] = function()
   return {
     frame = plainFrame,
-    texture = function(value) return { art = value } end,
+    texture = function(value) return { path = value } end,
   }
 end
 
-package.preload['openmw.core'] = function()
-  return {
-    l10n = function(context)
-      return function(key) return StrFormat('%s:%s', context, key) end
-    end,
-  }
-end
-
-local values, subscribers, writes = {}, {}, {}
-package.preload['openmw.storage'] = function()
-  local section = {
-    get = function(_, key) return values[key] end,
-    set = function(_, key, value)
-      writes[#writes + 1] = StrFormat('%s=%s', key, ToString(value))
-      values[key] = value
-      for index = 1, #subscribers do
-        subscribers[index]('SettingsTest', key)
-      end
-    end,
-    subscribe = function(_, callback) subscribers[#subscribers + 1] = callback end,
-  }
-  return { playerSection = function() return section end }
-end
-
+local writes = standIn.writes
 local adapters = require 'scripts.h3.ui.components'
 local newFocusManager = require 'scripts.h3.ui.focusManager'
 local newRegistry = require 'scripts.h3.ui.registry'
 local newResolver = require 'scripts.h3.ui.resolver'
 local newScope = require 'scripts.h3.ui.scope'
 local recipes = require 'scripts.h3.ui.recipes.init'
+local storage = require 'openmw.storage'
 local themeModule = require 'scripts.h3.ui.theme'
+local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local function assertEqual(actual, expected, message)
@@ -207,6 +121,16 @@ local function group()
   }
 end
 
+local Section = storage.playerSection 'SettingsTest'
+
+-- What every test starts from.
+local function store()
+  Section:reset { on = true, low = 10, volume = 0.25, mode = 'loud', label = 'hello' }
+  for index = #writes, 1, -1 do
+    writes[index] = nil
+  end
+end
+
 -- A page mounted as a registered page is: one Element, a scope that redraws it, a surface.
 local function mount()
   local element = { updates = 0 }
@@ -235,7 +159,7 @@ local function find(layout, name)
 end
 
 local function testThePageIsBuiltFromTheShippedComponents()
-  values, writes = { on = true, low = 10, volume = 0.25, mode = 'loud', label = 'hello' }, {}
+  store()
   local element = mount()
   local page = element.layout
 
@@ -257,7 +181,7 @@ local function testThePageIsBuiltFromTheShippedComponents()
 end
 
 local function testFocusWalksTheControlsAndActivateChangesOne()
-  values, writes = { on = true, low = 10, volume = 0.25, mode = 'loud', label = 'hello' }, {}
+  store()
   local element, _, surface = mount()
 
   assertEqual(surface.intent 'down', true, 'focus enters the page')
@@ -268,7 +192,7 @@ local function testFocusWalksTheControlsAndActivateChangesOne()
   local toggle = surface.focused()
   assert(toggle and toggle ~= first, 'Down moves on to the first field')
   assertEqual(surface.intent 'activate', true, 'Activate uses the focused control')
-  assertEqual(writes[1], 'on=false', 'and a toggle writes its new value')
+  assertEqual(writes[1], 'SettingsTest.on=false', 'and a toggle writes its new value')
 
   -- The page hears of its own write and redraws what leans on the toggle.
   focus.flush()
@@ -279,12 +203,12 @@ local function testFocusWalksTheControlsAndActivateChangesOne()
 end
 
 local function testAChangeMadeElsewhereReachesTheMountedPage()
-  values, writes = { on = true, low = 10, volume = 0.25, mode = 'loud', label = 'hello' }, {}
+  store()
   local element = mount()
   local before = find(element.layout, 'field_SettingsTest_label')
 
-  values.label = 'changed'
-  subscribers[1]('SettingsTest', 'label')
+  Section:set('label', 'changed')
+  writes[1] = nil
   require('scripts.h3.ui.updateQueue').flush()
 
   local after = find(element.layout, 'field_SettingsTest_label')
@@ -296,7 +220,7 @@ end
 ---@param layout table
 ---@return table?
 local function editBox(layout)
-  if layout.type == 'TextEdit' then return layout end
+  if layout.type == ui.TYPE.TextEdit then return layout end
   local content = layout.content
   for index = 1, content and #content or 0 do
     local found = Type(content[index]) == 'table' and editBox(content[index])
@@ -312,7 +236,7 @@ local function testANumberOnAStepHasNoDigitsOfItsOwn()
 end
 
 local function testTypedTextIsStoredWhenEditingEnds()
-  values, writes = { on = true, low = 10, volume = 0.25, mode = 'loud', label = 'hello' }, {}
+  store()
   local element = mount()
   local box = editBox(find(element.layout, 'field_SettingsTest_label'))
   assert(box, 'the field holds a text box')
@@ -320,7 +244,11 @@ local function testTypedTextIsStoredWhenEditingEnds()
   box.events.textChanged('hello there', box)
   assertEqual(#writes, 0, 'nothing is written while typing')
   box.events.focusLoss(nil, box)
-  assertEqual(writes[1], 'label=hello there', 'what was typed is written when editing ends')
+  assertEqual(
+    writes[1],
+    'SettingsTest.label=hello there',
+    'what was typed is written when editing ends'
+  )
 end
 
 testThePageIsBuiltFromTheShippedComponents()

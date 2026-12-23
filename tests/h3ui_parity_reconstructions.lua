@@ -5,318 +5,37 @@ local StrFormat = string.format
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_parity_reconstructions%.lua$' or '.'
 
-package.path = StrFormat('%s/content/h3lp_yours3lf/?.lua;%s', root, package.path)
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-local Gmst = {
-  fUnarmoredBase1 = 0.1,
-  fUnarmoredBase2 = 0.065,
-  sAllTab = 'All',
-  sApparelTab = 'Apparel',
-  sArmor = 'Armor',
-  sBack = 'Back',
-  sBarter = 'Barter',
-  sBirthSign = 'Birthsign',
-  sBounty = 'Bounty',
-  sClass = 'Class',
-  sCostChance = 'Cost/Chance',
-  sCostCharge = 'Cost/Charge',
-  sDelete = 'Delete',
-  sFatigue = 'Fatigue',
-  sGoodbye = 'Goodbye',
-  sHealth = 'Health',
-  sLevel = 'Level',
-  sMagic = 'Magicka',
-  sMagicItem = 'Magic Items',
-  sMagicTab = 'Magic',
-  sMiscTab = 'Misc',
-  sPersuasion = 'Persuasion',
-  sPowers = 'Powers',
-  sRace = 'Race',
-  sReputation = 'Reputation',
-  sServiceTrainingTitle = 'Training',
-  sSkillClassMajor = 'Major Skills',
-  sSkillClassMinor = 'Minor Skills',
-  sSkillClassMisc = 'Misc Skills',
-  sSkillHandtohand = 'Hand-to-hand',
-  sSpells = 'Spells',
-  sTakeAll = 'Take All',
-  sWeaponTab = 'Weapon',
-  sClassChoiceMenu1 = 'Answer questions',
-  sClassChoiceMenu2 = 'Pick a class',
-  sClassChoiceMenu3 = 'Create a class',
-  sName = 'Name',
-  sNext = 'Next',
-  sRest = 'Rest',
-  sRestIllegal = 'Resting here is illegal.',
-  sRestMenu2 = 'hours',
-  sRestMenu3 = 'Rest a while',
-  sTake = 'Take',
-  sUntilHealed = 'Until Healed',
-  sWait = 'Wait',
-}
-
--- What the player's cell and health are, which decide the rest window's texts and buttons.
-local Player = { health = 50, noSleep = false }
-
-local L10n = {
-  Calendar = { am = 'a.m.', day = 'Day', month3 = 'First Seed', pm = 'p.m.' },
-  Interface = {
-    Cancel = 'Cancel',
-    Close = 'Close',
-    No = 'No',
-    None = 'None',
-    OK = 'OK',
-    Yes = 'Yes',
-  },
-  OMWEngine = { QuitGameConfirmation = 'Quit the game?' },
-}
+local install = require 'support.openmw.init'
+local newWorld = require 'support.openmw.world'
+local util = require 'support.openmw.util'
 
 -- What the windows about the player and the world read: the game state of a test.
-local World = {
-  attributes = { { id = 'strength', name = 'Strength' }, { id = 'luck', name = 'Luck' } },
-  skills = {
-    { id = 'block', name = 'Block' },
-    { id = 'acrobatics', name = 'Acrobatics' },
-    { id = 'sneak', name = 'Sneak' },
-    { id = 'unarmored', name = 'Unarmored' },
+local World = newWorld()
+local Player, Texts = World.player, World.gmst
+local QuitText = World.l10n.OMWEngine.QuitGameConfirmation
+
+local standIn = install {
+  ui = {
+    layers = {
+      { name = 'Modal', size = util.vector2(1280, 720) },
+      { name = 'Windows', size = util.vector2(1920, 1080) },
+    },
+    screenSize = util.vector2(1280, 720),
   },
-  spells = {},
-  carried = {},
-  worn = {},
-  effects = {},
-  basket = {},
+  world = World,
 }
 
-local function vector2(x, y)
-  return setmetatable({ x = x, y = y }, {
-    __add = function(left, right) return vector2(left.x + right.x, left.y + right.y) end,
-    __sub = function(left, right) return vector2(left.x - right.x, left.y - right.y) end,
-    __index = {
-      length = function(vector) return math.sqrt(vector.x * vector.x + vector.y * vector.y) end,
-    },
-  })
-end
+local ui = require 'openmw.ui'
 
-package.preload['openmw.core'] = function()
-  return {
-    magic = {
-      ENCHANTMENT_TYPE = { CastOnce = 0, CastOnUse = 2 },
-      SPELL_TYPE = { Power = 5, Spell = 0 },
-      effects = { records = { shield = { icon = 'icons/shield.dds' } } },
-      enchantments = { records = { spark = { charge = 40, cost = 5, type = 2 } } },
-    },
-    stats = {
-      Attribute = { records = World.attributes },
-      Skill = {
-        record = function(id)
-          for index = 1, #World.skills do
-            if World.skills[index].id == id then return World.skills[index] end
-          end
-        end,
-        records = World.skills,
-      },
-    },
-    getGameTime = function() return (16 * 24 + 14) * 3600 end,
-    getGMST = function(name) return Gmst[name] end,
-    l10n = function(context)
-      return function(key) return L10n[context][key] end
-    end,
-  }
-end
-package.preload['openmw.self'] = function()
-  return {
-    cell = {
-      hasTag = function(_, tag)
-        assert(tag == 'NoSleep')
-        return Player.noSleep
-      end,
-    },
-    object = 'player',
-    position = vector2(0, 0),
-  }
-end
-package.preload['openmw.types'] = function()
-  local function inventory(items)
-    return { getAll = function() return items end }
-  end
-
-  -- A kind of item: its records by id, and whether an object is one of it.
-  local function kind(records)
-    local items
-    items = {
-      objectIsInstance = function(object) return object.type == items end,
-      record = function(object)
-        local id = type(object) == 'table' and object.recordId or object
-        return assert(records[id], id)
-      end,
-    }
-    return items
-  end
-
-  local types = {
-    Actor = {
-      EQUIPMENT_SLOT = { CarriedRight = 16 },
-      activeEffects = function() return World.effects end,
-      getCapacity = function() return 150.5 end,
-      getEncumbrance = function() return 9.25 end,
-      getEquipment = function() return { [16] = World.weapon } end,
-      getSelectedEnchantedItem = function() return nil end,
-      getSelectedSpell = function() return World.selectedSpell end,
-      hasEquipped = function(_, item) return World.worn[item] == true end,
-      inventory = function() return inventory(World.carried) end,
-      spells = function() return World.spells end,
-      stats = {
-        attributes = {
-          luck = function() return { modified = 41.9 } end,
-          strength = function() return { modified = 30 } end,
-        },
-        dynamic = {
-          fatigue = function() return { base = 200, current = 180, modifier = 0 } end,
-          health = function() return { base = 50, current = Player.health, modifier = 0 } end,
-          magicka = function() return { base = 30, current = 40, modifier = 10 } end,
-        },
-        level = function() return { current = 3 } end,
-      },
-    },
-    Apparatus = kind {},
-    Armor = kind {},
-    Book = kind {},
-    Clothing = kind { shirt = { icon = 'icons/shirt.dds', name = 'Shirt' } },
-    Container = {
-      inventory = function(object)
-        assert(object.recordId == 'basket')
-        return inventory(World.basket)
-      end,
-      record = function(object)
-        assert(object.recordId == 'basket')
-        return { name = 'Basket' }
-      end,
-    },
-    Ingredient = kind {
-      ingred_ash_yam_01 = { icon = 'icons/yam.dds', name = 'Ash Yam' },
-      ingred_bread = { icon = 'icons/bread.dds', name = 'Bread' },
-    },
-    Item = { itemData = function() return { enchantmentCharge = 12.5 } end },
-    Light = kind {},
-    Lockpick = kind {},
-    Miscellaneous = kind { gold = { icon = 'icons/gold.dds', name = 'Gold' } },
-    NPC = {
-      classes = {
-        record = function(id)
-          assert(id == 'acrobat')
-          return {
-            majorSkills = { 'acrobatics' },
-            minorSkills = { 'sneak' },
-            name = 'Acrobat',
-          }
-        end,
-      },
-      getDisposition = function(actor, player)
-        assert(actor.recordId == 'clerk' and player.object == 'player')
-        return 40
-      end,
-      races = {
-        record = function(id)
-          assert(id == 'dark elf')
-          return { name = 'Dark Elf' }
-        end,
-      },
-      record = function(object)
-        if object.recordId == 'clerk' then
-          return { name = 'Clerk', servicesOffered = { Misc = World.clerkTrades, Training = true } }
-        end
-        assert(object == 'player' or object.object == 'player')
-        return { class = 'acrobat', name = 'Nerevar', race = 'dark elf' }
-      end,
-      stats = {
-        skills = setmetatable({}, {
-          __index = function(_, id)
-            return function() return { modified = id == 'sneak' and 12.7 or 5 } end
-          end,
-        }),
-      },
-    },
-    Player = {
-      birthSigns = {
-        record = function(id)
-          assert(id == 'lady')
-          return { name = 'The Lady' }
-        end,
-      },
-      getBirthSign = function() return World.sign end,
-      getCrimeLevel = function() return 40 end,
-    },
-    Potion = kind {},
-    Probe = kind {},
-    Repair = kind {},
-    Weapon = kind {
-      sparksword = { enchant = 'spark', icon = 'icons/sword.dds', name = 'Spark Sword' },
-    },
-  }
-  World.types = types
-  return types
-end
 package.preload['scripts.h3.parity.target'] = function()
   return function(recordId) return World.near[recordId] end
 end
-package.preload['openmw.input'] = function()
-  return { isMouseButtonPressed = function() return false end }
-end
-package.preload['openmw_aux.calendar'] = function()
-  return {
-    formatGameTime = function(format, time)
-      assert(format == '*t')
-      assert(time == (16 * 24 + 14) * 3600)
-      return { day = 17, hour = 14, month = 3 }
-    end,
-  }
-end
-package.preload['openmw.async'] = function()
-  return { callback = function(_, callback) return callback end }
-end
-package.preload['openmw.interfaces'] = function() return {} end
-package.preload['openmw.ui'] = function()
-  local function content(value)
-    return setmetatable({}, {
-      __index = function(_, key) return value[key] end,
-      __len = function() return #value end,
-    })
-  end
 
-  local modal = { size = { x = 1280, y = 720 } }
-  return {
-    ALIGNMENT = { Center = 'Center', End = 'End', Start = 'Start' },
-    TYPE = {
-      Container = 'Container',
-      Flex = 'Flex',
-      Image = 'Image',
-      Text = 'Text',
-      TextEdit = 'TextEdit',
-      Widget = 'Widget',
-    },
-    content = content,
-    layers = setmetatable({ modal, { size = vector2(1920, 1080) } }, {
-      __index = {
-        indexOf = function(name) return name == 'Modal' and 1 or name == 'Windows' and 2 or nil end,
-      },
-    }),
-    screenSize = function() return { x = 1280, y = 720 } end,
-    texture = function(value) return value end,
-  }
-end
-package.preload['openmw.util'] = function()
-  return {
-    clamp = function(value, minimum, maximum) return math.max(minimum, math.min(value, maximum)) end,
-    color = {
-      rgb = function(red, green, blue) return { red, green, blue } end,
-      rgba = function(red, green, blue, alpha) return { red, green, blue, alpha } end,
-    },
-    vector2 = vector2,
-    vector4 = function(x, y, z, w) return { x = x, y = y, z = z, w = w } end,
-  }
-end
 package.preload['scripts.omw.mwui.constants'] = function()
-  return { padding = 2, border = 2, thickBorder = 4, whiteTexture = { path = 'white' } }
+  return { padding = 2, border = 2, thickBorder = 4, whiteTexture = ui.texture { path = 'white' } }
 end
 -- The real appearance module has no themes until scripts.h3.ui has loaded in the same script, and
 -- every script gets its own copy of both. The mock refuses in the same way.
@@ -334,7 +53,7 @@ package.preload['scripts.h3.ui.appearance'] = function()
     ['color.text'] = 'text-color',
     ['spacing.padding'] = 2,
     ['textSize.normal'] = 16,
-    ['texture.white'] = 'white',
+    ['texture.white'] = ui.texture { path = 'white' },
     ['transparency.chrome'] = 0.75,
     ['transparency.menu'] = 0.84,
   }
@@ -524,7 +243,9 @@ end
 local function texts(layout)
   local found = {}
   each(layout, function(node)
-    if node.type == 'Text' or node.type == 'TextEdit' then found[#found + 1] = node.props.text end
+    if node.type == ui.TYPE.Text or node.type == ui.TYPE.TextEdit then
+      found[#found + 1] = node.props.text
+    end
   end)
   return table.concat(found, '|')
 end
@@ -583,7 +304,7 @@ local function hasBlank(layout, height)
   return nodeWhere(
     layout,
     function(node)
-      return node.type == 'Widget'
+      return node.type == ui.TYPE.Widget
         and not node.content
         and node.props
         and same(node.props.size, 0, height)
@@ -647,9 +368,9 @@ local function testTextInputKeepsItsDeclaredGeometry()
   )
   assert(frame and same(frame.props.size, 290, 29))
   local edit = nodeWithText(layout, 'Nerevar')
-  assert(edit.type == 'TextEdit')
+  assert(edit.type == ui.TYPE.TextEdit)
   assert(same(edit.props.position, 3, 1) and same(edit.props.size, -12, -3))
-  assert(same(edit.props.relativeSize, 1, 1) and edit.props.textAlignH == 'Start')
+  assert(same(edit.props.relativeSize, 1, 1) and edit.props.textAlignH == ui.ALIGNMENT.Start)
 
   -- The button sizes itself to its caption and, expanding to the left, keeps its right edge.
   local ok = nodeWhere(
@@ -667,12 +388,14 @@ local function testMessageBoxFollowsTheMetrics()
   assert(same(layout.props.position, 0, -48))
 
   local message = nodeWithText(layout, 'A fixed message.')
-  assert(same(message.props.size, 250, 0) and message.props.textAlignH == 'Center')
+  assert(same(message.props.size, 250, 0) and message.props.textAlignH == ui.ALIGNMENT.Center)
   -- The box is the declared width however short the text is.
   assert(
     nodeWhere(
       layout,
-      function(node) return node.props and same(node.props.size, 250, 0) and node.type == 'Widget' end
+      function(node)
+        return node.props and same(node.props.size, 250, 0) and node.type == ui.TYPE.Widget
+      end
     )
   )
 
@@ -695,11 +418,14 @@ local function testDialogsUseTheirTexts()
   -- 110 - 80 - 30 = 0 above the client area's lower edge, so 5 above the window's; the engine's
   -- 60 leaves 60 - 13 - 30 - 5 = 12 between them, and its 24 leaves 12 on each side.
   local confirmation = reconstructions.confirmation_dialog()
-  assert(texts(confirmation) == 'Quit the game?|Yes|No', texts(confirmation))
+  assert(texts(confirmation) == StrFormat('%s|Yes|No', QuitText), texts(confirmation))
   assert(hasSides(confirmation, 12))
   assert(hasBlank(confirmation, 13) and hasBlank(confirmation, 12) and hasBlank(confirmation, 5))
   assert(
-    nodeWhere(confirmation, function(node) return node.type == 'Flex' and node.props.gap == 11 end)
+    nodeWhere(
+      confirmation,
+      function(node) return node.type == ui.TYPE.Flex and node.props.gap == 11 end
+    )
   )
 
   -- Ten above the text and below the buttons, with the frame, and three tens of extra width.
@@ -711,7 +437,9 @@ local function testDialogsUseTheirTexts()
   -- The main margin of 10 and the button margin of 6 on each side; the window's own height
   -- includes the frame, so the lower margin loses the frame's 5.
   local info = reconstructions.infobox()
-  assert(texts(info) == 'Answer questions|Pick a class|Create a class|Back')
+  local choices =
+    { Texts.sClassChoiceMenu1, Texts.sClassChoiceMenu2, Texts.sClassChoiceMenu3, 'Back' }
+  assert(texts(info) == table.concat(choices, '|'), texts(info))
   assert(hasSides(info, 16))
   assert(hasBlank(info, 5 + 10) and hasBlank(info, 10 - 5))
 
@@ -727,15 +455,15 @@ local function testRestWindowFollowsThePlayer()
 
   Player.noSleep, Player.health = true, 20
   local illegal = texts(load(nil).wait_dialog())
-  assert(illegal == StrFormat('%s|Resting here is illegal.|1 hours|Wait|Cancel', date), illegal)
+  assert(illegal == StrFormat('%s|%s|1 Hours|Wait|Cancel', date, Texts.sRestIllegal), illegal)
 
   Player.noSleep, Player.health = false, 50
   local healed = texts(load(nil).wait_dialog())
-  assert(healed == StrFormat('%s|Rest a while|1 hours|Rest|Cancel', date), healed)
+  assert(healed == StrFormat('%s|REST|1 Hours|Rest|Cancel', date), healed)
 
   Player.health = 20
   local hurt = texts(load(nil).wait_dialog())
-  assert(hurt == StrFormat('%s|Rest a while|1 hours|Until Healed|Rest|Cancel', date), hurt)
+  assert(hurt == StrFormat('%s|REST|1 Hours|Until Healed|Rest|Cancel', date), hurt)
 
   Player.health = 50
 end
@@ -753,7 +481,7 @@ local function testRealMetricsBuildEveryReconstruction()
     texts(reconstructions.count_window()) == 'Take|Ash Yam|5|OK|Cancel',
     texts(reconstructions.count_window())
   )
-  assert(texts(reconstructions.confirmation_dialog()) == 'Quit the game?|Yes|No')
+  assert(texts(reconstructions.confirmation_dialog()) == StrFormat('%s|Yes|No', QuitText))
   reconstructions.infobox()
   reconstructions.interactive_messagebox(Entry.interactive_messagebox)
   reconstructions.messagebox(Entry.messagebox)
@@ -779,8 +507,8 @@ end
 
 local function isIcon(path)
   return function(node)
-    local resource = node.props and node.props.resource
-    return type(resource) == 'table' and resource.path == path
+    local made = standIn.source(node.props and node.props.resource)
+    return made and made.path == path
   end
 end
 
@@ -831,7 +559,7 @@ local function testStatsWindowListsThePlayer()
 
   World.sign = 'lady'
   local signed = texts(reconstructions.stats_window())
-  assert(signed:find('|Unarmored|5|Birthsign|The Lady|Reputation|0', 1, true), signed)
+  assert(signed:find('|Unarmored|5|Sign|The Lady|Reputation|0', 1, true), signed)
 end
 
 local function testStatsWindowSharesItsWidthBetweenTwoPanes()
@@ -870,10 +598,8 @@ local function testInventoryWindowShowsWhatThePlayerCarries()
   -- cells before the next begins.
   local icons = {}
   each(inventory, function(node)
-    local resource = node.props and node.props.resource
-    if type(resource) == 'table' and resource.path:find '^icons/' then
-      icons[#icons + 1] = resource.path
-    end
+    local made = standIn.source(node.props and node.props.resource)
+    if made and made.path:find '^icons/' then icons[#icons + 1] = made.path end
   end)
   assert(
     table.concat(icons, ' ') == 'icons/shirt.dds icons/yam.dds icons/gold.dds',

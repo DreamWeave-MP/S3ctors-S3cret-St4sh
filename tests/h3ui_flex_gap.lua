@@ -1,32 +1,16 @@
 ---@omw-context none
 
+local StrFormat = string.format
+
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_flex_gap%.lua$' or '.'
 
-package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-local GetMetatable, NewProxy, PCall, StrFind, StrFormat, Type =
-  getmetatable, newproxy, pcall, string.find, string.format, type
+local PCall, StrFind = pcall, string.find
 
-package.preload['openmw.ui'] = function()
-  local function content(value)
-    local proxy = NewProxy(true)
-    local metatable = GetMetatable(proxy)
-    metatable.__index = function(_, key)
-      if key == 'add' then
-        return function(_, child) value[#value + 1] = child end
-      end
-      if Type(key) == 'number' then return value[key] end
-    end
-    metatable.__len = function() return #value end
-    return proxy
-  end
-
-  return {
-    content = content,
-    TYPE = { Flex = 'Flex', Widget = 'Widget' },
-  }
-end
+require 'support.openmw.init'()
 
 local column = require 'scripts.h3.components.column'
 local grid = require 'scripts.h3.components.grid'
@@ -60,7 +44,7 @@ local function testLinear(name, build, horizontal)
 
   local spaced = build { gap = 6, first, second, third }
   assertChildren(spaced, { first, second, third }, StrFormat('%s with a gap', name))
-  assertEqual(spaced.type, 'Flex', StrFormat('%s: type', name))
+  assertEqual(spaced.type, ui.TYPE.Flex, StrFormat('%s: type', name))
   assertEqual(spaced.props.gap, 6, StrFormat('%s: gap', name))
   assertEqual(spaced.props.horizontal, horizontal, StrFormat('%s: direction', name))
 
@@ -86,9 +70,9 @@ local function testLinear(name, build, horizontal)
   local passed = build { gap = 6, content = explicit }
   assertChildren(passed, { first, second, third }, StrFormat('%s with explicit content', name))
 
-  local callerProps = { arrange = 'Center' }
+  local callerProps = { arrange = ui.ALIGNMENT.Center }
   local copied = build { gap = 6, props = callerProps, first, second }
-  assertEqual(copied.props.arrange, 'Center', StrFormat('%s: caller props kept', name))
+  assertEqual(copied.props.arrange, ui.ALIGNMENT.Center, StrFormat('%s: caller props kept', name))
   assertEqual(callerProps.gap, nil, StrFormat('%s: caller props not written', name))
   assertEqual(callerProps.horizontal, nil, StrFormat('%s: caller direction not written', name))
 
@@ -131,12 +115,12 @@ local function testGrid()
     assertEqual(gridRow.props.horizontal, true, StrFormat('grid row %d: direction', index))
   end
 
-  local rowProps = { arrange = 'Center' }
+  local rowProps = { arrange = ui.ALIGNMENT.Center }
   local unspaced = grid { columns = 3, rowProps = rowProps, items = items }
   assertEqual(#unspaced.content, 2, 'grid without gaps: one widget per row')
   assertEqual(unspaced.props.gap, nil, 'grid without gaps: row gap')
   assertEqual(unspaced.content[1].props.gap, nil, 'grid without gaps: column gap')
-  assertEqual(unspaced.content[1].props.arrange, 'Center', 'grid: row props kept')
+  assertEqual(unspaced.content[1].props.arrange, ui.ALIGNMENT.Center, 'grid: row props kept')
   assertEqual(rowProps.horizontal, nil, 'grid: caller row props not written')
 
   local zero = grid { columns = 2, columnGap = 0, rowGap = 0, items = items }

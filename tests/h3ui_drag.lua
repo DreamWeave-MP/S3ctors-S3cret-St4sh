@@ -1,112 +1,19 @@
 ---@omw-context none
 
+local StrFormat = string.format
+
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_drag%.lua$' or '.'
 
-package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-local GetMetatable, NewProxy, PCall, SetMetatable, StrFormat, ToString, Type =
-  getmetatable, newproxy, pcall, setmetatable, string.format, tostring, type
+local PCall, SetMetatable, ToString = pcall, setmetatable, tostring
 
--- Whether the left button is held, as the engine would answer.
-local buttonDown = false
+local standIn = require 'support.openmw.init'()
 
 -- Every Element the drag module made, in order.
-local icons = {}
-
-package.preload['openmw.async'] = function()
-  -- A fresh callback each time, as the engine makes: two slots share one only if they were
-  -- given the same one.
-  return {
-    callback = function(_, fn)
-      return function(...) return fn(...) end
-    end,
-  }
-end
-
-package.preload['openmw.input'] = function()
-  return { isMouseButtonPressed = function() return buttonDown end }
-end
-
-package.preload['openmw.ui'] = function()
-  -- Content as the engine gives it: by position, by a child's name, and with add and indexOf.
-  local function content(value)
-    local function find(key)
-      for index = 1, #value do
-        local child = value[index]
-        if child == key or (Type(child) == 'table' and child.name == key) then return index end
-      end
-    end
-
-    local methods = {
-      add = function(_, child) value[#value + 1] = child end,
-      indexOf = function(_, key) return find(key) end,
-    }
-
-    local proxy = NewProxy(true)
-    local metatable = GetMetatable(proxy)
-    metatable.__index = function(_, key)
-      if Type(key) == 'number' then return value[key] end
-      if methods[key] then return methods[key] end
-      local index = find(key)
-      return index and value[index] or nil
-    end
-    metatable.__newindex = function(_, key, child)
-      local index = Type(key) == 'number' and key or find(key)
-      if child == nil then
-        if index then table.remove(value, index) end
-      elseif index then
-        value[index] = child
-      else
-        value[#value + 1] = child
-      end
-    end
-    metatable.__len = function() return #value end
-    return proxy
-  end
-
-  return {
-    content = content,
-    create = function(layout)
-      local icon = { layout = layout, updates = 0, destroyed = false }
-      function icon:update() self.updates = self.updates + 1 end
-      function icon:destroy() self.destroyed = true end
-      icons[#icons + 1] = icon
-      return icon
-    end,
-    layers = { indexOf = function() return 1 end },
-    screenSize = function() return { x = 1920, y = 1080 } end,
-    texture = function(options) return options end,
-    ALIGNMENT = { Start = 'Start', Center = 'Center', End = 'End' },
-    TYPE = {
-      Flex = 'Flex',
-      Image = 'Image',
-      Text = 'Text',
-      TextEdit = 'TextEdit',
-      Widget = 'Widget',
-    },
-  }
-end
-
-package.preload['openmw.util'] = function()
-  local Vector = {}
-  Vector.__index = Vector
-  Vector.__sub = function(a, b) return SetMetatable({ x = a.x - b.x, y = a.y - b.y }, Vector) end
-  function Vector:length() return math.sqrt(self.x * self.x + self.y * self.y) end
-
-  return {
-    clamp = function(value, low, high)
-      if value < low then return low end
-      if value > high then return high end
-      return value
-    end,
-    color = {
-      rgb = function(r, g, b) return { r = r, g = g, b = b } end,
-      rgba = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end,
-    },
-    vector2 = function(x, y) return SetMetatable({ x = x, y = y }, Vector) end,
-  }
-end
+local icons = standIn.ui.created
 
 package.preload['scripts.h3.ui.appearance'] = function()
   return {
@@ -119,7 +26,7 @@ end
 local function plainFrame(options)
   local ui = require 'openmw.ui'
   return {
-    type = 'Widget',
+    type = ui.TYPE.Widget,
     name = options.name,
     props = options.props,
     external = options.external,
@@ -197,7 +104,7 @@ end
 
 -- The pointer, as the engine reports it to the widgets.
 local function press(slot, x, y, button)
-  buttonDown = true
+  standIn.pressed.mouse[button or 1] = true
   if slot.events.mousePress then
     slot.events.mousePress({ button = button or 1, position = Vector2(x, y) }, slot)
   end
@@ -212,7 +119,7 @@ end
 ---Let go. While the button was down every event went to `slot`; now the engine gives the
 ---pointer to whatever is under it, in the same step. `over` is that widget, or nil for none.
 local function release(slot, x, y, over, button)
-  buttonDown = false
+  standIn.pressed.mouse[button or 1] = false
   local event = { button = button or 1, position = Vector2(x, y) }
   if slot.events.mouseRelease then slot.events.mouseRelease(event, slot) end
 
@@ -247,19 +154,19 @@ local function testAnAcceptedDrop()
 
   local icon = icons[#icons]
   assertEqual(icon.layout.layer, 'Notification', 'on the layer over every window')
-  assertEqual(icon.layout.props.resource.path, 'sword', 'showing what is dragged')
+  assertEqual(standIn.source(icon.layout.props.resource).path, 'sword', 'showing what is dragged')
   assertEqual(icon.layout.props.position.x, 104, 'under the pointer')
 
   move(source, 300, 250)
   assertEqual(icon.layout.props.position.x, 300, 'the icon follows the pointer')
   assertEqual(icon.layout.props.position.y, 250, 'both ways')
-  assertEqual(icon.updates, 1, 'and is redrawn')
+  assertEqual(standIn.ui.updates[icon], 1, 'and is redrawn')
   frame()
   assertEqual(drag.isActive(), true, 'a frame with the button down changes nothing')
 
   release(source, 300, 250, target)
   assertEqual(scope.told(), 'start sword, drop sword chest, end sword chest', 'the target takes it')
-  assertEqual(icon.destroyed, true, 'and the icon is gone')
+  assertEqual(standIn.ui.destroyed[icon], true, 'and the icon is gone')
   assertEqual(drag.isActive(), false, 'and the drag is over')
 
   frame()
@@ -322,7 +229,7 @@ local function testARefusedDrop()
     frame()
 
     assertEqual(scope.told(), 'start sword, end sword none', what)
-    assertEqual(icon.destroyed, true, what)
+    assertEqual(standIn.ui.destroyed[icon], true, what)
     assertEqual(drag.isActive(), false, what)
   end
 
@@ -351,7 +258,7 @@ local function testADropOnTheSource()
 
   frame()
   assertEqual(scope.told(), 'start sword, end sword none', 'and ends the drag with no target')
-  assertEqual(icons[#icons].destroyed, true, 'and no icon')
+  assertEqual(standIn.ui.destroyed[icons[#icons]], true, 'and no icon')
 
   -- A click that was never a drag still activates.
   press(source, 0, 0)
@@ -389,9 +296,9 @@ local function testADropOutsideAnySlot()
   release(source, 900, 900, nil)
   assertEqual(scope.told(), 'start sword', 'nothing answers a drop on nothing')
   -- Even if the button is down again by then.
-  buttonDown = true
+  standIn.pressed.mouse[1] = true
   frame()
-  buttonDown = false
+  standIn.pressed.mouse[1] = false
   assertEqual(scope.told(), 'start sword, end sword none', 'so the next frame ends the drag')
 
   press(source, 0, 0)
@@ -412,7 +319,7 @@ local function testOnlyThePressedSlotStartsADrag()
   move(source, 40, 0)
   assertEqual(scope.told(), 'start sword', 'a move reported to the pressed slot does')
   drag.cancel()
-  buttonDown = false
+  standIn.pressed.mouse[1] = false
 end
 
 local function testOnDragStartCanRefuse()
@@ -453,7 +360,7 @@ local function testOnlyTheLeftButtonDrags()
   press(source, 0, 0)
   move(source, 40, 0)
   source.events.mouseRelease({ button = 3, position = Vector2(40, 0) }, source)
-  buttonDown = true
+  standIn.pressed.mouse[1] = true
   frame()
   assertEqual(drag.isActive(), true, 'another button does not end a drag')
   release(source, 40, 0, target)
@@ -484,14 +391,14 @@ local function testALostReleaseEndsTheDrag()
   press(source, 0, 0)
   move(source, 10, 0)
   -- The window closed under the pointer: no release is ever reported.
-  buttonDown = false
+  standIn.pressed.mouse[1] = false
   frame()
   assertEqual(scope.told(), 'start sword, end sword none', 'a drag whose button is up is over')
-  assertEqual(icons[#icons].destroyed, true, 'and its icon is gone')
+  assertEqual(standIn.ui.destroyed[icons[#icons]], true, 'and its icon is gone')
 
   -- The same for a press that never became a drag.
   press(source, 0, 0)
-  buttonDown = false
+  standIn.pressed.mouse[1] = false
   frame()
   move(source, 50, 0)
   assertEqual(#scope.log, 2, 'a press whose button is up starts nothing later')
@@ -512,7 +419,7 @@ local function testCancelByCall()
   move(source, 10, 0)
   assertEqual(drag.cancel(), true, 'a drag can be cancelled')
   assertEqual(scope.told(), 'start sword, end sword none', 'and ends with no target')
-  buttonDown = false
+  standIn.pressed.mouse[1] = false
 end
 
 local function testASlotKeepsItsOwnEvents()
@@ -531,7 +438,7 @@ local function testASlotKeepsItsOwnEvents()
   assertEqual(heard[1], 10, 'the application still hears its own event')
   assertEqual(scope.told(), 'start sword', 'and the drag still starts')
   drag.cancel()
-  buttonDown = false
+  standIn.pressed.mouse[1] = false
 
   local quiet = scope.build('itemSlot', { name = 'quiet' })
   assert(
@@ -580,7 +487,7 @@ local function testCarryByIntent()
 
   local icon = icons[#icons]
   assertEqual(icon.layout.props.relativePosition.y, 1, 'that waits at the foot of the screen')
-  assertEqual(icon.layout.props.resource.path, 'sword', 'showing what is carried')
+  assertEqual(standIn.source(icon.layout.props.resource).path, 'sword', 'showing what is carried')
 
   frame()
   assertEqual(drag.isActive(), true, 'no button is down, and the carry goes on')
@@ -591,7 +498,7 @@ local function testCarryByIntent()
     'start sword, drop sword empty, end sword empty',
     'Activate elsewhere places it'
   )
-  assertEqual(icon.destroyed, true, 'and the icon is gone')
+  assertEqual(standIn.ui.destroyed[icon], true, 'and the icon is gone')
 
   assertEqual(go 'activate', true, 'Activate on a slot that is not draggable')
   assertEqual(scope.log[4], 'activate empty', 'activates it when nothing is carried')
@@ -615,7 +522,7 @@ local function testCancelPutsACarriedItemBack()
   assertEqual(go 'cancel', true, 'Cancel while carrying is used')
   assertEqual(scope.told(), 'start sword, end sword none', 'to put the item back, from any control')
   assertEqual(cancelled, 0, 'and does not reach the surface')
-  assertEqual(icons[#icons].destroyed, true, 'and the icon is gone')
+  assertEqual(standIn.ui.destroyed[icons[#icons]], true, 'and the icon is gone')
 
   go 'cancel'
   assertEqual(cancelled, 1, 'Cancel with nothing carried is the surface\'s again')
@@ -677,7 +584,7 @@ local function testCancelAbandonsAPointerDrag()
   local icon = icons[#icons]
   assertEqual(go 'cancel', true, 'Cancel during a pointer drag is used')
   assertEqual(scope.told(), 'start loose, end loose none', 'to abandon it')
-  assertEqual(icon.destroyed, true, 'with its icon')
+  assertEqual(standIn.ui.destroyed[icon], true, 'with its icon')
   assertEqual(cancelled, 0, 'and does not reach the surface')
 
   -- The button is still down. Letting go later drops nothing.

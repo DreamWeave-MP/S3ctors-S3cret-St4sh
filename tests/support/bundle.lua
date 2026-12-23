@@ -22,7 +22,7 @@ local SupportPackage = { root = 'tests', folders = { 'support' } }
 local MessagesPath = 'content/s3maphore/00 Core/l10n/S3maphorePlaylists/en.yaml'
 
 local SuitePackages = {
-  h3ui = { H3Package },
+  h3ui = { H3Package, SupportPackage },
   s3maphore = { H3Package, S3maphorePackage, SupportPackage },
 }
 
@@ -132,7 +132,7 @@ local function moduleFiles(suiteName)
   files = {}
   for index = 1, #packages do
     local entry = packages[index]
-    files.hasMessages = files.hasMessages or entry == SupportPackage
+    files.hasMessages = files.hasMessages or entry == S3maphorePackage
     for folder = 1, #entry.folders do
       addModules(files, entry.root, entry.folders[folder])
     end

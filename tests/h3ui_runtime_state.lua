@@ -1,22 +1,15 @@
 ---@omw-context none
 
+local StrFormat = string.format
+
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_runtime_state%.lua$' or '.'
 
-package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-package.preload['openmw.async'] = function()
-  return {
-    callback = function(_, callback) return callback end,
-  }
-end
-
-package.preload['openmw.input'] = function()
-  return { isMouseButtonPressed = function() return false end }
-end
-
-package.preload['openmw.interfaces'] = function()
-  return {
+local standIn = require 'support.openmw.init' {
+  interfaces = {
     MWUI = {
       templates = {
         borders = {},
@@ -26,68 +19,8 @@ package.preload['openmw.interfaces'] = function()
         textNormal = {},
       },
     },
-  }
-end
-
-package.preload['openmw.ui'] = function()
-  local function content(value)
-    local proxy = newproxy(true)
-    local metatable = getmetatable(proxy)
-    metatable.__index = function(_, key)
-      if key == 'add' then
-        return function(_, child) value[#value + 1] = child end
-      end
-      if type(key) == 'number' then return value[key] end
-      if value[key] ~= nil then return value[key] end
-      if type(key) == 'string' then
-        for index = 1, #value do
-          if value[index].name == key then return value[index] end
-        end
-      end
-    end
-    metatable.__newindex = function(_, key, newValue)
-      assert(type(key) == 'string' and newValue == nil, 'mock content only supports named removal')
-      for index = 1, #value do
-        if value[index].name == key then
-          table.remove(value, index)
-          return
-        end
-      end
-    end
-    metatable.__len = function() return #value end
-    return proxy
-  end
-
-  return {
-    content = content,
-    ALIGNMENT = { Center = 'Center' },
-    TYPE = {
-      Container = 'Container',
-      Flex = 'Flex',
-      Image = 'Image',
-      Text = 'Text',
-      TextEdit = 'TextEdit',
-      Widget = 'Widget',
-    },
-    layers = { indexOf = function() return nil end },
-    texture = function(value) return value end,
-    create = function(layout)
-      return { layout = layout, update = function() end }
-    end,
-  }
-end
-
-package.preload['openmw.util'] = function()
-  return {
-    clamp = function(value, minimum, maximum) return math.max(minimum, math.min(value, maximum)) end,
-    color = {
-      commaString = function(value) return value end,
-      rgb = function(red, green, blue) return { red, green, blue } end,
-      rgba = function(red, green, blue, alpha) return { red, green, blue, alpha } end,
-    },
-    vector2 = function(x, y) return { x = x, y = y } end,
-  }
-end
+  },
+}
 
 package.preload['scripts.omw.mwui.constants'] = function()
   return {
@@ -119,7 +52,6 @@ package.preload['scripts.h3.ui.appearance'] = function()
   }
 end
 
-local I = require 'openmw.interfaces'
 local appearance = require 'scripts.h3.ui.appearance'
 local bookFrame = require 'scripts.h3.components.bookFrame'
 local chrome = require 'scripts.h3.ui.chrome'
@@ -353,9 +285,9 @@ local function testThemeTokens()
   local starwindSpec = require 'scripts.h3.ui.themes.starwind'
   local canonicalStarwind = themeModule.new(starwindSpec, registry, morrowind)
   local disabled = canonicalStarwind.token 'color.disabled'
-  assert(disabled[1] == 77 / 255 and disabled[2] == 156 / 255 and disabled[3] == 221 / 255)
+  assert(disabled == util.color.rgb(77 / 255, 156 / 255, 221 / 255))
   local weaponFill = canonicalStarwind.token 'color.weaponFill'
-  assert(weaponFill[1] == 182 / 255 and weaponFill[2] == 72 / 255 and weaponFill[3] == 31 / 255)
+  assert(weaponFill == util.color.rgb(182 / 255, 72 / 255, 31 / 255))
 
   local canonicalMorrowind = themeModule.new(require 'scripts.h3.ui.themes.morrowind', registry)
   assert(canonicalMorrowind.token 'transparency.menu' == 0.84)
@@ -382,9 +314,7 @@ local function testSelectedRowsLookSelectedInAnyTone()
     local row =
       build(theme, { component = 'listItem', label = 'Row', selected = selected, tone = tone })
     local color, expected = labelProps(row).textColor, theme.token(token)
-    for index = 1, 3 do
-      assert(color[index] == expected[index], token)
-    end
+    assert(color == expected, token)
   end
 
   shows(nil, false, 'color.text')
@@ -403,10 +333,15 @@ local function testBookFrameBackground()
   assert(layout.content[1].props.horizontal == false)
   assert(frameContent.h3ui_content.external.slot)
   local topLeft = frameContent.h3ui_topLeft
-  assert(topLeft.props.resource.path == 'textures/h3ui/chrome/coral_fort_wall_02.dds')
-  assert(topLeft.props.resource.offset.x == 4)
-  assert(topLeft.props.resource.offset.y == 4)
-  assert(topLeft.props.resource.size.x == 2 and topLeft.props.resource.size.y == 2)
+  assert(
+    standIn.source(topLeft.props.resource).path == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
+  )
+  assert(standIn.source(topLeft.props.resource).offset.x == 4)
+  assert(standIn.source(topLeft.props.resource).offset.y == 4)
+  assert(
+    standIn.source(topLeft.props.resource).size.x == 2
+      and standIn.source(topLeft.props.resource).size.y == 2
+  )
   assert(topLeft.props.size.x == 2 and topLeft.props.size.y == 2)
   local topRight = frameContent.h3ui_topRight
   assert(topRight.props.position.x == 0 and topRight.props.position.y == 0)
@@ -476,7 +411,7 @@ local function testStateMachineAndEventReturns()
     assert(callbackCalled)
     invalidationCount = invalidationCount + 1
   end)
-  assert(type(layout.content) == 'userdata')
+  assert(layout.content.add)
   local props = labelProps(layout)
   props.unrelated = 'preserved'
   props.textColor = 'changed-before-focus'
@@ -859,7 +794,8 @@ local function testInnerButtonsShowThePointer()
   for name, holder in next, holders do
     local control =
       assert(findDescendant(holder, function(child) return child.name == name end), name)
-    local label = assert(findDescendant(control, function(child) return child.type == 'Text' end))
+    local label =
+      assert(findDescendant(control, function(child) return child.type == ui.TYPE.Text end))
     redraws = 0
     assert(label.props.textColor == 'text-color')
     control.events.focusGain(nil, control)
@@ -932,10 +868,10 @@ local function testSelectorAlignment()
   )
   local value = findDescendant(layout.content[2], function(child) return child.name == 'value' end)
 
-  assert(layout.props.arrange == 'Center')
+  assert(layout.props.arrange == ui.ALIGNMENT.Center)
   assert(arrow and arrow.props.color == 'chrome-border')
-  assert(value and value.props.textAlignH == 'Center')
-  assert(value.props.textAlignV == 'Center')
+  assert(value and value.props.textAlignH == ui.ALIGNMENT.Center)
+  assert(value.props.textAlignV == ui.ALIGNMENT.Center)
 end
 
 local function testSearchInputHeight()
@@ -979,11 +915,15 @@ local function testChromeCacheAndSkinSwap()
   local pin = pinButton {}
   local pinTopLeft = pin.content[2]
   assert(pinTopLeft.name == 'h3ui_topLeft')
-  assert(pinTopLeft.props.resource.path == 'textures/h3ui/chrome/coral_fort_wall_02.dds')
-  assert(pinTopLeft.props.resource.offset.x == 328)
+  assert(
+    standIn.source(pinTopLeft.props.resource).path == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
+  )
+  assert(standIn.source(pinTopLeft.props.resource).offset.x == 328)
   pin.events.mouseClick(nil, pin)
-  assert(pinTopLeft.props.resource.path == 'textures/h3ui/chrome/coral_fort_wall_02.dds')
-  assert(pinTopLeft.props.resource.offset.x == 400)
+  assert(
+    standIn.source(pinTopLeft.props.resource).path == 'textures/h3ui/chrome/coral_fort_wall_02.dds'
+  )
+  assert(standIn.source(pinTopLeft.props.resource).offset.x == 400)
 
   local defaultMeter = meter {}
   assert(defaultMeter.type == ui.TYPE.Widget)
@@ -1462,7 +1402,7 @@ local function testSelectionSurfaceTarget()
   })
   local layout = selectionScope.itemSlot { resource = { path = 'white' } }
   assert(layout.template == nil)
-  assert(layout.type == 'Container')
+  assert(layout.type == ui.TYPE.Container)
   assert(#layout.content == 2)
   local normal = layout.content[1]
   local overlay = layout.content[2]
@@ -1520,12 +1460,12 @@ local function testSelectionFixedGeometry()
     props = { size = { x = 58, y = 58 } },
   }
   assert(layout.template == nil)
-  assert(layout.type == 'Widget')
+  assert(layout.type == ui.TYPE.Widget)
   assert(layout.props.size.x == 58 and layout.props.size.y == 58)
   assert(#layout.content == 2)
   local normal = layout.content[1]
   local overlay = layout.content[2]
-  assert(normal.type == 'Widget')
+  assert(normal.type == ui.TYPE.Widget)
   assert(normal.props.relativeSize.x == 1 and normal.props.relativeSize.y == 1)
   assert(overlay.props.relativeSize.x == 1 and overlay.props.relativeSize.y == 1)
   assert(normal.template ~= overlay.template)
@@ -1677,12 +1617,12 @@ local function testTextInputDefaults()
   assert(layout.props.size.x == 150 and layout.props.size.y == 0)
   assert(layout.props.autoSize == true)
   assert(layout.props.multiline == false)
-  assert(layout.props.textAlignV == 'Center')
+  assert(layout.props.textAlignV == ui.ALIGNMENT.Center)
   assert(layout.props.textColor == 'text-color')
   assert(layout.props.textSize == 16)
   local enteredLayout = textInput { text = 'typed text', props = { size = { x = 180, y = 24 } } }
   assert(enteredLayout.props.text == 'typed text')
-  assert(enteredLayout.props.textAlignV == 'Center')
+  assert(enteredLayout.props.textAlignV == ui.ALIGNMENT.Center)
 
   -- The field claims the keys it is given and lets its parents hear of them too.
   local heard

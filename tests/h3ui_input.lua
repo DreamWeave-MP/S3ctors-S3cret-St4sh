@@ -5,93 +5,32 @@ local StrFormat = string.format
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_input%.lua$' or '.'
 
-package.path = StrFormat('%s/content/h3lp_yours3lf/?.lua;%s', root, package.path)
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
 local events = {}
 
 local function record(event) events[#events + 1] = event end
 
-local KEY = {
-  A = 4,
-  Backspace = 42,
-  D = 7,
-  Delete = 76,
-  Enter = 40,
-  Escape = 41,
-  S = 22,
-  Space = 44,
-  W = 26,
-  X = 27,
-}
-local KeyNames =
-  { [4] = 'A', [7] = 'D', [22] = 'S', [26] = 'W', [27] = 'X', [40] = 'Enter', [41] = 'Escape' }
-
-local CONTROLLER_BUTTON = {
-  A = 0,
-  B = 1,
-  Back = 4,
-  DPadDown = 12,
-  DPadLeft = 13,
-  DPadRight = 14,
-  DPadUp = 11,
-  Guide = 5,
-  LeftShoulder = 9,
-  LeftStick = 7,
-  RightShoulder = 10,
-  RightStick = 8,
-  Start = 6,
-  X = 2,
-  Y = 3,
-}
-
-local actions = {}
-local registeredActions = {}
-
-local Input = {
-  ACTION_TYPE = { Boolean = 0 },
-  CONTROLLER_BUTTON = CONTROLLER_BUTTON,
-  KEY = KEY,
-  actions = actions,
-  getKeyName = function(code) return KeyNames[code] or '' end,
-  registerAction = function(info)
-    record 'registerAction'
-    registeredActions[#registeredActions + 1] = info
-    actions[info.key] = info
-  end,
-}
-
-local sections = {}
-local writes = 0
-
--- One section per name, as in the engine: every script that asks for it reads the same values.
-local function storageSection(name)
-  if sections[name] then return sections[name] end
-
-  local values = {}
-  local section = {
-    values = values,
-    get = function(_, key) return values[key] end,
-    set = function(_, key, value)
-      writes = writes + 1
-      values[key] = value
-    end,
-  }
-  sections[name] = section
-  return section
-end
-
-package.preload['openmw.core'] = function()
-  return {
+local standIn = require 'support.openmw.init' {
+  core = {
     l10n = function()
       return function(key) return key end
     end,
-  }
-end
-package.preload['openmw.input'] = function() return Input end
-package.preload['openmw.storage'] = function() return { playerSection = storageSection } end
-package.preload['openmw.ui'] = function() return { ALIGNMENT = { Center = 'Center' } } end
-package.preload['openmw.util'] = function()
-  return { vector2 = function(x, y) return { x = x, y = y } end }
+  },
+}
+
+local Input = require 'openmw.input'
+local ui = require 'openmw.ui'
+
+local CONTROLLER_BUTTON, KEY, actions = Input.CONTROLLER_BUTTON, Input.KEY, Input.actions
+
+local registeredActions = {}
+local registerAction = Input.registerAction
+Input.registerAction = function(info)
+  record 'registerAction'
+  registeredActions[#registeredActions + 1] = info
+  registerAction(info)
 end
 
 local function component(kind)
@@ -139,8 +78,8 @@ end
 local H3Input = require 'scripts.h3.input'
 local InputPage = require 'scripts.h3.inputPage'
 
-local Bindings = sections.OMWInputBindings
-local BindingStates = sections.H3UIInputBindingState
+local Bindings = standIn.stored.OMWInputBindings
+local BindingStates = standIn.stored.H3UIInputBindingState
 
 local Intent = H3Input.Intent
 local Devices = { 'keyboard', 'mouse', 'controller' }
@@ -236,14 +175,14 @@ local function testDefinitions()
 end
 
 local function testInputOutsideRecordingWritesNothing()
-  local writesBefore = writes
+  local writesBefore = #standIn.writes
 
   InputPage.onKeyPress(keyPress(KEY.X))
   InputPage.onMouseButtonPress(1)
   InputPage.onControllerButtonPress(CONTROLLER_BUTTON.X)
   InputPage.bindInputButton('keyboard', KEY.X)
 
-  assert(writes == writesBefore)
+  assert(#standIn.writes == writesBefore)
 end
 
 local function testRegisterActionsBeforePage()
@@ -275,14 +214,14 @@ local function testDefaultsInitialised()
   for index = 1, #definitions do
     for slotIndex = 1, #Devices do
       local slot = definitions[index].bindings[slotIndex]
-      local binding = Bindings.values[slot.id]
+      local binding = Bindings[slot.id]
 
       if slot.default == nil then
         assert(binding == nil)
-        assert(BindingStates.values[slot.id] == nil)
+        assert(BindingStates[slot.id] == nil)
       else
         assertEngineRecord(binding, slot.device, slot.default, definitions[index].info.key)
-        assert(BindingStates.values[slot.id] == 'configured')
+        assert(BindingStates[slot.id] == 'configured')
       end
     end
   end
@@ -306,7 +245,7 @@ local function testColumnsAlign()
     for slotIndex = 1, #page[index].children do
       local column = page[index].children[slotIndex]
       assert(column.kind == 'column')
-      assert(column.props.arrange == 'Center')
+      assert(column.props.arrange == ui.ALIGNMENT.Center)
       assert(column.props.size.x == page[1].children[slotIndex].props.size.x)
     end
   end
@@ -324,14 +263,14 @@ local function testRecordingWritesEngineRecord()
   assert(slotControls(5, 2).label == 'input_binding_listening')
 
   InputPage.onMouseButtonPress(3)
-  assertEngineRecord(Bindings.values['H3UI.Activate.mouse'], 'mouse', 3, Intent.Activate)
-  assert(BindingStates.values['H3UI.Activate.mouse'] == 'configured')
+  assertEngineRecord(Bindings['H3UI.Activate.mouse'], 'mouse', 3, Intent.Activate)
+  assert(BindingStates['H3UI.Activate.mouse'] == 'configured')
   assert(slotControls(5, 2).label == 'Right')
 
   activate(slotControls(1, 3).record)
   InputPage.onControllerButtonPress(CONTROLLER_BUTTON.Y)
   assertEngineRecord(
-    Bindings.values['H3UI.NavigateUp.controller'],
+    Bindings['H3UI.NavigateUp.controller'],
     'controller',
     CONTROLLER_BUTTON.Y,
     Intent.Up
@@ -341,26 +280,26 @@ local function testRecordingWritesEngineRecord()
 
   activate(slotControls(2, 1).record)
   InputPage.onKeyPress(keyPress(KEY.X))
-  assertEngineRecord(Bindings.values['H3UI.NavigateDown.keyboard'], 'keyboard', KEY.X, Intent.Down)
+  assertEngineRecord(Bindings['H3UI.NavigateDown.keyboard'], 'keyboard', KEY.X, Intent.Down)
   assert(slotControls(2, 1).label == 'X')
 end
 
 local function testBackspaceAndBackCancelRecording()
-  local writesBefore = writes
+  local writesBefore = #standIn.writes
 
   activate(slotControls(3, 1).record)
   InputPage.onKeyPress(keyPress(KEY.Backspace))
 
-  assert(writes == writesBefore)
-  assertEngineRecord(Bindings.values['H3UI.NavigateLeft.keyboard'], 'keyboard', KEY.A, Intent.Left)
+  assert(#standIn.writes == writesBefore)
+  assertEngineRecord(Bindings['H3UI.NavigateLeft.keyboard'], 'keyboard', KEY.A, Intent.Left)
   assert(slotControls(3, 1).label == 'A')
 
   activate(slotControls(3, 3).record)
   InputPage.onControllerButtonPress(CONTROLLER_BUTTON.Back)
 
-  assert(writes == writesBefore)
+  assert(#standIn.writes == writesBefore)
   assertEngineRecord(
-    Bindings.values['H3UI.NavigateLeft.controller'],
+    Bindings['H3UI.NavigateLeft.controller'],
     'controller',
     CONTROLLER_BUTTON.DPadLeft,
     Intent.Left
@@ -369,25 +308,25 @@ local function testBackspaceAndBackCancelRecording()
 
   InputPage.onKeyPress(keyPress(KEY.X))
   InputPage.onControllerButtonPress(CONTROLLER_BUTTON.X)
-  assert(writes == writesBefore)
+  assert(#standIn.writes == writesBefore)
 end
 
 local function testEscapeCancelsRecording()
-  local writesBefore = writes
+  local writesBefore = #standIn.writes
 
   activate(slotControls(3, 1).record)
   InputPage.onKeyPress(keyPress(KEY.Escape))
 
-  assert(writes == writesBefore)
-  assertEngineRecord(Bindings.values['H3UI.NavigateLeft.keyboard'], 'keyboard', KEY.A, Intent.Left)
+  assert(#standIn.writes == writesBefore)
+  assertEngineRecord(Bindings['H3UI.NavigateLeft.keyboard'], 'keyboard', KEY.A, Intent.Left)
   assert(slotControls(3, 1).label == 'A')
 end
 
 local function testClearAndRestoreDefault()
   activate(slotControls(4, 1).clear)
 
-  assert(Bindings.values['H3UI.NavigateRight.keyboard'] == nil)
-  assert(BindingStates.values['H3UI.NavigateRight.keyboard'] == 'cleared')
+  assert(Bindings['H3UI.NavigateRight.keyboard'] == nil)
+  assert(BindingStates['H3UI.NavigateRight.keyboard'] == 'cleared')
   assert(slotControls(4, 1).label == 'None')
 
   -- The mouse slot has no default: putting the action back empties it.
@@ -397,15 +336,10 @@ local function testClearAndRestoreDefault()
   assert(not field.isDefault(), 'a binding that was changed can be put back')
   restore(4)
   assert(field.isDefault(), 'and then has nothing to put back')
-  assertEngineRecord(
-    Bindings.values['H3UI.NavigateRight.keyboard'],
-    'keyboard',
-    KEY.D,
-    Intent.Right
-  )
-  assert(BindingStates.values['H3UI.NavigateRight.keyboard'] == 'configured')
+  assertEngineRecord(Bindings['H3UI.NavigateRight.keyboard'], 'keyboard', KEY.D, Intent.Right)
+  assert(BindingStates['H3UI.NavigateRight.keyboard'] == 'configured')
   assert(slotControls(4, 1).label == 'D')
-  assert(Bindings.values['H3UI.NavigateRight.mouse'] == nil)
+  assert(Bindings['H3UI.NavigateRight.mouse'] == nil)
   assert(slotControls(4, 2).label == 'None')
 end
 
@@ -422,7 +356,7 @@ end
 
 -- Runs before the page exists: nothing is stored, so each slot answers with its default.
 local function testIntentsBeforeThePageUseDefaults()
-  assert(next(Bindings.values) == nil, 'this test must run before the page stores defaults')
+  assert(next(Bindings) == nil, 'this test must run before the page stores defaults')
   assert(H3Input.intentFor('keyboard', KEY.W) == 'up')
   assert(H3Input.intentFor('keyboard', KEY.S) == 'down')
   assert(H3Input.intentFor('keyboard', KEY.A) == 'left')
@@ -447,7 +381,7 @@ local function testIntentsFollowTheStoredBindings()
   activate(slotControls(4, 1).clear)
   assert(H3Input.intentFor('keyboard', KEY.D) == nil)
   -- The other slots of the same intent are untouched, whatever earlier tests stored in them.
-  local controller = Bindings.values['H3UI.NavigateRight.controller']
+  local controller = Bindings['H3UI.NavigateRight.controller']
   assert(H3Input.intentFor(controller.device, controller.button) == 'right')
 
   -- A recorded button answers and the default it replaced does not.
@@ -497,14 +431,14 @@ local function testSecondRecordingCannotStart()
 
   InputPage.onControllerButtonPress(CONTROLLER_BUTTON.X)
   assertEngineRecord(
-    Bindings.values['H3UI.Cancel.keyboard'],
+    Bindings['H3UI.Cancel.keyboard'],
     'controller',
     CONTROLLER_BUTTON.X,
     Intent.Cancel
   )
   assert(slotControls(6, 1).label == 'input_binding_controller X')
   assertEngineRecord(
-    Bindings.values['H3UI.Cancel.controller'],
+    Bindings['H3UI.Cancel.controller'],
     'controller',
     CONTROLLER_BUTTON.B,
     Intent.Cancel
