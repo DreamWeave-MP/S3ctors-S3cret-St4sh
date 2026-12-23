@@ -41,6 +41,16 @@ end
 
 `currentGrid` is the actual exterior coordinate, not a 3×3 area. The area used by presence collection is described in [CellPresence](@/s3maphore/docs/api/cell-presence.md).
 
+## Music markers
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `musicPlace` | `string?` | The Name of the [music marker](@/s3maphore/docs/getting-started/music-markers.md) the player is near, in lower case. `nil` when there is none. Markers of the same Name are one place, and only one place is current at a time. |
+| `musicPlaceSince` | `number?` | The simulation time, as `core.getSimulationTime()` gives it, at which the player came to `musicPlace`. It starts over when a save is loaded. |
+| `atMarkerCenter` | `boolean` | Whether the player is in the inner half of a marker of `musicPlace`. |
+
+They are updated a few times a second while the game is not paused, and `S3maphoreStateChanged` is sent with the `PLACE` flag when `musicPlace` or `atMarkerCenter` changed. They keep what they said while the player goes through a door, until the cell behind it was looked through.
+
 ## Presence
 
 | Field | Type | Meaning |

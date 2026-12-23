@@ -91,7 +91,7 @@ The playlist's name, its description, and who made its music. The name is what t
 
 **Add-ons** lists the sets of playlists that are installed. Each says what it plays, which mod its music comes from, how many of its songs were found, and whether another set plays in the same places. The links can be selected and copied. Click one of its playlists to open it; the **Add-on** button on a playlist leads back. Its switch turns all of its playlists on or off at once, and is part of your saved game.
 
-If S3maphore could not use a playlist file, **Problems** is at the top of that list. It names the file and says what is wrong with it. Everything else still plays.
+If S3maphore could not use a playlist file, **Problems** is at the top of that list. It names the file and says what is wrong with it. Everything else still plays. [Music markers](@/s3maphore/docs/getting-started/music-markers.md) with a mistake are listed there too.
 
 ## Settings
 

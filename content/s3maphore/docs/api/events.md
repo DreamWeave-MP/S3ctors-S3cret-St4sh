@@ -143,6 +143,9 @@ The payload is an integer bitmask. It requests playlist reevaluation after one o
 | `S3maphore.const.STATE_FLAGS.MOVEMENT` | `2` |
 | `S3maphore.const.STATE_FLAGS.SPELL_SCHOOL` | `4` |
 | `S3maphore.const.STATE_FLAGS.STANCE` | `8` |
+| `S3maphore.const.STATE_FLAGS.PLACE` | `16` |
+
+`PLACE` is a change of `musicPlace` or `atMarkerCenter` in the [PlaylistState](@/s3maphore/docs/api/playlist-state.md#music-markers).
 
 Use bitwise checks when handling a combined value. Most playlist authors should not send this event; S3maphore's own state producers send it when appropriate.
 
