@@ -1,5 +1,6 @@
 ---@omw-context global
 
+local CellNames = require 'scripts.s3.music.cellNames'
 local GlobalVariablePoll = require 'scripts.s3.music.globalVariablePoll'
 local IsHostile = require 'scripts.s3.isHostile'
 local clear = require 'scripts.s3.clear'
@@ -790,6 +791,7 @@ return {
     end,
   },
   eventHandlers = {
+    S3maphoreFindCells = CellNames.find,
     S3maphoreUpdatePresence = updatePresenceInfo,
     S3maphoreWatchGlobalVariables = GlobalVariablePoll.request,
 

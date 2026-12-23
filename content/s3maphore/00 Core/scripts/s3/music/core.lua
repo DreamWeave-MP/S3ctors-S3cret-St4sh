@@ -27,6 +27,7 @@ local clear = require 'scripts.s3.clear'
 StateMachine:state('idle', {})
 
 local Borrowing = require 'scripts.s3.music.borrowing'
+local CellScores = require 'scripts.s3.music.cellScores'
 ---@type CombatState
 local CombatState = require 'scripts.s3.music.combatState'
 local GlobalVariableWatcher = require 'scripts.s3.music.globalVariableWatcher'
@@ -762,6 +763,12 @@ local scriptInterface = {
 
       musicUtil.debugLog 'Requesting CellPresence update from PLAYER scope'
       requestPresence(oldCellId)
+    end,
+
+    ---@param names string[]
+    S3maphoreCellsNotFound = function(names)
+      CellScores.onNotFound(names)
+      if not PlaylistLoader then announceProblems() end
     end,
 
     S3maphoreToggleMusic = function(enabled)

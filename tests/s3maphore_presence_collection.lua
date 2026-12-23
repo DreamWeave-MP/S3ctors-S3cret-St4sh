@@ -201,6 +201,7 @@ local function transition(cell, oldCell, generation)
   return waitForGeneration(generation)
 end
 
+assert(staticCollection.eventHandlers.S3maphoreFindCells, 'names of places are not looked up')
 staticCollection.eventHandlers.S3maphoreInitializationComplete { player, nil, 1 }
 local initial = waitForGeneration(1)
 assertEqual(

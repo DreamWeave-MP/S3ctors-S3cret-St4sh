@@ -12,4 +12,6 @@ return {
   require 'scripts.s3.music.stingerFolders',
   require 'scripts.s3.music.themeFolders',
   Songbooks,
+  require 'scripts.s3.music.cellScores',
+  require 'scripts.s3.music.regionScores',
 }

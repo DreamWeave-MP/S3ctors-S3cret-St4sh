@@ -612,6 +612,17 @@ MarkerTaken: "There is another playlist called \"{playlist}\", so the songs it h
 MarkerCovered: "The songs in {first} and {last} never leave time for the ones beside them."
 MarkerReach: "Outdoors a marker reaches {most} units and no farther. Place several of them to cover more."
 MarkerUnknown: "Its playlist \"{playlist}\" plays near the music marker \"{marker}\", which is not installed."
+# Music folders and sounds that are named after a region or place
+FolderLoose: "Songs play only from a folder inside it that is named after a place."
+RegionUnknown: "There is no region called \"{name}\"."
+RegionUnknownNearest: "There is no region called \"{name}\". Is it meant for \"{nearest}\"?"
+CellUnknown: "There is no place called \"{name}\"."
+ScoreNameless: "Its ID has to end with the name of a music folder."
+ScoreReserved: "It cannot use all of music/{folder}/, where every folder is for another place."
+ScoreNoMusic: "There are no songs in music/{folder}/, and no playlist is called that."
+ScoreNoMusicNearest: "There are no songs in music/{folder}/, and no playlist is called that. Is it meant to be \"{nearest}\"?"
+ScoreChance: "Its chance in {region} has to be 0, not {chance}, or the game plays it as a sound."
+ScoreUnused: "It is in the sound list of no region. Another mod may have replaced the region."
 
 # Settings
 SettingsMusic: "Music"
