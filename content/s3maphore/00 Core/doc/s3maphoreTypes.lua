@@ -40,6 +40,9 @@ tes3 = tes3
 ---@field MOVEMENT 2
 ---@field SPELL_SCHOOL 4
 ---@field STANCE 8
+---@field GLOBAL 64
+---@field KILLS 256
+---@field NEARBY 128
 ---@field SPEAKER 32
 
 ---@class StateChangeReasons: StrictReadOnlyTable
@@ -141,12 +144,17 @@ tes3 = tes3
 ---@field valueType 'boolean'|'number'|'string'?
 ---@field choices string[]? Everything a state can be.
 ---@field closed boolean? Nothing can be typed that is not on the list of options.
----@field here 'place'|'region'|'weather'|'grid'? What it takes from where the player is.
+---@field exact boolean? Its ranges are mostly one value.
+---@field here 'place'|'region'|'weather'|'grid'|'marker'|'object'? What it takes from where the player is.
+---@field defaults table<string, number>? What a new rule has for its numbers, by the kind of argument.
 ---@field options string? The kind of thing it is filled in with, for `Choices`.
 ---@field percent boolean? A share of 1, shown as a percentage.
 ---@field titled boolean? Its values are names, stored in lower case.
 
 ---@alias S3maphoreNames string[]|table<string, true>
+
+---A range for each name. A plain number is the only one that matches.
+---@alias S3maphoreRanges table<string, number|NumericPresenceMapData>
 
 ---How a playlist file says when a playlist plays: `condition = When.all { When.isInCombat(false) }`.
 ---One for each rule, and one for each state. A state is compared with `==`, or with what is given
@@ -160,14 +168,21 @@ tes3 = tes3
 ---@field region fun(regions: S3maphoreNames): S3maphoreConditionNode
 ---@field localMerchantType fun(services: ServiceType[]|table<ServiceType, true>): S3maphoreConditionNode
 ---@field exteriorGrid fun(squares: S3maphoreCellGrid[]): S3maphoreConditionNode
+---@field musicMarker fun(names: S3maphoreNames): S3maphoreConditionNode
+---@field nearObject fun(objects: S3maphoreNames, distance: number): S3maphoreConditionNode Also takes one of the `Tilesets`.
+---@field nearObjectMatch fun(patterns: CellMatchPatterns, distance: number): S3maphoreConditionNode
+---@field tilesetShare fun(objects: S3maphoreNames, share: number): S3maphoreConditionNode Takes one of the `Tilesets`, and a share of 1.
+---@field peopleNearby fun(people: integer, distance: number): S3maphoreConditionNode
 ---@field timeOfDay fun(minHour: integer, maxHour: integer): S3maphoreConditionNode
 ---@field weatherType fun(weathers: S3maphoreNames): S3maphoreConditionNode
----@field journal fun(quests: NumericPresenceMap): S3maphoreConditionNode
+---@field journal fun(quests: S3maphoreRanges): S3maphoreConditionNode
+---@field globalVariable fun(variables: S3maphoreRanges): S3maphoreConditionNode
+---@field killCount fun(counts: S3maphoreRanges): S3maphoreConditionNode
 ---@field combatTargetType fun(kinds: TargetType[]|CombatTargetTypeMatches): S3maphoreConditionNode
 ---@field combatTargetMatch fun(patterns: string[]): S3maphoreConditionNode
 ---@field combatTargetExact fun(names: S3maphoreNames): S3maphoreConditionNode
 ---@field combatTargetClass fun(classes: S3maphoreNames): S3maphoreConditionNode
----@field combatTargetFaction fun(factions: NumericPresenceMap): S3maphoreConditionNode
+---@field combatTargetFaction fun(factions: S3maphoreRanges): S3maphoreConditionNode
 ---@field combatTargetLevelDifference fun(levels: LevelDifferenceMap): S3maphoreConditionNode
 ---@field combatTargetTagged fun(tags: string[]): S3maphoreConditionNode
 ---@field dynamicStatThreshold fun(stats: StatThresholdMap): S3maphoreConditionNode
@@ -187,6 +202,7 @@ tes3 = tes3
 ---@field cellIsWilderness fun(is?: boolean): S3maphoreConditionNode
 ---@field cellHasHostileActors fun(is?: boolean): S3maphoreConditionNode
 ---@field areaHasHostileActors fun(is?: boolean): S3maphoreConditionNode
+---@field atMarkerCenter fun(is?: boolean): S3maphoreConditionNode
 ---@field cellHasWater fun(is?: boolean): S3maphoreConditionNode
 ---@field isInCombat fun(is?: boolean): S3maphoreConditionNode
 ---@field isExploring fun(is?: boolean): S3maphoreConditionNode
@@ -208,6 +224,44 @@ tes3 = tes3
 ---@field label string
 ---@field detail string? What tells it from another with the same label.
 
+---An argument of a rule that is one number.
+---@class S3maphoreNumberArgument
+---@field label string The message its field is called by.
+---@field parse fun(text: string): number?, string?
+---@field shown fun(value: number): number What its field says for a stored value.
+---@field spoken fun(value: number): string|number What a summary is filled in with.
+
+---Whether the player is near one of some objects, and what is needed to not ask that too often.
+---@class S3maphoreNearQuestion
+---@field recordIds string[]
+---@field distance number
+---@field isNear boolean
+---@field told boolean The answer playlists were last picked by.
+---@field revision integer Of the placements it was asked for.
+---@field xs number[] Where the objects are.
+---@field ys number[]
+---@field zs number[]
+---@field count integer How many objects there are.
+---@field x number Where the player was.
+---@field y number
+---@field z number
+---@field slack number How far from there the player can go before the answer can change.
+
+---Whether there are enough people within a distance.
+---@class S3maphoreCrowdQuestion
+---@field people integer
+---@field distance number
+---@field leave number
+---@field count integer
+---@field isCrowd boolean
+---@field told boolean The answer playlists were last picked by.
+
+---@class S3maphoreRecordMatches
+---@field asked integer How many texts were looked for.
+---@field count integer How many there are, which can be more than are listed.
+---@field missing string[] The texts that are in no ID.
+---@field recordIds string[]
+
 ---@class S3maphoreConditionColumn
 ---@field key string
 ---@field label string
@@ -224,7 +278,8 @@ tes3 = tes3
 ---@field choices any[]?
 ---@field closed boolean?
 ---@field columns S3maphoreConditionColumn[]? What each row is made of.
----@field here 'place'|'region'|'weather'|'grid'?
+---@field here 'place'|'region'|'weather'|'grid'|'marker'|'object'?
+---@field check (fun(items: string[]): string?)? What is wrong with a list, which can be stored all the same.
 ---@field labels table<any, string>? What to call each choice, where that is not its value.
 ---@field options string?
 ---@field rebuilds boolean? Its value decides which other fields there are.
@@ -471,6 +526,7 @@ tes3 = tes3
 ---@field cellHasHostileActors boolean
 ---@field areaHasHostileActors boolean
 ---@field killCounts table<string, number>
+---@field globalVariables table<string, number> What the global variables of MWScript are. Nil until the variable was read, which asking for it starts, and when there is none of that name.
 ---@field objectCount number
 ---@field combatTargets openmw.LObject[]
 ---@field currentGrid ExteriorGrid?
@@ -484,6 +540,9 @@ tes3 = tes3
 ---@field movementMode S3maphoreMovementMode
 ---@field weather string
 ---@field selectedSpellSchool string?
+---@field musicPlace string? The Name of the music marker the player is near, in lower case.
+---@field musicPlaceSince number? The simulation time at which they came near it.
+---@field atMarkerCenter boolean Whether they are in the inner half of one of its markers.
 ---@field isTalking boolean Whether a conversation is open.
 ---@field speaker S3maphoreSpeaker? Who it is with.
 
@@ -745,6 +804,32 @@ tes3 = tes3
 ---@field y number
 ---@field z number
 
+---An activator that is a music marker.
+---@class S3maphoreMusicMarker
+---@field place string The ID of the place it is a part of.
+---@field radius number At a scale of 1.
+---@field recordId string
+
+---Everywhere there is a marker of the same Name.
+---@class S3maphoreMusicPlace
+---@field id string Its name in lower case.
+---@field name string
+---@field recordId string The first marker of it, for a problem to name.
+
+---@class S3maphoreMusicMarkers
+---@field markers S3maphoreMusicMarker[]
+---@field places S3maphoreMusicPlace[]|table<string, S3maphoreMusicPlace> In order, and by ID.
+---@field strays S3maphoreMusicPlace[] What looks like a marker, but has the ID of something else.
+---@field templates string[] The markers to make others from, which have no Name.
+
+---A music marker in one of the cells that were looked through.
+---@class S3maphorePlacedMarker
+---@field place string
+---@field radius number
+---@field x number
+---@field y number
+---@field z number
+
 ---What the player asks the global script for: the player, the cell they came from, the generation of
 ---the request, and every record to look for the objects of when those changed.
 ---@class S3maphorePresenceRequest
@@ -752,6 +837,24 @@ tes3 = tes3
 ---@field [2] string?
 ---@field [3] integer
 ---@field [4] string[]?
+
+---What a player asks the global script about global variables.
+---@class S3maphoreGlobalVariableRequest
+---@field player openmw.GObject
+---@field listNames boolean? Whether to say which variables there are.
+---@field watch string[]? What to look at besides what was asked for before, in lower case.
+
+---What the global script says about global variables.
+---@class S3maphoreGlobalVariableNews
+---@field missing string[]? What was asked for and there is none of.
+---@field names string[]? Every variable there is.
+---@field values table<string, number>? The ones that changed.
+
+---What a player asked for.
+---@class S3maphoreGlobalVariableWatch
+---@field known table<string, number|false> What the player was told. False for no such variable.
+---@field names string[]
+---@field player openmw.GObject
 
 ---@class S3maphoreStateWatcher
 ---@field update fun(dt: number): S3maphoreStateChangedFlag? Its flag when something changed.

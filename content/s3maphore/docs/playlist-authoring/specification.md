@@ -55,6 +55,7 @@ silenceBetweenTracks = {
 
 Fallback playlist resolution supports nested chains up to depth 10. An inactive or empty fallback returns control to the original playlist.
 
+A playlist with a `playlistChance` of `1` borrows every song, so it needs none of its own: give it `tracks = {}`. It plays as long as at least one of the playlists it borrows from has songs. With any lower chance, a playlist without songs never plays.
 ## Stingers
 
 A playlist with a `trigger` is a [stinger](@/s3maphore/docs/getting-started/stingers.md). It is kept apart from the others: it is never picked to play by itself, and no playlist can borrow from it.

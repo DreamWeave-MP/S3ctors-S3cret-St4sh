@@ -47,7 +47,7 @@ The **Enabled** button under a playlist's name switches it off, and then says **
 
 A playlist plays when its rules are true. Each rule has a frame, and a group's frame goes around everything in the group. Click a rule to open it, change its values, turn it into its opposite, replace it or remove it.
 
-**+ Rule** adds one from a list, sorted by the question it answers: where you are, when it is, who you are fighting or [talking to](@/s3maphore/docs/getting-started/themes.md), and how you are doing. **Choose** lists what the game knows, such as its regions, quests and factions, and **Use where I am now** fills in the place you are standing in.
+**+ Rule** adds one from a list, sorted by the question it answers: where you are, when it is, who you are fighting or [talking to](@/s3maphore/docs/getting-started/themes.md), and how you are doing. **Choose** lists what the game knows, such as its regions, quests and factions, and **Use where I am now** fills in the place you are standing in. For a rule about an object near you, **Use what I am looking at** fills in what is in the middle of the screen.
 
 **+ Group** adds a set of rules of its own, so you can say "in a Dwemer ruin, and either at night or while fighting". Click a group to choose whether it needs all of its rules or just one.
 
@@ -91,7 +91,7 @@ The playlist's name, its description, and who made its music. The name is what t
 
 **Add-ons** lists the sets of playlists that are installed. Each says what it plays, which mod its music comes from, how many of its songs were found, and whether another set plays in the same places. The links can be selected and copied. Click one of its playlists to open it; the **Add-on** button on a playlist leads back. Its switch turns all of its playlists on or off at once, and is part of your saved game.
 
-If S3maphore could not use a playlist file, **Problems** is at the top of that list. It names the file and says what is wrong with it. Everything else still plays.
+If S3maphore could not use a playlist file, **Problems** is at the top of that list. It names the file and says what is wrong with it. Everything else still plays. [Music markers](@/s3maphore/docs/getting-started/music-markers.md) with a mistake are listed there too.
 
 ## Settings
 

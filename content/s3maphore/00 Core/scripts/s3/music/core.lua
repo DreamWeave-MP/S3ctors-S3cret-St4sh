@@ -26,8 +26,10 @@ local StateMachine = require('scripts.s3.statemachine').new()
 local clear = require 'scripts.s3.clear'
 StateMachine:state('idle', {})
 
+local Borrowing = require 'scripts.s3.music.borrowing'
 ---@type CombatState
 local CombatState = require 'scripts.s3.music.combatState'
+local GlobalVariableWatcher = require 'scripts.s3.music.globalVariableWatcher'
 local Keys = require 'scripts.s3.music.keys'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
@@ -88,6 +90,7 @@ local CollisionEnabled, IsDead, IsSoundEnabled, IsMusicPlaying, IsSwimming, Send
   types.Actor.getSelectedSpell,
   types.Actor.getStance
 
+local Floor = math.floor
 local ActiveEffects, LevitateEffect =
   types.Actor.activeEffects(self), core.magic.EFFECT_TYPE.Levitate
 local GetMagicEffect = ActiveEffects.getEffect
@@ -95,6 +98,8 @@ local GetMagicEffect = ActiveEffects.getEffect
 local lastSelectedSpell, lastStance = GetSelectedSpell(self), GetStance(self)
 local lastSpellSchool = lastSelectedSpell and Magic:getSpellSchool(lastSelectedSpell)
 
+---@type integer?
+local lastHour
 local resolverDirty, didTransition, waitingOnPresence, wasExterior = false, false, true, false
 local journalDirty = false
 local presenceGeneration, playbackEpoch = 0, 0
@@ -229,8 +234,12 @@ StateMachine:state('update_playlist_state', function(dt)
   if dt == 0 then return StateMachine:jump 'handle_playback' end
 
   local oldTod, newTod = PlaylistState.playlistTimeOfDay, MusicManager.playlistTimeOfDay()
-  local TODChanged = oldTod and oldTod ~= newTod
   PlaylistState.playlistTimeOfDay = newTod
+
+  -- Rules can ask for any hour, not only for the part of the day.
+  local hour = Floor(core.getGameTime() / 3600)
+  local TODChanged = lastHour and lastHour ~= hour or oldTod and oldTod ~= newTod
+  lastHour = hour
 
   local wasMoving, controls = PlaylistState.movementMode, self.controls
   if
@@ -295,7 +304,8 @@ local function realResolvePlaylist()
     MusicManager.specialPlaylists,
     PlaylistEnv.Playback,
     MusicManager.activePlaydeck,
-    PlaylistSets.allows
+    PlaylistSets.allows,
+    Borrowing.hasSongs
   )
 
   if newPlaylist == MusicManager.desiredPlaylist then return end
@@ -491,7 +501,7 @@ StateMachine:state('handle_playback', function()
   MusicManager.forceSkip = false
 
   local target = MusicManager.desiredPlaylist or MusicManager.chosenPlaylist
-  if not target then return end
+  if not target or not Borrowing.hasSongs(target) then return end
 
   if MusicManager.finishedPlaylists[target] then
     MusicManager.finishedPlaylists[target] = nil
@@ -501,7 +511,8 @@ StateMachine:state('handle_playback', function()
     return resolvePlaylist()
   end
 
-  if target ~= MusicManager.currentPlaylist then
+  -- One that borrows every time has no songs to go on with, not even after one of them was replayed.
+  if target ~= MusicManager.currentPlaylist or next(target.tracks) == nil then
     TrackSelection.switchPlaylist(target, PlaybackParams)
   else
     SilenceManager:updateSilenceParams(target)
@@ -837,9 +848,11 @@ local scriptInterface = {
       resolvePlaylist()
     end,
 
+    S3maphoreGlobalVariables = GlobalVariableWatcher.receive,
+
     ---@param flags S3maphoreStateChangedFlag
     S3maphoreStateChanged = function(flags)
-      if waitingOnPresence or PlaylistState.cellId ~= self.cell.id then return end
+      if IsDead(self) or waitingOnPresence or PlaylistState.cellId ~= self.cell.id then return end
       musicUtil.debugLog('Performing playlist resolution after state change! Flags: %s', flags)
       resolvePlaylist()
       if MusicSettings.MusicEnabled then StateMachine:transition 'update_playlist_state' end

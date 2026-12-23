@@ -1,5 +1,6 @@
 ---@omw-context global
 
+local GlobalVariablePoll = require 'scripts.s3.music.globalVariablePoll'
 local IsHostile = require 'scripts.s3.isHostile'
 local clear = require 'scripts.s3.clear'
 local szudzik = require 'scripts.s3.szudzik'
@@ -768,7 +769,10 @@ return {
       pendingAdditions[#pendingAdditions + 1] = object
       presenceChanged = true
     end,
-    onUpdate = function(dt) updateFunction(dt) end,
+    onUpdate = function(dt)
+      updateFunction(dt)
+      GlobalVariablePoll.update()
+    end,
 
     onLoad = function(data)
       if not data then return end
@@ -787,6 +791,7 @@ return {
   },
   eventHandlers = {
     S3maphoreUpdatePresence = updatePresenceInfo,
+    S3maphoreWatchGlobalVariables = GlobalVariablePoll.request,
 
     ---@param transitionInfo S3maphorePresenceRequest
     S3maphoreInitializationComplete = function(transitionInfo)

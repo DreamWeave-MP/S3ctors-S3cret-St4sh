@@ -12,6 +12,9 @@ local LoadProblems = {}
 ---@type S3maphoreLoadProblem[]
 local problems = {}
 
+---@type string?
+local fileInUse
+
 ---An error without the place in S3maphore it was raised from.
 ---@param failure any
 ---@return string
@@ -47,6 +50,23 @@ function LoadProblems.add(file, reason, failure)
       failure ~= nil and StrFormat('\n%s', ToString(failure)) or ''
     )
   )
+end
+
+---Say which file is taken into use, for what turns out to be odd about it. Nil when it is done.
+---@param file? string
+---@return nil
+function LoadProblems.using(file) fileInUse = file end
+
+---Something odd about the file in use, which does not keep it from being used. Outside of a file, as
+---when a playlist is edited, it is up to the editor to say so.
+---@param reason string
+---@return nil
+function LoadProblems.remark(reason)
+  if not fileInUse then return end
+  for index = 1, #problems do
+    if problems[index].file == fileInUse and problems[index].reason == reason then return end
+  end
+  LoadProblems.add(fileInUse, reason)
 end
 
 ---@return S3maphoreLoadProblem[]

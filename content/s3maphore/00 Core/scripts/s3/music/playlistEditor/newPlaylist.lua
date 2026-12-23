@@ -77,6 +77,14 @@ return function(context, created)
       )
     end
 
+    local marker = Choices.here 'marker' --[[@as string?]]
+    if marker then
+      add(
+        Text('NearMarker', { marker = Choices.name('MusicMarker', marker) }),
+        rule('musicMarker', { marker })
+      )
+    end
+
     local region = Choices.here 'region' --[[@as string?]]
     if region then
       add(Text('InRegion', { region = Choices.name('Region', region) }), rule('region', { region }))

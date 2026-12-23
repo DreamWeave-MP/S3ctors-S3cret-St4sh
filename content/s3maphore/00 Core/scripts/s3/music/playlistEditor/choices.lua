@@ -7,12 +7,15 @@
 local core = require 'openmw.core'
 local types = require 'openmw.types'
 
+local GlobalVariables = require 'scripts.s3.music.globalVariables'
+local MusicMarkers = require 'scripts.s3.music.musicMarkers'
+local ObjectRecords = require 'scripts.s3.music.nearby.records'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local Text = require 'scripts.s3.music.text'
 local Tilesets = require 'doc.tilesets'
 
-local Next, StrFormat, StrLower, TableSort, ToString =
-  next, string.format, string.lower, table.sort, tostring
+local Next, Pairs, StrFormat, StrLower, TableSort, ToString =
+  next, pairs, string.format, string.lower, table.sort, tostring
 
 -- Fixed lists, each named in the l10n file under the kind and the value.
 local Fixed = {
@@ -70,10 +73,33 @@ local Named = {
   SpellSchool = true,
 }
 
+---@type any[]?
+local actors
+
+---Everything that can die, in one list, and all of it together.
+---@return any
+local function actorRecords()
+  if actors then return actors end
+
+  local everyone = { id = 'totalkills', name = Text 'AnyActor' }
+  actors = { everyone, totalkills = everyone }
+  local stores = { types.NPC.records, types.Creature.records }
+  for storeIndex = 1, #stores do
+    local store = stores[storeIndex]
+    for index = 1, #store do
+      local record = store[index]
+      actors[#actors + 1], actors[record.id] = record, record
+    end
+  end
+  return actors
+end
+
 ---@type table<string, fun(): any>
 local Records = {
+  Actor = actorRecords,
   Class = function() return types.NPC.classes.records end,
   Faction = function() return core.factions.records end,
+  MusicMarker = function() return MusicMarkers.all().places end,
   Person = function() return types.NPC.records end,
   Quest = function() return core.dialogue.journal.records end,
   Race = function() return types.NPC.races.records end,
@@ -93,7 +119,28 @@ local function byLabel(left, right)
   return leftKey < rightKey
 end
 
+---Everything around the player that stays where it is, by its ID.
+---@return S3maphoreChoice[]
+local function objectsAround()
+  local result = {}
+  for recordId in Pairs(PlaylistState.objectsByRecord) do
+    if ObjectRecords.isFixture(recordId) then
+      result[#result + 1] =
+        { detail = ObjectRecords.nameOf(recordId), label = recordId, value = recordId }
+    end
+  end
+  TableSort(result, byLabel)
+  return result
+end
+
 local Choices = {}
+
+---Ask for what is not known at once, such as when a field that is filled in with it is shown.
+---@param kind? string
+---@return nil
+function Choices.prepare(kind)
+  if kind == 'GlobalVariable' then GlobalVariables.names() end
+end
 
 ---What to call a value of a kind. One nothing is known about is called what it is.
 ---@param kind? string
@@ -116,6 +163,8 @@ end
 ---@param kind string
 ---@return S3maphoreChoice[]
 function Choices.list(kind)
+  if kind == 'NearbyObject' then return objectsAround() end
+
   local result = lists[kind]
   if result then return result end
 
@@ -129,6 +178,12 @@ function Choices.list(kind)
     for index = 1, #core.contentFiles.list do
       local file = StrLower(core.contentFiles.list[index])
       result[index] = { label = file, value = file }
+    end
+  elseif kind == 'GlobalVariable' then
+    local names = GlobalVariables.names()
+    if not names then return result end
+    for index = 1, #names do
+      result[index] = { label = names[index], value = names[index] }
     end
   elseif kind == 'Tileset' then
     for name in Next, Tilesets do
@@ -157,9 +212,11 @@ function Choices.list(kind)
 end
 
 ---Where the player is: a name to add to a condition, or a map square. Nil when there is none.
----@param what 'place'|'region'|'weather'|'grid'
+---@param what 'place'|'region'|'weather'|'grid'|'marker'|'object'
 ---@return string|S3maphoreCellGrid|nil
 function Choices.here(what)
+  if what == 'object' then return require 'scripts.s3.music.nearby.lookedAt'() end
+
   if what == 'grid' then
     local grid = PlaylistState.currentGrid
     return grid and { x = grid.x, y = grid.y } or nil
@@ -175,6 +232,8 @@ function Choices.here(what)
     value = PlaylistState.nearestRegion
   elseif what == 'weather' then
     value = PlaylistState.weather
+  elseif what == 'marker' then
+    value = PlaylistState.musicPlace
   end
   if value == nil or value == '' then return end
   return ToString(value)

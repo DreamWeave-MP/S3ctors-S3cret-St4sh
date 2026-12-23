@@ -2,6 +2,7 @@
 ---@omw-context player
 local Manager = require 'scripts.s3.music.musicManager'
 local Reconciler = require 'scripts.s3.music.playlistReconciler'
+local borrowsAlways = require 'scripts.s3.music.borrowsAlways'
 local gameSelf = require 'openmw.self'
 local kindOf = require 'scripts.s3.music.playlistKind'
 local musicUtil = require 'scripts.s3.music.util'
@@ -128,7 +129,7 @@ function catalog.sections()
         or record.diagnostic and 'Unavailable'
         or section == 'Missing' and 'Missing'
         or record.transient and 'Added'
-        or registered and next(registered.tracks) == nil and 'NoMusic'
+        or registered and next(registered.tracks) == nil and not borrowsAlways(registered) and 'NoMusic'
         or active == false and 'Off'
         or entry and source and 'Edited'
         or '',

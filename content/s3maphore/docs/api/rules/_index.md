@@ -15,6 +15,7 @@ Rules are ordinary functions exposed as `Playback.rules` inside a playlist file.
 
 - [Location and time](@/s3maphore/docs/api/rules/location.md)
 - [Presence and content](@/s3maphore/docs/api/rules/presence.md)
+- [What is nearby](@/s3maphore/docs/api/rules/nearby.md)
 - [Combat](@/s3maphore/docs/api/rules/combat.md)
 - [Journal and services](@/s3maphore/docs/api/rules/quest-and-services.md)
 - [Conversation](@/s3maphore/docs/api/rules/conversation.md)

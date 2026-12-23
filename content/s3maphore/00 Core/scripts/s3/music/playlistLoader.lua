@@ -125,7 +125,9 @@ end
 ---@param index integer
 ---@return nil
 local function register(playlist, owner, origin, index)
+  LoadProblems.using(origin)
   local ok, failure = pcall(Catalog.registerSource, playlist, owner)
+  LoadProblems.using()
   if ok then
     musicUtil.debugLog('Registered playlist: %s', playlist.id)
     LoadProgress.playlistCount = LoadProgress.playlistCount + 1
@@ -201,9 +203,11 @@ local function playlistCoroutineLoader()
     end
   end
 
+  local lastFile = LoadProgress.currentFile
   for index = 1, #PlaylistSources do
     loadPlaylistSource(PlaylistSources[index])
   end
+  LoadProgress.currentFile = lastFile
 end
 
 -- Create the coroutine

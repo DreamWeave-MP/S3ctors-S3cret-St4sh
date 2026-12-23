@@ -20,7 +20,11 @@ local function records(...)
   return result
 end
 
+local globalEvents = {}
 package.loaded['openmw.core'] = {
+  sendGlobalEvent = function(name, data)
+    globalEvents[#globalEvents + 1] = { name = name, data = data }
+  end,
   contentFiles = { list = { 'Morrowind.esm' } },
   dialogue = { journal = { records = records { id = 'a1_1', questName = 'Report to Caius' } } },
   factions = { records = records { id = 'hlaalu', name = 'Great House Hlaalu' } },
@@ -33,8 +37,14 @@ package.loaded['openmw.core'] = {
   },
   weather = { records = records { id = 'rain', recordId = 'rain', name = 'Rain' } },
 }
-package.loaded['openmw.types'] =
-  { NPC = { classes = { records = records { id = 'guard', name = 'Guard' } } } }
+package.loaded['openmw.self'] = { object = 'player object' }
+package.loaded['openmw.types'] = require 'support.recordStores' {
+  Activator = { { id = 'active_shrine', name = 'Shrine' } },
+  Creature = { { id = 'mudcrab', name = 'Mudcrab' } },
+  NPC = { { id = 'caius cosades', name = 'Caius Cosades' } },
+  Static = { 'ex_dae_azura', 'in_dwrv_wall00' },
+}
+package.loaded['openmw.types'].NPC.classes = { records = records { id = 'guard', name = 'Guard' } }
 local PlaylistState = { cellId = 'balmora, guild of mages', cellName = 'balmora, guild of mages' }
 package.loaded['scripts.s3.music.playlistState'] = PlaylistState
 
@@ -204,6 +214,61 @@ says(When.exteriorGrid { { x = -2, y = 3 } }, 'The map square is -2, 3')
 says(When.typeCount { max = 10, type = 'Door' }, 'Objects here of the kind door: 10 or less')
 says(When.objectExact(Tilesets.Cave), 'The place is built from Cave pieces')
 says(PlaylistConditions.own(), 'This playlist\'s own check')
+says(When.nearObject({ 'ex_dae_azura' }, 2000), 'You are within 2000 units of ex_dae_azura')
+says(
+  isNot(When.nearObject(Tilesets.Daedric, 3000)),
+  'You are not within 3000 units of Daedric pieces'
+)
+says(
+  When.nearObjectMatch({ allowed = { 'statue' }, disallowed = { 'dae' } }, 1500),
+  'You are within 1500 units of an object whose ID contains statue, but not dae'
+)
+says(When.tilesetShare(Tilesets.Dwemer, 0.55), 'At least 55% of this place is Dwemer pieces')
+says(When.peopleNearby(5, 1000), 'At least 5 people are within 1000 units of you')
+says(isNot(When.peopleNearby(1, 1000)), 'Nobody is within 1000 units of you')
+
+-- Rules with a number have a field for it after the rest, and start with one that makes sense.
+local near = ConditionTree.newNode(Registry.rules.nearObject)
+assertEqual(near.args[2], 2000, 'a new rule has a distance')
+local nearFields = ConditionTree.fields(near)
+local distance = nearFields[#nearFields]
+assertEqual(distance.key, 'distance', 'the distance comes last')
+assertEqual(distance.parse '500', 500, 'distance')
+for _, typed in ipairs { '', 'far', '0', '9000', '1.5' } do
+  assert(select(2, distance.parse(typed)), StrFormat('"%s" is no distance', typed))
+end
+local share = ConditionTree.fields(ConditionTree.newNode(Registry.rules.tilesetShare))[3]
+assertEqual(share.value, 50, 'a share is a percentage')
+assertEqual(share.parse '40', 0.4, 'and stored as a part of one')
+local crowdFields = ConditionTree.fields(When.peopleNearby(5, 1000))
+assertEqual(#crowdFields, 2, 'people and distance')
+assertEqual(crowdFields[1].parse '12', 12, 'people')
+assertEqual(
+  select(2, crowdFields[1].parse '2000'),
+  'Enter a whole number from 1 to 1000.',
+  'more people than there are'
+)
+
+assertEqual(nearFields[1].labels.Daedric, 'Daedric', 'a tileset that is there')
+assertEqual(nearFields[1].labels.Ice, 'Ice (not installed)', 'and one that is not')
+
+-- An ID that nothing has is stored all the same, with a word about it.
+local objects = nearFields[2]
+assertEqual(objects.check { ' Ex_Dae_Azura ', '' }, nil, 'an object there is')
+assertEqual(objects.check { 'ex_dae_azurra' }, 'No object has the ID ex_dae_azurra.', 'a typo')
+local parts = ConditionTree.fields(ConditionTree.newNode(Registry.rules.nearObjectMatch))[1]
+assertEqual(parts.check { 'SHRINE' }, nil, 'a part of an ID')
+assertEqual(parts.check { 'cheese' }, 'No object has an ID with cheese.', 'a part of none')
+
+-- What is around the player and stays there is offered, with the name it has in the game.
+local Choices = require 'scripts.s3.music.playlistEditor.choices'
+PlaylistState.objectsByRecord = { active_shrine = 1, ex_dae_azura = 2, fargoth = 1 }
+local around = Choices.list 'NearbyObject'
+assertEqual(#around, 2, 'people walk off')
+assertEqual(around[1].value, 'active_shrine', 'by ID')
+assertEqual(around[1].detail, 'Shrine', 'and name')
+PlaylistState.objectsByRecord = { in_dwrv_wall00 = 1 }
+assertEqual(Choices.list('NearbyObject')[1].value, 'in_dwrv_wall00', 'as they are now')
 
 -- Rows of a rule keep what was typed until it is stored, and drop those without a name.
 local ranks = ConditionTree.fields(When.combatTargetFaction { hlaalu = { min = 1 } })[1]
@@ -247,5 +312,71 @@ assertEqual(Choices.here('grid').y, 2, 'its square')
 local regions = Choices.list 'Region'
 assertEqual(regions[1].label, 'Ashlands', 'choices are in order of name')
 assertEqual(regions[1].detail, 'ashlands region', 'with the ID that tells them apart')
+
+-- A global variable is mostly asked to be one number, and can be any range.
+says(When.globalVariable { MyMod_Mood = 3 }, 'The global variable mymod_mood is 3')
+says(
+  isNot(When.globalVariable { a = { min = 2 }, b = { max = 5, min = 3 } }),
+  'It is not so that the global variable a is 2 or more or b is 3 to 5'
+)
+says(When.globalVariable { a = {} }, 'The global variable a is any number')
+says(
+  When.killCount { mudcrab = { min = 10 }, TotalKills = { min = 50 } },
+  'Dead so far: Anyone or anything (50 or more) or Mudcrab (10 or more)'
+)
+says(isNot(When.killCount { ['caius cosades'] = {} }), 'Not dead so far: Caius Cosades')
+says(When.journal { a1_1 = 50 }, 'The quest is under way: Report to Caius (stage 50)')
+
+local moods =
+  ConditionTree.fields(When.globalVariable { a = 0, b = { min = 3 }, c = { max = 5, min = 3 } })[1]
+---@param row { is: number?, min: number?, max: number? }
+---@param is number?
+---@param min number?
+---@param max number?
+---@return nil
+local function shows(row, is, min, max)
+  assert(row.is == is and row.min == min and row.max == max, 'what the columns of a row show')
+end
+shows(moods.value[1], 0, nil, nil)
+shows(moods.value[2], nil, 3, nil)
+shows(moods.value[3], nil, 3, 5)
+
+local typed = PlaylistConditions.rule('globalVariable', {})
+local fresh = moods.blank()
+fresh.name = 'MyMod_Mood'
+moods.store(typed, { fresh, moods.blank(), { max = 5, min = 3, name = 'c' } })
+assert(
+  PlaylistConditions.equals(PlaylistConditions.validate(typed), {
+    kind = 'rule',
+    id = 'globalVariable',
+    args = { { { max = 1, min = 1, name = 'mymod_mood' }, { max = 5, min = 3, name = 'c' } } },
+  }),
+  'one number is both ends'
+)
+
+-- A new row is filled in with one number, which a range that is typed replaces, and the other way.
+fresh.min = 3
+moods.store(typed, { fresh })
+local entry = typed.args[1][1]
+assert(entry.min == 3 and entry.max == nil, 'the start of a range')
+fresh.max = 5
+moods.store(typed, { fresh })
+entry = typed.args[1][1]
+assert(entry.min == 3 and entry.max == 5, 'and its end')
+fresh.is = 2
+moods.store(typed, { fresh })
+entry = typed.args[1][1]
+assert(entry.min == 2 and entry.max == 2, 'one number again')
+
+assertEqual(#Choices.list 'Actor', 3, 'people, creatures, and all of them')
+
+-- Which variables there are is asked for once, before the list is opened.
+local GlobalVariables = require 'scripts.s3.music.globalVariables'
+assertEqual(#globalEvents, 1, 'showing the rule asks for the names')
+assertEqual(globalEvents[1].data.listNames, true, 'and for nothing else')
+assertEqual(#Choices.list 'GlobalVariable', 0, 'not known yet')
+GlobalVariables.setNames { 'gamehour', 'mymod_mood' }
+assertEqual(Choices.list('GlobalVariable')[2].value, 'mymod_mood', 'known now')
+assertEqual(#globalEvents, 1, 'asked once')
 
 print 'S3maphore playlist editor condition tests passed'
