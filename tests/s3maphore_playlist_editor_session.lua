@@ -8,8 +8,11 @@ local root = source:match '^@(.+)/tests/s3maphore_playlist_editor_session%.lua$'
 package.path = table.concat({
   StrFormat('%s/content/s3maphore/00 Core/?.lua', root),
   StrFormat('%s/content/s3maphore/00 Core/?/init.lua', root),
+  StrFormat('%s/tests/?.lua', root),
   package.path,
 }, ';')
+
+package.loaded['openmw.core'] = { l10n = require('support.l10n').l10n }
 
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local Reconciler = require 'scripts.s3.music.playlistReconciler'
@@ -68,7 +71,17 @@ local session = newSession(catalog)
 -- A playlist from a file: edit, save, revert.
 session.open 'mod/a'
 assert(not session.dirty() and not session.canRevert(), 'an untouched playlist has edits')
-assert(session.condition() == nil, 'a Lua condition was shown as editable')
+assert(session.condition().kind == 'own', 'a callback is one rule that cannot be opened')
+assert(not session.conditionDiffers(), 'an untouched playlist has other rules')
+assert(select(2, session.export()):find 'own file', 'a callback cannot be shared')
+
+-- Rules go around what the file decides, which still has its say.
+session.setCondition(PlaylistConditions.not_(session.condition()))
+assert(session.conditionDiffers() and session.save())
+assert(registered['mod/a'].isValidCallback() == true, 'the playlist\'s own check was not asked')
+session.restoreCondition()
+assert(session.save() and catalog.entry 'mod/a' == nil, 'its own rules left an edit behind')
+
 session.working.properties.active = false
 assert(session.dirty() and session.canRevert(), 'a change was not noticed')
 assert(session.save())

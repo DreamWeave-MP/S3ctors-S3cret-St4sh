@@ -94,8 +94,8 @@ end
 
 function catalog.canCreate(id) return not catalog.documentDiagnostic() and view(id) == nil end
 
----Every playlist by the section it is listed in, for reading only. A row that cannot be edited says
----why in its status.
+---Every playlist by the section it is listed in, for reading only. Its status is what a message
+---of the l10n file is named after.
 ---@return table<string, S3maphorePlaylistRow[]>
 function catalog.sections()
   local result = { Explore = {}, Battle = {}, Special = {}, Missing = {} }
@@ -118,11 +118,12 @@ function catalog.sections()
     local rows = result[section]
     rows[#rows + 1] = {
       id = id,
-      status = readOnly and 'Read-only'
+      isNew = source == nil,
+      status = readOnly and 'ReadOnly'
         or record.diagnostic and 'Unavailable'
         or section == 'Missing' and 'Missing'
-        or record.transient and 'Runtime-only'
-        or registered and next(registered.tracks) == nil and 'No music'
+        or record.transient and 'Added'
+        or registered and next(registered.tracks) == nil and 'NoMusic'
         or active == false and 'Off'
         or entry and source and 'Edited'
         or '',

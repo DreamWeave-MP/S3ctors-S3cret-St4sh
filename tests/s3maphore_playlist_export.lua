@@ -7,6 +7,7 @@ package.path = root
   .. package.path
 
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
+local When = require 'scripts.s3.music.playlistConditions.when'
 local export = require 'scripts.s3.music.playlistExport'
 local condition = PlaylistConditions.serialize(PlaylistConditions.all {
   PlaylistConditions.rule('cellNameExact', { 'Balmora' }),
@@ -24,25 +25,22 @@ local text = export('user/exported', {
 })
 assert(text:find('return {', 1, true))
 assert(text:find('id = "user/exported"', 1, true))
-assert(text:find('isValidCallback = function()', 1, true))
-assert(text:find('Playback.rules.cellNameExact', 1, true))
+assert(text:find('condition = When.all {', 1, true))
+assert(text:find('When.cellNameExact', 1, true))
 assert(not text:find('editorVersion', 1, true))
 assert(not text:find('ast =', 1, true))
 
 local chunk, err = loadstring(text)
 assert(chunk, err)
-local environment = {
-  Playback = {
-    state = { cellIsExterior = false, cellName = 'Balmora' },
-    rules = { cellNameExact = function(names) return names.balmora == true end },
-  },
-}
-setfenv(chunk, environment)
+setfenv(chunk, { When = When })
 local playlist = chunk()[1]
 assert(playlist.id == 'user/exported')
 assert(playlist.tracks[1] == 'music/one.mp3' and playlist.tracks[2] == 'music/two.mp3')
 assert(playlist.playOneTrack == true)
-assert(playlist.isValidCallback() == true)
+assert(
+  PlaylistConditions.equals(playlist.condition, PlaylistConditions.deserialize(condition)),
+  'the condition came back another one'
+)
 
 local escapedValue = table.concat {
   'quote " slash \\ comma, newline',
@@ -63,22 +61,21 @@ local escapedExport = export('user/escaped', {
 })
 local escapedExportChunk, escapedExportError = loadstring(escapedExport)
 assert(escapedExportChunk, escapedExportError)
-setfenv(escapedExportChunk, {
-  Playback = {
-    state = {},
-    rules = { cellNameExact = function(names) return names[escapedValue] end },
-  },
-})
-assert(escapedExportChunk()[1].isValidCallback() == true, 'escaped export did not execute')
+setfenv(escapedExportChunk, { When = When })
+assert(
+  escapedExportChunk()[1].condition.args[1][1] == escapedValue:lower(),
+  'escaped export did not execute'
+)
 
 local opaque = {
   kind = 'override',
   source = 'source.lua',
   properties = {},
+  condition = PlaylistConditions.serialize(PlaylistConditions.own()),
 }
 local ok, message = pcall(export, 'source/opaque', opaque, {
   playlist = { id = 'source/opaque', priority = 900, isValidCallback = function() end },
 })
-assert(not ok and tostring(message):find('own Lua condition', 1, true))
+assert(not ok and tostring(message):find('cannot be written out', 1, true))
 
 print 'S3maphore playlist export torture tests passed'

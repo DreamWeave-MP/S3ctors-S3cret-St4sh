@@ -1,5 +1,6 @@
 ---@omw-context player
 local ConditionRegistry = require 'scripts.s3.music.playlistConditions.registry'
+local Tilesets = require 'doc.tilesets'
 local PlaylistConditions = {
   registry = ConditionRegistry,
   VERSION = 1,
@@ -50,7 +51,71 @@ local function list(value, path, lower)
   return result
 end
 
+---A range with either end left open, copied into a table that may hold more.
+local function range(value, path, out)
+  out.min = value.min ~= nil and literal(value.min, 'number', path .. '.min') or nil
+  out.max = value.max ~= nil and literal(value.max, 'number', path .. '.max') or nil
+  return out
+end
+
+local RangeFields = { min = true, max = true }
+
+-- What each kind of argument has to look like, and a clean copy of it.
+local structured = {
+  count = function(value, path)
+    fields(value, { type = true, min = true, max = true }, path)
+    return range(value, path, { type = literal(value.type, 'string', path .. '.type') })
+  end,
+  grids = function(value, path)
+    local result = {}
+    for i = 1, array(value, path) do
+      local cell, cellPath = value[i], path .. '[' .. i .. ']'
+      fields(cell, { x = true, y = true }, cellPath)
+      result[i] = {
+        x = literal(cell.x, 'number', cellPath .. '.x'),
+        y = literal(cell.y, 'number', cellPath .. '.y'),
+      }
+    end
+    return result
+  end,
+  level = function(value, path)
+    fields(value, { mode = true, min = true, max = true }, path)
+    if value.mode ~= 'absolute' and value.mode ~= 'relative' then
+      fail(path, 'mode must be absolute or relative')
+    end
+    return range(value, path, { mode = value.mode })
+  end,
+  objects = function(value, path)
+    if type(value) ~= 'table' or value.tileset == nil then return list(value, path, true) end
+    fields(value, { tileset = true }, path)
+    if type(Tilesets[value.tileset]) ~= 'table' then
+      fail(path, 'unknown tileset ' .. tostring(value.tileset))
+    end
+    return { tileset = value.tileset }
+  end,
+  ranges = function(value, path)
+    local result = {}
+    for i = 1, array(value, path) do
+      local entry, entryPath = value[i], path .. '[' .. i .. ']'
+      fields(entry, { name = true, min = true, max = true }, entryPath)
+      local name = string.lower(literal(entry.name, 'string', entryPath .. '.name'))
+      result[i] = range(entry, entryPath, { name = name })
+    end
+    return result
+  end,
+  stats = function(value, path)
+    fields(value, { health = true, magicka = true, fatigue = true }, path)
+    local result = {}
+    for name, bounds in pairs(value) do
+      fields(bounds, RangeFields, path .. '.' .. name)
+      result[name] = range(bounds, path .. '.' .. name, {})
+    end
+    return result
+  end,
+}
+
 local function argument(value, kind, path)
+  if structured[kind] then return structured[kind](value, path) end
   if kind == 'hour' then
     literal(value, 'number', path)
     if value < 0 or value > 24 or value % 1 ~= 0 then
@@ -64,7 +129,7 @@ local function argument(value, kind, path)
       disallowed = list(value.disallowed, path .. '.disallowed', true),
     }
   end
-  if kind == 'nameSet' or kind == 'stringList' or kind == 'lowerList' then
+  if kind == 'nameSet' or kind == 'stringList' or kind == 'lowerList' or kind == 'services' then
     return list(value, path, kind == 'nameSet' or kind == 'lowerList')
   end
   fail(path, 'unknown argument kind ' .. tostring(kind))
@@ -114,6 +179,9 @@ function PlaylistConditions.validate(input)
       end
       out.id, out.op = node.id, node.op
       out.value = literal(node.value, spec.valueType, path .. '.value')
+    elseif node.kind == 'own' then
+      -- What the playlist file decides with its own Lua.
+      fields(node, { kind = true }, path)
     else
       fail(path, 'unknown kind ' .. tostring(node.kind))
     end
@@ -152,6 +220,19 @@ end
 
 function PlaylistConditions.rule(id, ...)
   return PlaylistConditions.validate { kind = 'rule', id = id, args = { ... } }
+end
+
+function PlaylistConditions.own() return PlaylistConditions.validate { kind = 'own' } end
+
+---Whether a tree asks the playlist file's own Lua anything.
+function PlaylistConditions.usesOwn(node)
+  if node.kind == 'own' then return true end
+  if node.child then return PlaylistConditions.usesOwn(node.child) end
+  local children = node.children
+  for i = 1, children and #children or 0 do
+    if PlaylistConditions.usesOwn(children[i]) then return true end
+  end
+  return false
 end
 
 function PlaylistConditions.state(id, op, value)
@@ -210,10 +291,98 @@ local function lua(value)
     local k = keys[i]
     parts[#parts + 1] = '[' .. lua(k) .. '] = ' .. lua(value[k])
   end
+  if #parts == 0 then return '{}' end
   return '{ ' .. table.concat(parts, ', ') .. ' }'
 end
 
 PlaylistConditions.literal = lua
+
+---A stored argument as the rule takes it.
+local function native(value, kind)
+  local result = {}
+  if kind == 'nameSet' or kind == 'services' or kind == 'objects' then
+    for i = 1, #value do
+      result[value[i]] = true
+    end
+  elseif kind == 'ranges' then
+    for i = 1, #value do
+      result[value[i].name] = { min = value[i].min, max = value[i].max }
+    end
+  elseif kind == 'level' then
+    result[value.mode] = { min = value.min, max = value.max }
+  else
+    return value
+  end
+  return result
+end
+
+local Comparisons = { eq = '==', ge = '>=', gt = '>', le = '<=', lt = '<', ne = '~=' }
+
+---The items of a table over as many lines as there are.
+local function block(items, indent)
+  if #items == 0 then return '{}' end
+  local inner = indent .. '  '
+  local lines = {}
+  for i = 1, #items do
+    lines[i] = inner .. items[i] .. ','
+  end
+  return '{\n' .. table.concat(lines, '\n') .. '\n' .. indent .. '}'
+end
+
+local function quoted(values)
+  local result = {}
+  for i = 1, #values do
+    result[i] = quote(values[i])
+  end
+  return result
+end
+
+---An argument as a playlist file gives it to `When`.
+local function written(value, kind, indent)
+  if kind == 'objects' and value.tileset then return 'Tilesets.' .. value.tileset end
+  if kind == 'patterns' then
+    local inner = indent .. '  '
+    local parts = { 'allowed = ' .. block(quoted(value.allowed), inner) }
+    if #value.disallowed > 0 then
+      parts[2] = 'disallowed = ' .. block(quoted(value.disallowed), inner)
+    end
+    return block(parts, indent)
+  end
+  if type(value) == 'table' and type(value[1]) == 'string' then
+    return block(quoted(value), indent)
+  end
+  return lua(native(value, kind))
+end
+
+---A condition as a playlist file declares it, with `When`.
+---@param node S3maphoreConditionNode
+---@param indent? string What stands before the line it starts on.
+---@return string
+function PlaylistConditions.source(node, indent)
+  indent = indent or ''
+  if node.kind == 'not' then
+    return 'When.isNot(' .. PlaylistConditions.source(node.child, indent) .. ')'
+  end
+  if node.kind == 'and' or node.kind == 'or' then
+    local children = {}
+    for i = 1, #node.children do
+      children[i] = PlaylistConditions.source(node.children[i], indent .. '  ')
+    end
+    return 'When.' .. (node.kind == 'and' and 'all ' or 'any ') .. block(children, indent)
+  end
+  if node.kind == 'state' then
+    local value = lua(node.value)
+    if node.op ~= 'eq' then value = quote(Comparisons[node.op]) .. ', ' .. value end
+    return 'When.' .. node.id .. '(' .. value .. ')'
+  end
+  assert(node.kind == 'rule', 'The code of a playlist file cannot be written out')
+
+  local kinds, args = ConditionRegistry.rules[node.id].arguments, {}
+  for i = 1, #kinds do
+    args[i] = written(node.args[i], kinds[i], indent)
+  end
+  return 'When.' .. node.id .. '(' .. table.concat(args, ', ') .. ')'
+end
 
 local function generate(ast)
   local constants = {}
@@ -227,6 +396,8 @@ local function generate(ast)
       return '(' .. table.concat(parts, node.kind == 'and' and ' and ' or ' or ') .. ')'
     elseif node.kind == 'not' then
       return '(not ' .. expression(node.child) .. ')'
+    elseif node.kind == 'own' then
+      return '(not not OwnCheck(Playback))'
     elseif node.kind == 'state' then
       local field = 'Playback.state.' .. node.id
       if node.op == 'eq' or node.op == 'ne' then
@@ -245,14 +416,10 @@ local function generate(ast)
     local args, spec = {}, ConditionRegistry.rules[node.id]
     for i = 1, #node.args do
       local arg = node.args[i]
-      if spec.arguments[i] == 'nameSet' then
-        local set = {}
-        for j = 1, #arg do
-          set[arg[j]] = true
-        end
-        arg = set
-      end
-      constants[#constants + 1] = 'local conditionArg' .. (#constants + 1) .. ' = ' .. lua(arg)
+      -- A tileset stays the table every playlist shares, which the rules keep their answers by.
+      local text = type(arg) == 'table' and arg.tileset and 'Tilesets.' .. arg.tileset
+        or lua(native(arg, spec.arguments[i]))
+      constants[#constants + 1] = 'local conditionArg' .. (#constants + 1) .. ' = ' .. text
       args[i] = 'conditionArg' .. #constants
     end
     return '(not not Playback.rules.' .. node.id .. '(' .. table.concat(args, ', ') .. '))'
@@ -263,10 +430,14 @@ end
 
 function PlaylistConditions.emit(ast) return generate(PlaylistConditions.validate(ast)) end
 
-function PlaylistConditions.compile(ast, playback, loadCode)
+---@param ownCheck? ValidPlaylistCallback What a tree that uses it takes for the playlist's own check.
+function PlaylistConditions.compile(ast, playback, loadCode, ownCheck)
   local declarations, callback = PlaylistConditions.emit(ast)
   loadCode = loadCode or require('openmw.util').loadCode
-  local chunk = loadCode(declarations .. '\nreturn ' .. callback, { Playback = playback })
+  local chunk = loadCode(
+    declarations .. '\nreturn ' .. callback,
+    { OwnCheck = ownCheck, Playback = playback, Tilesets = Tilesets }
+  )
   return chunk()
 end
 return PlaylistConditions

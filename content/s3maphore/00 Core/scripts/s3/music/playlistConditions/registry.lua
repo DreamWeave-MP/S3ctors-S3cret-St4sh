@@ -1,91 +1,144 @@
+---@module 'doc.s3maphoreTypes'
 ---@omw-context player
-local ConditionRegistry = { rules = {}, states = {}, ordered = {} }
-local argumentKinds =
-  { nameSet = true, stringList = true, lowerList = true, patterns = true, hour = true }
-local stateKinds = { boolean = true, number = true, string = true }
 
-local function add(kind, id, label, category, arguments, valueType)
-  arguments = arguments or {}
-  assert(kind == 'rule' or kind == 'state', 'Invalid condition registry kind: ' .. tostring(kind))
-  assert(type(id) == 'string' and id ~= '', 'Condition registry IDs must be non-empty strings')
-  assert(type(label) == 'string' and label ~= '', 'Condition registry labels are required')
-  assert(
-    type(category) == 'string' and category ~= '',
-    'Condition registry categories are required'
-  )
-  assert(
-    ConditionRegistry.rules[id] == nil and ConditionRegistry.states[id] == nil,
-    'Duplicate condition registry ID: ' .. id
-  )
-  assert(type(arguments) == 'table', 'Condition registry arguments must be a table')
-  for i = 1, #arguments do
-    assert(
-      argumentKinds[arguments[i]],
-      'Unknown condition argument kind: ' .. tostring(arguments[i])
-    )
+---Every condition a playlist can have, in the order the editor offers them, by the question each
+---answers. What each is called is in l10n/S3maphorePlaylists, under Condition_ and its ID.
+
+local assert = assert
+
+local ConditionRegistry = {
+  ---@type table<string, S3maphoreConditionSpec>
+  rules = {},
+  ---@type table<string, S3maphoreConditionSpec>
+  states = {},
+  ---@type S3maphoreConditionSpec[]
+  ordered = {},
+}
+
+local ArgumentKinds = {
+  count = true,
+  grids = true,
+  hour = true,
+  level = true,
+  lowerList = true,
+  nameSet = true,
+  objects = true,
+  patterns = true,
+  ranges = true,
+  services = true,
+  stats = true,
+  stringList = true,
+}
+local StateKinds = { boolean = true, number = true, string = true }
+
+---@param question string
+---@param kind 'rule'|'state'
+---@param specs table[]
+---@return nil
+local function add(question, kind, specs)
+  local known = ConditionRegistry[kind == 'rule' and 'rules' or 'states']
+  for index = 1, #specs do
+    local spec = specs[index]
+    spec.kind, spec.question, spec.arguments = kind, question, spec.arguments or {}
+    assert(not ConditionRegistry.rules[spec.id] and not ConditionRegistry.states[spec.id], spec.id)
+    for position = 1, #spec.arguments do
+      assert(ArgumentKinds[spec.arguments[position]], spec.id)
+    end
+    assert(kind == 'rule' or StateKinds[spec.valueType], spec.id)
+
+    known[spec.id] = spec
+    ConditionRegistry.ordered[#ConditionRegistry.ordered + 1] = spec
   end
-  if kind == 'state' then
-    assert(stateKinds[valueType], 'Unknown condition state type: ' .. tostring(valueType))
-  end
-  local entry = {
-    kind = kind,
-    id = id,
-    label = label,
-    category = category,
-    arguments = arguments,
-    valueType = valueType,
-  }
-  ConditionRegistry[kind == 'rule' and 'rules' or 'states'][id] = entry
-  ConditionRegistry.ordered[#ConditionRegistry.ordered + 1] = entry
 end
 
-local ruleSpecs = {
-  { 'cellNameExact', 'Cell name is exactly', 'Cell', 'nameSet' },
-  { 'region', 'Region is', 'Cell', 'nameSet' },
-  { 'weatherType', 'Weather is', 'Cell', 'nameSet' },
-  { 'cellHasTag', 'Cell has tag', 'Tags', 'stringList' },
-  { 'cellContainsTagged', 'Cell contains tagged object', 'Tags', 'stringList' },
-  { 'contentTag', 'Content has tag', 'Tags', 'stringList' },
-  { 'combatTargetTagged', 'Combat target has tag', 'Combat', 'stringList' },
-  { 'combatTargetExact', 'Combat target name is', 'Combat', 'nameSet' },
-  { 'combatTargetType', 'Combat target type is', 'Combat', 'nameSet' },
-  { 'combatTargetClass', 'Combat target class is', 'Combat', 'nameSet' },
-  { 'combatTargetMatch', 'Combat target name contains', 'Combat', 'lowerList' },
-  { 'staticContentFile', 'Static content file is', 'Cell', 'nameSet' },
-  { 'objectExact', 'Object record is present', 'Cell', 'nameSet' },
-}
-for i = 1, #ruleSpecs do
-  local spec = ruleSpecs[i]
-  add('rule', spec[1], spec[2], spec[3], { spec[4] })
-end
-add('rule', 'cellNameMatch', 'Cell name contains / excludes', 'Cell', { 'patterns' })
-add(
-  'rule',
-  'timeOfDay',
-  'Hour in range (start inclusive, end exclusive)',
-  'Time',
-  { 'hour', 'hour' }
-)
-add('rule', 'fightingVampires', 'Fighting vampires', 'Combat')
-local stateSpecs = {
-  { 'cellIsExterior', 'Cell is exterior', 'Cell', 'boolean' },
-  { 'cellHasWater', 'Cell has water', 'Cell', 'boolean' },
-  { 'cellHasHostileActors', 'Cell has hostile actors', 'Cell', 'boolean' },
-  { 'areaHasHostileActors', 'Area has hostile actors', 'Cell', 'boolean' },
-  { 'isInCombat', 'In combat', 'Combat', 'boolean' },
-  { 'isExploring', 'Exploring', 'Combat', 'boolean' },
-  { 'normalizedHealth', 'Health fraction', 'Player', 'number' },
-  { 'normalizedMagicka', 'Magicka fraction', 'Player', 'number' },
-  { 'normalizedFatigue', 'Fatigue fraction', 'Player', 'number' },
-  { 'objectCount', 'Object count', 'Cell', 'number' },
-  { 'cellWaterLevel', 'Water level (absent values never match)', 'Cell', 'number' },
-  { 'movementMode', 'Movement mode', 'Player', 'string' },
-  { 'selectedSpellSchool', 'Selected spell school', 'Player', 'string' },
-  { 'playlistTimeOfDay', 'Time of day', 'Time', 'string' },
-}
-for i = 1, #stateSpecs do
-  local spec = stateSpecs[i]
-  add('state', spec[1], spec[2], spec[3], nil, spec[4])
-end
-assert(#ConditionRegistry.ordered > 0, 'Condition registry must not be empty')
+add('Where', 'rule', {
+  { id = 'cellNameMatch', arguments = { 'patterns' }, here = 'place' },
+  { id = 'cellNameExact', arguments = { 'nameSet' }, here = 'place', titled = true },
+  { id = 'region', arguments = { 'nameSet' }, here = 'region', options = 'Region', titled = true },
+})
+add('Where', 'state', {
+  { id = 'cellIsExterior', valueType = 'boolean' },
+  { id = 'cellHasHostileActors', valueType = 'boolean' },
+  { id = 'areaHasHostileActors', valueType = 'boolean' },
+  { id = 'cellHasWater', valueType = 'boolean' },
+})
+add('Where', 'rule', {
+  { id = 'localMerchantType', arguments = { 'services' }, closed = true, options = 'Service' },
+  { id = 'exteriorGrid', arguments = { 'grids' }, here = 'grid' },
+})
+
+add('When', 'rule', { { id = 'timeOfDay', arguments = { 'hour', 'hour' } } })
+add('When', 'state', {
+  {
+    id = 'playlistTimeOfDay',
+    choices = { 'night', 'morning', 'afternoon', 'evening' },
+    options = 'DayPeriod',
+    valueType = 'string',
+  },
+})
+add('When', 'rule', {
+  {
+    id = 'weatherType',
+    arguments = { 'nameSet' },
+    closed = true,
+    here = 'weather',
+    options = 'Weather',
+  },
+  { id = 'journal', arguments = { 'ranges' }, options = 'Quest' },
+})
+
+add('Fighting', 'state', { { id = 'isInCombat', valueType = 'boolean' } })
+add('Fighting', 'rule', {
+  { id = 'combatTargetType', arguments = { 'nameSet' }, closed = true, options = 'EnemyType' },
+  { id = 'combatTargetMatch', arguments = { 'lowerList' } },
+  { id = 'combatTargetExact', arguments = { 'nameSet' }, titled = true },
+  { id = 'combatTargetClass', arguments = { 'nameSet' }, options = 'Class' },
+  { id = 'combatTargetFaction', arguments = { 'ranges' }, options = 'Faction' },
+  { id = 'fightingVampires' },
+  { id = 'combatTargetLevelDifference', arguments = { 'level' } },
+  { id = 'dynamicStatThreshold', arguments = { 'stats' } },
+})
+
+add('You', 'state', {
+  { id = 'normalizedHealth', percent = true, valueType = 'number' },
+  { id = 'normalizedMagicka', percent = true, valueType = 'number' },
+  { id = 'normalizedFatigue', percent = true, valueType = 'number' },
+  {
+    id = 'movementMode',
+    choices = { 'standing', 'walking', 'running', 'sneaking', 'swimming', 'flying' },
+    options = 'Movement',
+    valueType = 'string',
+  },
+  {
+    id = 'selectedSpellSchool',
+    choices = {
+      'alteration',
+      'conjuration',
+      'destruction',
+      'illusion',
+      'mysticism',
+      'restoration',
+    },
+    options = 'SpellSchool',
+    valueType = 'string',
+  },
+  { id = 'isExploring', valueType = 'boolean' },
+})
+
+add('Modders', 'rule', {
+  { id = 'objectExact', arguments = { 'objects' } },
+  { id = 'typeCount', arguments = { 'count' } },
+})
+add('Modders', 'state', {
+  { id = 'objectCount', valueType = 'number' },
+  { id = 'cellWaterLevel', valueType = 'number' },
+})
+add('Modders', 'rule', {
+  { id = 'staticContentFile', arguments = { 'nameSet' }, options = 'ContentFile' },
+  { id = 'cellHasTag', arguments = { 'stringList' } },
+  { id = 'cellContainsTagged', arguments = { 'stringList' } },
+  { id = 'combatTargetTagged', arguments = { 'stringList' } },
+  { id = 'contentTag', arguments = { 'stringList' } },
+})
+
 return ConditionRegistry

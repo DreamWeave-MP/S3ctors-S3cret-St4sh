@@ -115,6 +115,7 @@ local function bootCore(options)
     ['openmw.async'] = { callback = function(_, callback) return callback end },
     ['openmw.core'] = {
       API_REVISION = 0,
+      l10n = require('support.l10n').l10n,
       getGameTime = function() return clock.hour * 3600 end,
       getRealTime = function()
         clock.real = clock.real + (options.readCost or ReadCost)

@@ -8,6 +8,7 @@ local util = require 'openmw.util'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
+local Text = require 'scripts.s3.music.text'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
 local StrFormat, StrLower, TableSort = string.format, string.lower, table.sort
@@ -56,6 +57,8 @@ end
 ---@return S3maphorePlaylistEditorList
 return function(context)
   local category, offset, query = 1, 0, ''
+  -- Whether the playlists none of whose music is installed are listed too.
+  local showSilent = false
 
   -- The list on screen. Its own callbacks must not hold it: that would keep every list ever built.
   ---@type { items: H3UI.ListItemOptions[], rows: S3maphorePlaylistRow[], scroller: H3.CollectionScroller }?
@@ -86,9 +89,13 @@ return function(context)
     end
   end
 
+  ---The first playlist that has something to play, or else the first of all.
   ---@return string?
   function list.first()
     local rows = sorted(Catalog.sections()[Categories[category]])
+    for index = 1, #rows do
+      if rows[index].status ~= 'NoMusic' then return rows[index].id end
+    end
     return rows[1] and rows[1].id
   end
 
@@ -100,18 +107,31 @@ return function(context)
     for index = 1, #Categories do
       local name = Categories[index]
       if name ~= Missing or index == category or #sections[name] > 0 then
-        labels[#labels + 1] = name
+        labels[#labels + 1] = Text(StrFormat('Category_%s', name))
       end
     end
 
     local textSize = Widgets.textSize(ui)
     local rowWidth = size.x - Widgets.ScrollBarSpace
 
-    local rows, items, heights = sorted(sections[Categories[category]]), {}, {}
+    local all, rows, items, heights = sorted(sections[Categories[category]]), {}, {}, {}
+    local silent = 0
+    for index = 1, #all do
+      local row = all[index]
+      -- One made here is on its way to having music, and the open one is always on show.
+      if row.status == 'NoMusic' and not row.isNew and row.id ~= context.session.id then
+        silent = silent + 1
+        if showSilent then rows[#rows + 1] = row end
+      else
+        rows[#rows + 1] = row
+      end
+    end
+
     for index = 1, #rows do
       local row = rows[index]
       local label, status = displayName(row.id), row.status
       if not PlaylistSets.allows(row.id) then status = 'Off' end
+      status = status ~= '' and Text(StrFormat('Status_%s', status)) or ''
       local labelWidth = rowWidth - 2 * ItemPadding - (status ~= '' and StatusWidth or 0)
       local textHeight = Widgets.lineCount(label, labelWidth, textSize) * textSize
       heights[index] = textHeight + 2 * ItemPadding
@@ -186,10 +206,19 @@ return function(context)
         children = {
           Widgets.action(ui, {
             name = 'new',
-            label = 'New playlist',
+            label = Text 'NewPlaylist',
             enabled = Catalog.documentDiagnostic() == nil,
             onActivate = context.startNew,
           }),
+          silent > 0 and Widgets.action(ui, {
+            name = 'silent',
+            label = Text(showSilent and 'HideSilent' or 'ShowSilent', { count = silent }),
+            tone = 'muted',
+            onActivate = function()
+              showSilent = not showSilent
+              context.rebuildList()
+            end,
+          }) or nil,
         },
       }),
     }

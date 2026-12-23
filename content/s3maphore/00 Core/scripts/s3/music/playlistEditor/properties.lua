@@ -1,10 +1,11 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
----The Properties tab: how a playlist is chosen and played.
+---The "Options" tab: how a playlist is chosen and played.
 
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local Text = require 'scripts.s3.music.text'
 local Tooltip = require 'scripts.s3.music.playlistEditor.tooltip'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 local makePriorityScale = require 'scripts.s3.music.playlistEditor.priority'
@@ -25,23 +26,23 @@ local StepsDown, StepsUp = { -10, -1 }, { 1, 10 }
 
 -- By interrupt mode, which starts at 0.
 local InterruptLabels = {
-  'Me: as exploration music',
-  'Other: as battle music',
-  'Never: finishes its track first',
-  'Override: always cuts in',
+  Text 'InterruptMe',
+  Text 'InterruptOther',
+  Text 'InterruptNever',
+  Text 'InterruptOverride',
 }
 
 local InterruptHelp = {
-  'Stops for any other playlist. With "Finish Previous Track" on, it finishes its track before another one set to Me.',
-  'Stops for any other playlist. With "Finish Previous Track" on, it finishes its track before another one set to Other.',
-  'Always finishes its track. Only a playlist set to Override can cut it short.',
-  'Starts at once, even over a playlist set to Never. Any other playlist can cut it short in turn.',
+  Text 'InterruptMeHelp',
+  Text 'InterruptOtherHelp',
+  Text 'InterruptNeverHelp',
+  Text 'InterruptOverrideHelp',
 }
 
 local Toggles = {
-  { key = 'randomize', label = 'Shuffle tracks' },
-  { key = 'cycleTracks', label = 'Repeat when all have played' },
-  { key = 'playOneTrack', label = 'Play one song, then turn off' },
+  { key = 'randomize', label = Text 'Shuffle' },
+  { key = 'cycleTracks', label = Text 'Repeat' },
+  { key = 'playOneTrack', label = Text 'PlayOnce' },
 }
 
 ---@param value number?
@@ -52,7 +53,7 @@ local function numberText(value) return value == nil and '' or ToString(value) e
 ---@return string
 local function tierText(tier)
   if tier.value == MathHuge then return tier.label end
-  return StrFormat('%s (%s)', tier.label, ToString(tier.value))
+  return Text('TierWithValue', { tier = tier.label, value = ToString(tier.value) })
 end
 
 ---@param context S3maphorePlaylistEditorContext
@@ -138,7 +139,7 @@ return function(context)
       local priority = properties.priority
       local tier, away = PriorityScale.split(priority)
 
-      add('priorityTier', 'Priority', {
+      add('priorityTier', Text 'Importance', {
         Widgets.action(ui, {
           name = 'open',
           label = StrFormat(picking and '%s  -' or '%s  +', tierText(tier)),
@@ -172,7 +173,11 @@ return function(context)
       end
 
       if priority == MathHuge then
-        add('priorityStep', 'Fine-tuning', { ui.text { text = 'Does not apply', tone = 'muted' } })
+        add(
+          'priorityStep',
+          Text 'FineTuning',
+          { ui.text { text = Text 'DoesNotApply', tone = 'muted' } }
+        )
         return
       end
 
@@ -188,7 +193,7 @@ return function(context)
         })
       end
 
-      add('priorityStep', 'Fine-tuning', {
+      add('priorityStep', Text 'FineTuning', {
         step(StepsDown[1]),
         step(StepsDown[2]),
         Widgets.centeredText(ui, away == 0 and '0' or StrFormat('%+g', away), StepValueWidth),
@@ -197,21 +202,21 @@ return function(context)
       })
       add('priorityResult', '', {
         ui.text {
-          text = StrFormat('Plays at %s. The lowest number wins.', ToString(priority)),
+          text = Text('ImportanceResult', { value = ToString(priority) }),
           tone = 'muted',
         },
       })
     end
 
     sheet.open()
-    add('id', 'ID', { ui.text { text = session.id } })
+    add('id', Text 'PlaylistId', { ui.text { text = session.id } })
     addPriority()
     sheet.close()
 
     sheet.open()
     local interrupt = 1
       + (properties.interruptMode or DefaultInterrupts[Catalog.category(properties.priority)])
-    add('interruptMode', 'Interruption', {
+    add('interruptMode', Text 'Interruption', {
       Widgets.selector(ui, {
         name = 'interruptMode',
         items = InterruptLabels,
@@ -227,7 +232,7 @@ return function(context)
       }),
     })
 
-    addNumber('fadeOut', 'Fade out (seconds)', session.parseFadeOut)
+    addNumber('fadeOut', Text 'FadeOut', session.parseFadeOut)
 
     for index = 1, #Toggles do
       local toggle = Toggles[index]
@@ -235,8 +240,8 @@ return function(context)
         ui.toggle {
           name = toggle.key,
           value = properties[toggle.key] == true,
-          onLabel = 'Yes',
-          offLabel = 'No',
+          onLabel = Text 'AnswerYes',
+          offLabel = Text 'AnswerNo',
           ---@param value boolean
           ---@return nil
           onChange = function(value)

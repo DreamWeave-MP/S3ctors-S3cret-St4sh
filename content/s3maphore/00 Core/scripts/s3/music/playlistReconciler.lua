@@ -106,9 +106,13 @@ local function validateEntry(id, entry)
     assert(entry.source == nil, 'User playlist cannot have external source')
   end
   validateProperties(entry.properties)
-  if entry.condition ~= nil then PlaylistConditions.deserialize(entry.condition) end
+  local condition = entry.condition ~= nil and PlaylistConditions.deserialize(entry.condition)
   if entry.kind == 'user' then
-    assert(entry.condition ~= nil, 'User playlist requires a condition')
+    assert(condition, 'User playlist requires a condition')
+    assert(
+      not PlaylistConditions.usesOwn(condition),
+      'User playlist has no playlist file to take a condition from'
+    )
     assert(
       entry.properties.priority ~= nil and entry.properties.tracks ~= nil,
       'User playlist requires priority and tracks'
@@ -117,6 +121,9 @@ local function validateEntry(id, entry)
 end
 
 PlaylistReconciler.validateEntry = validateEntry
+
+-- What a playlist file with a callback of its own is taken to say.
+local OwnCondition = PlaylistConditions.serialize(PlaylistConditions.own())
 
 function PlaylistReconciler.new(adapter)
   local sources, entries, diagnostics, transients = {}, {}, {}, {}
@@ -152,7 +159,8 @@ function PlaylistReconciler.new(adapter)
       playlist.isValidCallback = PlaylistConditions.compile(
         PlaylistConditions.deserialize(entry.condition),
         adapter.playback,
-        adapter.loadCode
+        adapter.loadCode,
+        source and source.playlist.isValidCallback
       )
     end
     if adapter.prepare then adapter.prepare(playlist) end
@@ -194,13 +202,29 @@ function PlaylistReconciler.new(adapter)
     end
   end
 
+  ---Turn the condition a playlist declares into the callback that playback asks.
+  ---@return S3maphoreStoredCondition condition What the editor shows for it.
+  local function adoptCondition(playlist)
+    if playlist.condition == nil then return OwnCondition end
+    assert(
+      playlist.isValidCallback == nil,
+      'A playlist can have a condition or an isValidCallback, but not both'
+    )
+    local root = PlaylistConditions.validate(playlist.condition)
+    assert(not PlaylistConditions.usesOwn(root), 'A condition cannot refer to itself')
+    playlist.isValidCallback = PlaylistConditions.compile(root, adapter.playback, adapter.loadCode)
+    playlist.condition = nil
+    return PlaylistConditions.serialize(root)
+  end
+
   function reconciler.registerSource(playlist, owner)
     assert(type(owner) == 'string' and owner ~= '', 'Source owner required')
     assert(playlist.id ~= 'Special', 'Special is reserved for runtime playback')
     local source = copy(playlist)
+    local condition = adoptCondition(source)
     if adapter.prepare then adapter.prepare(source) end
     local previous = sources[source.id]
-    sources[source.id] = { owner = owner, playlist = source }
+    sources[source.id] = { condition = condition, owner = owner, playlist = source }
     local ok, failure = pcall(reconciler.reconcile, source.id)
     if not ok then
       sources[source.id] = previous
@@ -214,8 +238,10 @@ function PlaylistReconciler.new(adapter)
   end
 
   function reconciler.registerTransient(playlist)
-    transients[playlist.id] = copy(playlist)
-    publish(copy(playlist))
+    local transient = copy(playlist)
+    adoptCondition(transient)
+    transients[playlist.id] = transient
+    publish(copy(transient))
   end
 
   function reconciler.load(document)
@@ -326,7 +352,7 @@ function PlaylistReconciler.new(adapter)
       kind = source and 'override' or 'user',
       source = source and source.owner,
       properties = properties,
-      condition = entry and copy(entry.condition),
+      condition = copy(entry and entry.condition or source and source.condition),
     }
   end
 
@@ -340,6 +366,7 @@ function PlaylistReconciler.new(adapter)
       if draft.properties.fadeOut == nil and source.playlist.fadeOut ~= nil then
         result.properties.fadeOut = false
       end
+      if equal(result.condition, source.condition) then result.condition = nil end
       if next(result.properties) == nil and result.condition == nil then return end
     end
     return result

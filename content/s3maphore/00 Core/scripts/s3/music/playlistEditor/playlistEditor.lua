@@ -13,17 +13,19 @@ local Catalog = require 'scripts.s3.music.playlistCatalog'
 local Dialog = require 'scripts.s3.music.playlistEditor.dialog'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
+local Status = require 'scripts.s3.music.playlistEditor.status'
+local Text = require 'scripts.s3.music.text'
 local Tooltip = require 'scripts.s3.music.playlistEditor.tooltip'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 local makeAddons = require 'scripts.s3.music.playlistEditor.addons'
 local makeConditions = require 'scripts.s3.music.playlistEditor.conditions'
+local makeNewPlaylist = require 'scripts.s3.music.playlistEditor.newPlaylist'
 local makePlaylistList = require 'scripts.s3.music.playlistEditor.playlistList'
 local makeProperties = require 'scripts.s3.music.playlistEditor.properties'
 local makeSession = require 'scripts.s3.music.playlistEditor.session'
 local makeTracks = require 'scripts.s3.music.playlistEditor.tracks'
 
-local MathFloor, MathMax, MathMin, StrFormat, StrMatch =
-  math.floor, math.max, math.min, string.format, string.match
+local MathFloor, MathMax, MathMin, TableConcat = math.floor, math.max, math.min, table.concat
 
 local UiLayers, UtilClamp, UtilVector2 = ui.layers, util.clamp, util.vector2
 
@@ -33,12 +35,14 @@ local Gap, LineHeight = Widgets.Gap, Widgets.LineHeight
 -- What the window's frame, caption and padding take from its size.
 local ChromeWidth, ChromeHeight = 32, 52
 local LargestSize, SmallestSize = UtilVector2(1100, 760), UtilVector2(720, 400)
-local HeaderHeight = 4 * LineHeight + 3 * Gap
-local NameFieldWidth = 220
+-- The title, whether it plays over two lines, the buttons, a note and the tabs.
+local HeaderHeight = 6 * LineHeight + 4 * Gap
+-- How many lines of music files the Share page shows before they have to be scrolled.
+local LongestMusicList = 8
 
-local NewCategories = { 'Explore', 'Battle', 'Special' }
-local TabNames = { 'Conditions', 'Tracks', 'Properties' }
-local ViewNames = { 'Playlists', 'Add-ons' }
+local TabNames = { Text 'TabWhen', Text 'TabSongs', Text 'TabOptions' }
+local SongsTab = 2
+local ViewNames = { Text 'ViewPlaylists', Text 'ViewAddons' }
 local AddonsView = 2
 
 local PlaylistEditor = {}
@@ -69,7 +73,6 @@ local tab, view = 1, 1
 local mode
 ---@type string?
 local exported
-local newName, newCategory = '', 1
 ---@type string?
 local failure
 
@@ -77,6 +80,7 @@ local failure
 local context = {
   session = session,
   changed = function() end,
+  leavePage = function() end,
   rebuild = function() end,
   rebuildList = function() end,
   refocus = function() end,
@@ -89,6 +93,8 @@ local addons = makeAddons(context)
 local playlistList = makePlaylistList(context)
 ---@type S3maphorePlaylistEditorPage[]
 local pages = { makeConditions(context), makeTracks(context), makeProperties(context) }
+---@type S3maphorePlaylistEditorNewPage
+local newPage
 
 ---@return nil
 local function resetPages()
@@ -145,6 +151,27 @@ function context.rebuildList()
   if pane.list then pane.list.rebuild() end
 end
 
+---Go back from the page that covers the playlist's own.
+---@return nil
+function context.leavePage()
+  mode, exported, failure = nil, nil, nil
+  context.rebuild()
+end
+
+---@param id string
+---@return S3maphorePlaylistSet?
+local function playlistSet(id)
+  local registry = MusicManager.playlistMetadata
+  local setId = registry.getPlaylistSet(id)
+  return setId and registry.getSet(setId)
+end
+
+---The set that keeps the open playlist from playing, by being switched off.
+---@return S3maphorePlaylistSet?
+local function setInTheWay()
+  return not PlaylistSets.allows(session.id) and playlistSet(session.id) or nil
+end
+
 ---@return nil
 function context.rebuild()
   session.clearInvalid()
@@ -153,13 +180,19 @@ function context.rebuild()
 end
 
 -- What the header last showed, so that typing redraws it only when it has something new to say.
-local shownDirty, shownProblem
+local shownDirty, shownProblem, shownStatus
 
 ---@return nil
 function context.changed()
   failure = nil
   if view == AddonsView then return end
-  if session.dirty() ~= shownDirty or session.problem() ~= shownProblem then rebuildHeader() end
+  if
+    session.dirty() ~= shownDirty
+    or session.problem() ~= shownProblem
+    or session.working and Status.describe(session, setInTheWay()) ~= shownStatus
+  then
+    rebuildHeader()
+  end
 end
 
 ---@param layout openmw.ui.Layout
@@ -180,17 +213,38 @@ local function rebuildAll()
   context.rebuild()
 end
 
----@return boolean saved
-local function save()
-  local saved, problem = session.save()
-  if saved then
+---@param saved? fun() What to do next, once there is nothing left to save.
+---@return nil
+local function save(saved)
+  ---@return nil
+  local function store()
+    local ok, problem = session.save()
+    if not ok then
+      failure = problem
+      rebuildHeader()
+      return
+    end
     playlistList.reveal(session.id)
     rebuildAll()
-  else
-    failure = problem
-    rebuildHeader()
+    if saved then saved() end
   end
-  return saved
+
+  if session.problem() or not Status.newlyEverywhere(session) then
+    store()
+    return
+  end
+
+  Dialog.open {
+    title = Text 'EverywhereTitle',
+    body = {
+      Text('EverywhereBody', { playlist = playlistList.displayName(session.id) }),
+      Text 'EverywhereAdvice',
+    },
+    actions = {
+      { name = 'cancel', label = Text 'KeepEditing' },
+      { name = 'save', label = Text 'SaveAnyway', onActivate = store },
+    },
+  }
 end
 
 ---Do something that leaves the open playlist, once its unsaved changes are dealt with.
@@ -203,28 +257,24 @@ local function leaving(action)
   end
 
   Dialog.open {
-    title = 'Unsaved changes',
-    body = {
-      StrFormat('"%s" has changes that are not saved.', playlistList.displayName(session.id)),
-    },
+    title = Text 'UnsavedTitle',
+    body = { Text('UnsavedBody', { playlist = playlistList.displayName(session.id) }) },
     actions = {
       {
         name = 'save',
-        label = 'Save',
-        onActivate = function()
-          if save() then action() end
-        end,
+        label = Text 'Save',
+        onActivate = function() save(action) end,
       },
       {
         name = 'discard',
-        label = 'Discard',
+        label = Text 'Discard',
         tone = 'negative',
         onActivate = function()
           session.discard()
           action()
         end,
       },
-      { name = 'cancel', label = 'Keep editing' },
+      { name = 'cancel', label = Text 'KeepEditing' },
     },
   }
 end
@@ -268,7 +318,8 @@ end
 function context.startNew()
   leaving(function()
     resetPages()
-    mode, newName, newCategory = 'new', '', 1
+    newPage.reset()
+    mode = 'new'
     context.rebuild()
   end)
 end
@@ -279,16 +330,14 @@ local function confirmRevert()
   local name = playlistList.displayName(session.id)
 
   Dialog.open {
-    title = deletes and 'Delete playlist' or 'Revert playlist',
-    body = deletes and { StrFormat('Delete "%s"? This cannot be undone.', name) } or {
-      StrFormat('Throw away every edit to "%s", saved or not,', name),
-      'and go back to its playlist file? This cannot be undone.',
-    },
+    title = Text(deletes and 'DeleteTitle' or 'UndoTitle'),
+    body = deletes and { Text('DeleteBody', { playlist = name }) }
+      or { Text('UndoBody', { playlist = name }), Text 'UndoWarning' },
     actions = {
-      { name = 'cancel', label = 'Cancel' },
+      { name = 'cancel', label = Text 'Cancel' },
       {
         name = 'confirm',
-        label = deletes and 'Delete' or 'Revert',
+        label = Text(deletes and 'Delete' or 'UndoAll'),
         tone = 'negative',
         onActivate = function()
           local problem = session.revert()
@@ -314,19 +363,19 @@ local function export()
   end
 end
 
----@param id string
----@return S3maphorePlaylistSet?
-local function playlistSet(id)
-  local registry = MusicManager.playlistMetadata
-  local setId = registry.getPlaylistSet(id)
-  return setId and registry.getSet(setId)
-end
+newPage = makeNewPlaylist(context, function()
+  resetPages()
+  tab = SongsTab
+  pages[SongsTab].start()
+  rebuildAll()
+end)
 
 ---@param scope H3UI.Scope
 ---@param size openmw.util.Vector2
 ---@return openmw.ui.LayoutOrElement[]
 local function buildList(scope, size)
   local listSize = UtilVector2(size.x, size.y - LineHeight - Gap)
+  ---@type openmw.ui.LayoutOrElement[]
   local children = {
     scope.tabs {
       name = 'views',
@@ -370,7 +419,7 @@ local function buildHeader(scope, size)
     return line('title', { scope.text { role = 'title', text = text } })
   end
 
-  if mode == 'new' then return { titleLine 'New playlist' } end
+  if mode == 'new' then return { titleLine(Text 'NewPlaylist') } end
   if not session.id then return {} end
 
   local title = titleLine(playlistList.displayName(session.id))
@@ -378,33 +427,50 @@ local function buildHeader(scope, size)
 
   local deletes = session.revertDeletes()
   local problem = failure or shownProblem
-  local note = shownDirty and 'Not saved' or 'No unsaved changes'
-  local set = not PlaylistSets.allows(session.id) and playlistSet(session.id) or nil
+  local note =
+    Text(shownDirty and 'NoteUnsaved' or session.canRevert() and 'NoteSaved' or 'NoteUnchanged')
+  local set = setInTheWay()
+  local plays
+  shownStatus, plays = Status.describe(session, set)
 
   return {
     title,
+    scope.text {
+      name = 'status',
+      text = shownStatus,
+      tone = plays and 'muted' or 'negative',
+      props = {
+        autoSize = false,
+        multiline = true,
+        size = UtilVector2(size.x, 2 * LineHeight),
+        textAlignH = ui.ALIGNMENT.Center,
+        wordWrap = true,
+      },
+    },
     line('actions', {
       Widgets.action(scope, {
         name = 'save',
-        label = 'Save',
+        label = Text 'Save',
         enabled = shownDirty and not shownProblem,
-        onActivate = save,
+        onActivate = function() save() end,
       }),
       Widgets.action(scope, {
         name = 'revert',
-        label = deletes and 'Delete' or 'Revert',
+        label = Text(deletes and 'Delete' or 'UndoAll'),
         enabled = session.canRevert(),
         onActivate = confirmRevert,
       }),
       Widgets.action(scope, {
-        name = 'export',
-        label = 'Export',
+        name = 'share',
+        label = Text 'Share',
         enabled = not shownProblem,
         onActivate = export,
       }),
       scope.toggle {
         name = 'active',
-        label = 'Playlist',
+        label = Text 'SwitchPlaylist',
+        onLabel = Text 'Status_On',
+        offLabel = Text 'Status_Off',
         value = working.properties.active ~= false,
         ---@param value boolean
         ---@return nil
@@ -423,7 +489,7 @@ local function buildHeader(scope, size)
       },
       set and Widgets.action(scope, {
         name = 'addon',
-        label = StrFormat('Off with %s', set.title),
+        label = Text('OpenSet', { set = set.title }),
         onActivate = function()
           addons.reveal(set.id)
           setView(AddonsView)
@@ -455,119 +521,52 @@ end
 ---@param scope H3UI.Scope
 ---@param size openmw.util.Vector2
 ---@return openmw.ui.LayoutOrElement[]
-local function buildNew(scope, size)
-  ---@return string
-  local function trimmed() return StrMatch(newName, '^%s*(.-)%s*$') end
-
-  local field, problem = Widgets.textField(scope, {
-    name = 'playlistName',
-    value = newName,
-    width = NameFieldWidth,
-    problem = failure,
-    problemWidth = size.x,
-    centered = true,
-    ---@param text string
-    ---@return string?
-    onChange = function(text)
-      newName, failure = text, nil
-      return trimmed() ~= '' and session.idProblem(trimmed()) or nil
-    end,
-  })
-
-  return {
-    Widgets.caption(scope, 'Name', size.x),
-    Widgets.line(
-      scope,
-      { name = 'nameLine', width = size.x, centered = true, children = { field } }
-    ),
-    problem,
-    Widgets.caption(scope, 'Plays during', size.x),
-    Widgets.line(scope, {
-      name = 'categoryLine',
-      width = size.x,
-      centered = true,
-      children = {
-        Widgets.selector(scope, {
-          name = 'category',
-          items = { 'Exploration', 'Combat', 'Special events' },
-          selected = newCategory,
-          ---@param index integer
-          ---@return nil
-          onSelect = function(index) newCategory = index end,
-        }),
-      },
-    }),
-    Widgets.line(scope, {
-      name = 'actions',
-      width = size.x,
-      centered = true,
-      children = {
-        Widgets.action(scope, {
-          name = 'create',
-          label = 'Create',
-          onActivate = function()
-            local reason = session.create(trimmed(), NewCategories[newCategory])
-            if reason then
-              failure = reason
-              context.rebuild()
-              return
-            end
-            resetPages()
-            tab = 1
-            rebuildAll()
-          end,
-        }),
-        Widgets.action(scope, {
-          name = 'cancel',
-          label = 'Cancel',
-          onActivate = function()
-            mode, failure = nil, nil
-            context.rebuild()
-          end,
-        }),
-      },
-    }),
-  }
-end
-
----@param scope H3UI.Scope
----@param size openmw.util.Vector2
----@return openmw.ui.LayoutOrElement[]
 local function buildExport(scope, size)
-  local boxHeight = size.y - LineHeight - Gap
+  local tracks = session.working.properties.tracks
+  local listHeight = MathMin(#tracks, LongestMusicList) * Widgets.textSize(scope) + 2 * Gap
+  local luaHeight = size.y - 2 * LineHeight - 3 * Gap - listHeight
+
+  ---Text to copy.
+  ---@param name string
+  ---@param text string
+  ---@param height number
+  ---@return openmw.ui.Layout
+  local function copyBox(name, text, height)
+    return scope.box {
+      name = name,
+      props = { size = UtilVector2(size.x, height) },
+      children = {
+        scope.textInput {
+          name = 'text',
+          text = text,
+          props = {
+            autoSize = false,
+            multiline = true,
+            size = UtilVector2(size.x - 8, height - 8),
+            textAlignV = ui.ALIGNMENT.Start,
+          },
+        },
+      },
+    }
+  end
+
   return {
     Widgets.line(scope, {
-      name = 'export',
+      name = 'share',
       width = size.x,
       centered = true,
       children = {
         Widgets.action(scope, {
           name = 'close',
-          label = 'Close',
-          onActivate = function()
-            mode, exported = nil, nil
-            context.rebuild()
-          end,
+          label = Text 'Close',
+          onActivate = context.leavePage,
         }),
-        scope.text { text = 'Copy this into a .lua file in a Playlists folder.' },
+        scope.text { text = Text 'ShareHowTo' },
       },
     }),
-    scope.box {
-      name = 'lua',
-      props = { size = UtilVector2(size.x, boxHeight) },
-      children = {
-        scope.textInput {
-          name = 'text',
-          text = exported,
-          props = {
-            autoSize = false,
-            multiline = true,
-            size = UtilVector2(size.x - 8, boxHeight - 8),
-            textAlignV = ui.ALIGNMENT.Start,
-          },
-        },
-      },
-    },
+    copyBox('lua', exported or '', luaHeight),
+    Widgets.caption(scope, Text('ShareMusic', { count = #tracks }), size.x),
+    copyBox('music', TableConcat(tracks, '\n'), listHeight),
   }
 end
 
@@ -576,12 +575,10 @@ end
 ---@return openmw.ui.LayoutOrElement[]
 local function buildBody(scope, size)
   if view == AddonsView then return addons.buildBody(scope, size) end
-  if mode == 'new' then return buildNew(scope, size) end
+  if mode == 'new' then return newPage.build(scope, size) end
   if mode == 'export' then return buildExport(scope, size) end
 
-  if not session.id then
-    return { Widgets.caption(scope, 'Pick a playlist, or make a new one.', size.x) }
-  end
+  if not session.id then return { Widgets.caption(scope, Text 'PickPlaylist', size.x) } end
   if session.working then return pages[tab].build(scope, size) end
 
   local children = { Widgets.caption(scope, session.readOnly, size.x) }
@@ -593,7 +590,7 @@ local function buildBody(scope, size)
       children = {
         Widgets.action(scope, {
           name = 'revert',
-          label = 'Delete saved edits',
+          label = Text 'DeleteEdits',
           onActivate = confirmRevert,
         }),
       },
@@ -713,7 +710,7 @@ local function mount()
 
   local window = scope.window {
     name = 'S3maphore_PlaylistEditor',
-    title = 'S3maphore Playlists',
+    title = Text 'WindowTitle',
     position = windowPosition,
     size = windowSize,
     minSize = smallest,

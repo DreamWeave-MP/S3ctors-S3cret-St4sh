@@ -41,6 +41,7 @@ local PlaylistCatalog = require 'scripts.s3.music.playlistCatalog'
 local PlaylistEditor = require 'scripts.s3.music.playlistEditor'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
+local Text = require 'scripts.s3.music.text'
 local TrackSelection = require 'scripts.s3.music.trackSelection'
 local musicUtil = require 'scripts.s3.music.util'
 local stalledFor = require 'scripts.s3.music.stallWatchdog'
@@ -244,13 +245,13 @@ local function validatePlaylistReferences()
   if dirty then musicUtil.debugLog 'Fallback reference cleanup completed.' end
 end
 
----What to press to see more of something, for the end of a message.
----@param toDo string
----@return string
-local function howToOpen(toDo)
-  local key = Keys.label(Keys.Open)
-  if key then return StrFormat('Press %s to %s.', key, toDo) end
-  return StrFormat('Pick a key for the playlist window in S3maphore\'s settings to %s.', toDo)
+---A message that ends with what to press for more, or that there is nothing to press yet.
+---@param message string
+---@param values table<string, any>
+---@return nil
+local function announce(message, values)
+  values.key = Keys.label(Keys.Open)
+  ui.showMessage(Text(values.key and message or StrFormat('%sWithoutKey', message), values))
 end
 
 ---Tell the player what loading the playlists turned up.
@@ -258,14 +259,7 @@ end
 local function announceLoading()
   local problems = LoadProblems.all()
   if #problems > 0 then
-    ui.showMessage(
-      StrFormat(
-        #problems == 1 and 'S3maphore could not use everything in %s. %s'
-          or 'S3maphore could not use everything in %s and other playlist files. %s',
-        problems[1].file,
-        howToOpen 'see why'
-      )
-    )
+    announce('AnnounceProblems', { count = #problems, file = problems[1].file })
   end
 
   local unused = PlaylistSets.takeUnused()
@@ -275,13 +269,7 @@ local function announceLoading()
   for index = 1, #unused do
     titles[index] = unused[index].title
   end
-  ui.showMessage(
-    StrFormat(
-      'You have music for %s, which S3maphore leaves switched off. %s',
-      TableConcat(titles, ', '),
-      howToOpen 'switch it on under Add-ons'
-    )
-  )
+  announce('AnnounceUnusedSets', { sets = TableConcat(titles, Text 'ListSeparator') })
 end
 
 StateMachine:state('init_player', function()
@@ -484,16 +472,17 @@ local function reportStalls(dt)
   local stalledSeconds = stalledFor(dt, stage, progress)
   if not stalledSeconds then return end
 
-  local message = StrFormat(
-    '[ S3MAPHORE ]: No music can play! Waited %d seconds for %s. State: %s. Playlists loaded: %d. Last playlist file: %s. Please report this with your openmw.log.',
-    stalledSeconds,
-    stage,
-    StateMachine:current(),
-    LoadProgress.playlistCount,
-    LoadProgress.currentFile
+  print(
+    StrFormat(
+      '[ S3MAPHORE ]: No music can play! Waited %d seconds for %s. State: %s. Playlists loaded: %d. Last playlist file: %s.',
+      stalledSeconds,
+      stage,
+      StateMachine:current(),
+      LoadProgress.playlistCount,
+      LoadProgress.currentFile
+    )
   )
-  print(message)
-  ui.showMessage(message)
+  ui.showMessage(Text('AnnounceStalled', { seconds = stalledSeconds }))
 end
 
 Keys.on(Keys.Open, function()

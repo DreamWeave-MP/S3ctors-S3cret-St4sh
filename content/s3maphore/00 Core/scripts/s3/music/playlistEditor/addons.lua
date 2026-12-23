@@ -7,6 +7,7 @@
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
+local Text = require 'scripts.s3.music.text'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 local util = require 'openmw.util'
 
@@ -29,12 +30,8 @@ local function titles(sets)
   if #names < 2 then return names[1] or '' end
   local last = names[#names]
   names[#names] = nil
-  return StrFormat('%s and %s', TableConcat(names, ', '), last)
+  return Text('ListAnd', { items = TableConcat(names, Text 'ListSeparator'), last = last })
 end
-
----@param songs integer
----@return string
-local function songCount(songs) return StrFormat(songs == 1 and '%d song' or '%d songs', songs) end
 
 ---Whether a set plays, and with what, in a sentence.
 ---@param on boolean
@@ -43,11 +40,11 @@ local function songCount(songs) return StrFormat(songs == 1 and '%d song' or '%d
 ---@return string? tone
 local function describe(on, songs)
   if songs == 0 then
-    if on then return 'On, but none of its music is installed.', 'negative' end
-    return 'Off. None of its music is installed.', 'muted'
+    if on then return Text 'SetOnWithoutMusic', 'negative' end
+    return Text 'SetOffWithoutMusic', 'muted'
   end
-  if on then return StrFormat('On. %s found.', songCount(songs)) end
-  return StrFormat('Off. %s found.', songCount(songs)), 'muted'
+  if on then return Text('SetOn', { count = songs }) end
+  return Text('SetOff', { count = songs }), 'muted'
 end
 
 ---@param context S3maphorePlaylistEditorContext
@@ -65,7 +62,7 @@ return function(context)
   local function entries()
     local sets, result = PlaylistSets.all(), {}
     if #LoadProblems.all() > 0 then
-      result[1] = { key = Problems, sets = {}, title = 'Problems' }
+      result[1] = { key = Problems, sets = {}, title = Text 'Problems' }
     end
 
     for index = 1, #sets do
@@ -124,8 +121,9 @@ return function(context)
         status = StrFormat('%d', #LoadProblems.all())
       else
         local on, songs = tally(addon, bySet)
-        status = on == 0 and 'Off' or songs == 0 and 'No music' or 'On'
-        tone = status ~= 'On' and not isOpen and 'muted' or nil
+        local plays = on > 0 and songs > 0
+        status = Text(plays and 'Status_On' or on > 0 and 'Status_NoMusic' or 'Status_Off')
+        tone = not plays and not isOpen and 'muted' or nil
       end
 
       local labelWidth = rowWidth - 2 * ItemPadding - StatusWidth
@@ -192,7 +190,7 @@ return function(context)
     if addon.key == Problems then
       return {
         title,
-        line('note', { ui.text { text = 'S3maphore skipped these, and plays everything else.' } }),
+        line('note', { ui.text { text = Text 'ProblemsNote' } }),
       }
     end
 
@@ -212,20 +210,20 @@ return function(context)
         line('actions', {
           Widgets.action(ui, {
             name = 'allOn',
-            label = 'Switch all on',
+            label = Text 'SwitchAllOn',
             enabled = on < #addon.sets,
             onActivate = function() switchAll(true) end,
           }),
           Widgets.action(ui, {
             name = 'allOff',
-            label = 'Switch all off',
+            label = Text 'SwitchAllOff',
             enabled = on > 0,
             onActivate = function() switchAll(false) end,
           }),
         }),
         line('note', {
           ui.text {
-            text = StrFormat('%d of %d on. %s found.', on, #addon.sets, songCount(songs)),
+            text = Text('SetsOn', { all = #addon.sets, count = songs, on = on }),
           },
         }),
       }
@@ -234,7 +232,13 @@ return function(context)
     return {
       title,
       line('actions', {
-        ui.toggle { name = 'switch', value = on > 0, onChange = switchAll },
+        ui.toggle {
+          name = 'switch',
+          value = on > 0,
+          onLabel = Text 'Status_On',
+          offLabel = Text 'Status_Off',
+          onChange = switchAll,
+        },
       }),
       line('note', { ui.text { text = text, tone = tone } }),
     }
@@ -250,7 +254,7 @@ return function(context)
     if set.needs then
       sheet.paragraph(
         'needs',
-        StrFormat('Needs: %s', set.needs),
+        Text('SetNeeds', { needs = set.needs }),
         songs == 0 and 'negative' or 'muted'
       )
     end
@@ -259,18 +263,14 @@ return function(context)
     if #under > 0 then
       sheet.paragraph(
         'under',
-        StrFormat(
-          PlaylistSets.isOn(set.id) and 'Where they share a place, it plays instead of %s.'
-            or 'If you switch it on, it plays instead of %s where they share a place.',
-          titles(under)
+        Text(
+          PlaylistSets.isOn(set.id) and 'SetReplaces' or 'SetWouldReplace',
+          { sets = titles(under) }
         )
       )
     end
     if #over > 0 then
-      sheet.paragraph(
-        'over',
-        StrFormat('Where they share a place, %s plays instead of it.', titles(over))
-      )
+      sheet.paragraph('over', Text('SetReplacedBy', { count = #over, sets = titles(over) }))
     end
   end
 
@@ -287,10 +287,7 @@ return function(context)
       if problem.detail then sheet.paragraph('detail', problem.detail, 'muted') end
       sheet.close()
     end
-    sheet.paragraph(
-      'advice',
-      'If a file is yours, correct it and load your save again. If it came with a mod, reinstall the mod, or show its author this page. The full errors are in openmw.log.'
-    )
+    sheet.paragraph('advice', Text 'ProblemsAdvice')
   end
 
   ---@param ui H3UI.Scope
@@ -298,7 +295,7 @@ return function(context)
   ---@return openmw.ui.LayoutOrElement[]
   function addons.buildBody(ui, size)
     local addon, sheet, bySet = current(), Widgets.sheet(ui, size), PlaylistSets.playlists()
-    if not addon then return { Widgets.caption(ui, 'No add-ons are installed.', size.x) } end
+    if not addon then return { Widgets.caption(ui, Text 'NoAddons', size.x) } end
 
     if addon.key == Problems then
       addProblems(ui, sheet)
@@ -312,6 +309,8 @@ return function(context)
           ui.toggle {
             name = 'switch',
             value = on,
+            onLabel = Text 'Status_On',
+            offLabel = Text 'Status_Off',
             ---@param value boolean
             ---@return nil
             onChange = function(value) PlaylistSets.switch(set.id, value) end,
@@ -327,7 +326,7 @@ return function(context)
       local playlists = bySet[set.id] or {}
       addAbout(sheet, set, PlaylistSets.countSongs(playlists))
       if #playlists > 0 then
-        sheet.paragraph('heading', 'Its playlists:', 'muted')
+        sheet.paragraph('heading', Text 'SetPlaylists', 'muted')
         sheet.open(0, 0)
         for index = 1, #playlists do
           local id = playlists[index].id

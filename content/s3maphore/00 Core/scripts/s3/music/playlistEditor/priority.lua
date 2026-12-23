@@ -5,20 +5,15 @@
 ---or below it.
 
 local PlaylistPriority = require 'doc.playlistPriority'
+local Text = require 'scripts.s3.music.text'
 
-local MathAbs, MathHuge, Next, StrFormat, StrGsub, StrLower, TableSort =
-  math.abs, math.huge, next, string.format, string.gsub, string.lower, table.sort
-
----@param before string
----@param after string
----@return string
-local function spaced(before, after) return StrFormat('%s %s', before, StrLower(after)) end
+local MathAbs, MathHuge, Next, StrFormat, TableSort =
+  math.abs, math.huge, next, string.format, table.sort
 
 ---@type S3maphorePriorityTier[]
 local Tiers = {}
 for name, value in Next, PlaylistPriority do
-  local label = StrGsub(name, '(%l)(%u)', spaced)
-  Tiers[#Tiers + 1] = { name = name, label = label, value = value }
+  Tiers[#Tiers + 1] = { name = name, label = Text(StrFormat('Tier_%s', name)), value = value }
 end
 TableSort(
   Tiers,

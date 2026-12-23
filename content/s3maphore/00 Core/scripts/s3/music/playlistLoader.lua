@@ -25,6 +25,7 @@ local musicUtil = require 'scripts.s3.music.util'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local Text = require 'scripts.s3.music.text'
 
 local GetRealTime = core.getRealTime
 
@@ -44,6 +45,7 @@ local PlaylistEnvironment = {
   ---@type PlaylistPriority
   PlaylistPriority = require 'doc.playlistPriority',
   Tilesets = require 'doc.tilesets',
+  When = require 'scripts.s3.music.playlistConditions.when',
   Playback = {
     rules = require('scripts.s3.music.playlistRules').rules,
     state = require 'scripts.s3.music.playlistState',
@@ -69,38 +71,36 @@ local LoadProgress = { currentFile = 'Playlists/ discovery', playlistCount = 0 }
 ---@return nil
 local function reject(reason, failure) error({ failure = failure, reason = reason }, 0) end
 
----@param reason string
+---@param reason string The message to use, which has another for when the line is known.
 ---@param failure any
 ---@return string
 local function atLine(reason, failure)
   local line = LoadProblems.lineOf(failure)
-  return line and StrFormat('%s, near line %s.', reason, line) or StrFormat('%s.', reason)
+  if not line then return Text(reason) end
+  return Text(StrFormat('%sAtLine', reason), { line = line })
 end
 
 ---@param file string
 ---@return S3maphorePlaylist[]
 local function readPlaylists(file)
   local handle, openError = vfs.open(file)
-  if not handle then reject('It cannot be opened.', openError) end
+  if not handle then reject(Text 'FileNotOpened', openError) end
 
   local code, readError = handle:read '*a'
   handle:close()
-  if code == nil then reject('It cannot be read.', readError) end
+  if code == nil then reject(Text 'FileNotRead', readError) end
 
   local compiled, chunk = pcall(util.loadCode, code, PlaylistEnvironment)
-  if not compiled then reject(atLine('There is a mistake in how it is written', chunk), chunk) end
+  if not compiled then reject(atLine('FileMistake', chunk), chunk) end
 
   local ran, result = pcall(chunk)
-  if not ran then reject(atLine('It stopped with an error', result), result) end
-  if type(result) ~= 'table' then reject 'It does not return a list of playlists.' end
+  if not ran then reject(atLine('FileError', result), result) end
+  if type(result) ~= 'table' then reject(Text 'FileNoList') end
 
   local count = #result
   for key in next, result do
     if type(key) ~= 'number' or key < 1 or key % 1 ~= 0 or key > count then
-      reject(
-        'It returns something other than a plain list of playlists.',
-        StrFormat('unexpected key %s', ToString(key))
-      )
+      reject(Text 'FileOddList', StrFormat('unexpected key %s', ToString(key)))
     end
   end
   return result
@@ -113,7 +113,7 @@ end
 local function nameOf(playlist, index)
   local id = type(playlist) == 'table' and playlist.id
   if type(id) == 'string' then return StrFormat('"%s"', id) end
-  return StrFormat('number %d', index)
+  return Text('PlaylistNumber', { number = index })
 end
 
 ---@param file string
@@ -123,11 +123,13 @@ local function loadPlaylistFile(file)
 
   local read, result = pcall(readPlaylists, file)
   if not read then
-    local rejected = type(result) == 'table'
+    ---@type any
+    local failure = result
+    local rejected = type(failure) == 'table'
     LoadProblems.add(
       file,
-      rejected and result.reason or 'It cannot be read.',
-      rejected and result.failure or not rejected and result or nil
+      rejected and failure.reason or Text 'FileNotRead',
+      rejected and failure.failure or not rejected and failure or nil
     )
     return
   end
@@ -142,7 +144,7 @@ local function loadPlaylistFile(file)
     else
       LoadProblems.add(
         file,
-        StrFormat('Its playlist %s cannot be used.', nameOf(playlist, index)),
+        Text('PlaylistUnusable', { playlist = nameOf(playlist, index) }),
         failure
       )
     end
@@ -160,9 +162,7 @@ local function playlistCoroutineLoader()
 
     if StrMatch(file, '%.ya?ml$') then
       local ok, failure = pcall(MusicManager.playlistMetadata.loadYamlFile, file)
-      if not ok then
-        LoadProblems.add(file, 'The names and descriptions in it cannot be read.', failure)
-      end
+      if not ok then LoadProblems.add(file, Text 'MetadataUnreadable', failure) end
       coYield()
     elseif StrMatch(file, '%.lua$') then
       loadPlaylistFile(file)
@@ -178,13 +178,7 @@ local function loadNext()
   if coStatus(playlistLoaderCo) == 'dead' then return end
 
   local ok, failure = coResume(playlistLoaderCo)
-  if not ok then
-    LoadProblems.add(
-      LoadProgress.currentFile,
-      'S3maphore stopped here, and read no more playlist files.',
-      failure
-    )
-  end
+  if not ok then LoadProblems.add(LoadProgress.currentFile, Text 'LoadingStopped', failure) end
 
   if coStatus(playlistLoaderCo) == 'dead' then
     Catalog.finishLoading()

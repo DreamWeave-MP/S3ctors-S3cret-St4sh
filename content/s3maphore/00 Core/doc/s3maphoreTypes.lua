@@ -62,7 +62,7 @@ tes3 = tes3
 ---@field invalid table<string, string> Problems by field, for text that cannot be stored as typed.
 ---@field open fun(id: string)
 ---@field idProblem fun(id: string): string?
----@field create fun(id: string, category: 'Explore'|'Battle'|'Special'): string?
+---@field create fun(id: string, category: 'Explore'|'Battle'|'Special', condition?: S3maphoreConditionNode): string?
 ---@field dirty fun(): boolean
 ---@field setInvalid fun(field: string, problem?: string)
 ---@field clearInvalid fun()
@@ -73,10 +73,11 @@ tes3 = tes3
 ---@field revert fun(): string?
 ---@field discard fun()
 ---@field refresh fun()
----@field hasSource fun(): boolean
+---@field conditionDiffers fun(): boolean
+---@field restoreCondition fun()
 ---@field lockedCategory fun(): string?
----@field condition fun(): S3maphoreConditionNode?
----@field setCondition fun(root?: S3maphoreConditionNode)
+---@field condition fun(): S3maphoreConditionNode
+---@field setCondition fun(root: S3maphoreConditionNode)
 ---@field export fun(): string?, string?
 ---@field parseFadeOut fun(text: string): number?, string?
 
@@ -95,14 +96,15 @@ tes3 = tes3
 ---@field info fun(id: string): table?
 ---@field revision fun(): integer A number that is another one after every change to the playlists.
 ---@field sections fun(): table<string, S3maphorePlaylistRow[]>
----@field source fun(id: string): { owner: string, playlist: S3maphorePlaylist }?
+---@field source fun(id: string): { condition: S3maphoreStoredCondition, owner: string, playlist: S3maphorePlaylist }?
 
 ---@class S3maphorePlaylistRow
 ---@field id string
----@field status string What the list says beside its name, if anything.
+---@field isNew boolean Whether no playlist file defines it.
+---@field status string What the list says beside its name, by the message's name. Empty for nothing.
 
 ---@class S3maphoreConditionNode
----@field kind 'and'|'or'|'not'|'rule'|'state'
+---@field kind 'and'|'or'|'not'|'rule'|'state'|'own' `own` is what the playlist's file decides with its own Lua.
 ---@field children S3maphoreConditionNode[]? The conditions of an `and` or `or`.
 ---@field child S3maphoreConditionNode? What a `not` negates.
 ---@field id string? The rule or state.
@@ -113,18 +115,93 @@ tes3 = tes3
 ---@class S3maphoreConditionSpec
 ---@field kind 'rule'|'state'
 ---@field id string
----@field label string
----@field category string
+---@field question 'Where'|'When'|'Fighting'|'You'|'Modders' What it is listed under.
 ---@field arguments string[]
 ---@field valueType 'boolean'|'number'|'string'?
+---@field choices string[]? Everything a state can be.
+---@field closed boolean? Nothing can be typed that is not on the list of options.
+---@field here 'place'|'region'|'weather'|'grid'? What it takes from where the player is.
+---@field options string? The kind of thing it is filled in with, for `Choices`.
+---@field percent boolean? A share of 1, shown as a percentage.
+---@field titled boolean? Its values are names, stored in lower case.
+
+---@alias S3maphoreNames string[]|table<string, true>
+
+---How a playlist file says when a playlist plays: `condition = When.all { When.isInCombat(false) }`.
+---One for each rule, and one for each state. A state is compared with `==`, or with what is given
+---first: `When.normalizedHealth('<', 0.5)`.
+---@class S3maphoreWhen
+---@field all fun(conditions: S3maphoreConditionNode[]): S3maphoreConditionNode Matches when each of them does.
+---@field any fun(conditions: S3maphoreConditionNode[]): S3maphoreConditionNode Matches when one of them does.
+---@field isNot fun(condition: S3maphoreConditionNode): S3maphoreConditionNode
+---@field cellNameMatch fun(patterns: CellMatchPatterns): S3maphoreConditionNode
+---@field cellNameExact fun(names: S3maphoreNames): S3maphoreConditionNode
+---@field region fun(regions: S3maphoreNames): S3maphoreConditionNode
+---@field localMerchantType fun(services: ServiceType[]|table<ServiceType, true>): S3maphoreConditionNode
+---@field exteriorGrid fun(squares: S3maphoreCellGrid[]): S3maphoreConditionNode
+---@field timeOfDay fun(minHour: integer, maxHour: integer): S3maphoreConditionNode
+---@field weatherType fun(weathers: S3maphoreNames): S3maphoreConditionNode
+---@field journal fun(quests: NumericPresenceMap): S3maphoreConditionNode
+---@field combatTargetType fun(kinds: TargetType[]|CombatTargetTypeMatches): S3maphoreConditionNode
+---@field combatTargetMatch fun(patterns: string[]): S3maphoreConditionNode
+---@field combatTargetExact fun(names: S3maphoreNames): S3maphoreConditionNode
+---@field combatTargetClass fun(classes: S3maphoreNames): S3maphoreConditionNode
+---@field combatTargetFaction fun(factions: NumericPresenceMap): S3maphoreConditionNode
+---@field combatTargetLevelDifference fun(levels: LevelDifferenceMap): S3maphoreConditionNode
+---@field combatTargetTagged fun(tags: string[]): S3maphoreConditionNode
+---@field dynamicStatThreshold fun(stats: StatThresholdMap): S3maphoreConditionNode
+---@field fightingVampires fun(): S3maphoreConditionNode
+---@field objectExact fun(objects: S3maphoreNames): S3maphoreConditionNode Also takes one of the `Tilesets`.
+---@field typeCount fun(count: { type: string, min: number?, max: number? }): S3maphoreConditionNode
+---@field staticContentFile fun(files: S3maphoreNames): S3maphoreConditionNode
+---@field cellHasTag fun(tags: string[]): S3maphoreConditionNode
+---@field cellContainsTagged fun(tags: string[]): S3maphoreConditionNode
+---@field contentTag fun(tags: string[]): S3maphoreConditionNode
+---@field cellIsExterior fun(is?: boolean): S3maphoreConditionNode
+---@field cellHasHostileActors fun(is?: boolean): S3maphoreConditionNode
+---@field areaHasHostileActors fun(is?: boolean): S3maphoreConditionNode
+---@field cellHasWater fun(is?: boolean): S3maphoreConditionNode
+---@field isInCombat fun(is?: boolean): S3maphoreConditionNode
+---@field isExploring fun(is?: boolean): S3maphoreConditionNode
+---@field playlistTimeOfDay fun(period: TimeOfDay): S3maphoreConditionNode
+---@field movementMode fun(mode: S3maphoreMovementMode): S3maphoreConditionNode
+---@field selectedSpellSchool fun(school: string): S3maphoreConditionNode
+---@field normalizedHealth fun(comparison: string|number, share?: number): S3maphoreConditionNode
+---@field normalizedMagicka fun(comparison: string|number, share?: number): S3maphoreConditionNode
+---@field normalizedFatigue fun(comparison: string|number, share?: number): S3maphoreConditionNode
+---@field objectCount fun(comparison: string|number, count?: number): S3maphoreConditionNode
+---@field cellWaterLevel fun(comparison: string|number, level?: number): S3maphoreConditionNode
+
+---@class S3maphoreStoredCondition
+---@field version integer
+---@field root S3maphoreConditionNode
+
+---@class S3maphoreChoice
+---@field value string
+---@field label string
+---@field detail string? What tells it from another with the same label.
+
+---@class S3maphoreConditionColumn
+---@field key string
+---@field label string
+---@field options string?
+---@field parse fun(text: string): any, string?
+---@field width number
 
 ---@class S3maphoreConditionField
 ---@field key string
----@field kind 'boolean'|'choice'|'list'|'text'
+---@field kind 'choice'|'list'|'rows'|'text'
 ---@field label string
 ---@field value any
----@field choices string[]?
----@field labels table<string, string>? What to call each choice, where that is not its value.
+---@field blank (fun(): table)? A new row, for a field of rows.
+---@field choices any[]?
+---@field closed boolean?
+---@field columns S3maphoreConditionColumn[]? What each row is made of.
+---@field here 'place'|'region'|'weather'|'grid'?
+---@field labels table<any, string>? What to call each choice, where that is not its value.
+---@field options string?
+---@field rebuilds boolean? Its value decides which other fields there are.
+---@field width number?
 ---@field emptyHint string? What an empty list means for the condition.
 ---@field parse (fun(text: string): any, string?)?
 ---@field store fun(node: S3maphoreConditionNode, value: any)
@@ -147,6 +224,11 @@ tes3 = tes3
 ---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
 ---@field cancel fun(): boolean Closes what is open on the page. False when nothing is.
 ---@field reset fun() Forgets where the player was, for another playlist.
+---@field start fun()? Opens the page on what there is to do first.
+
+---@class S3maphorePlaylistEditorNewPage
+---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field reset fun()
 
 ---@class S3maphorePlaylistEditorList
 ---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
@@ -163,6 +245,7 @@ tes3 = tes3
 ---@class S3maphorePlaylistEditorContext
 ---@field session S3maphorePlaylistEditorSession
 ---@field changed fun() The working copy changed; the header may have something new to say.
+---@field leavePage fun() Leaves the page that covers the playlist's own.
 ---@field rebuild fun() Draws the page and the header again.
 ---@field rebuildList fun()
 ---@field refocus fun(layout: openmw.ui.Layout) Moves keyboard focus, when the player is using it.
@@ -311,7 +394,7 @@ tes3 = tes3
 ---@field selectedSpellSchool string?
 
 ---@class CellMatchPatterns
----@field disallowed string[]
+---@field disallowed string[]?
 ---@field allowed string[]
 
 ---@class CombatTargetChangedData
@@ -400,7 +483,8 @@ tes3 = tes3
 ---@field playOneTrack boolean? if true, the playlist will play only one track and then deactivate. Defaults to false
 ---@field registrationOrder number? the order in which the playlist was registered, used for sorting playlists by priority. Do not provide in the playlist definition, it will be assigned automatically.
 ---@field interruptMode InterruptMode? whether a given playlist may be interrupted by another. It is optional while authoring; registration assigns a default or rejects the playlist. `INTERRUPT.Override` always overrides the current playlist when selected, including a current playlist using `INTERRUPT.Never` or when Finish Previous Track is enabled.
----@field isValidCallback ValidPlaylistCallback The function used to determine whether or not a playlist should execute on this particular frame.
+---@field condition S3maphoreConditionNode? When the playlist plays, made with `When`. The playlist window can read and change it. A playlist has this or an `isValidCallback`.
+---@field isValidCallback ValidPlaylistCallback? The function used to determine whether or not a playlist should execute on this particular frame. The playlist window can only keep, extend or replace it.
 ---@field fallback PlaylistFallback?
 ---@field fadeOut number? Optional duration supplied by a playlist which indicates how long the fadeout between tracks should be. If not present then the global fadeOut setting is used.
 ---@field silenceBetweenTracks PlaylistSilenceParams?

@@ -1,11 +1,12 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
----The Tracks tab: the playlist's files in order, and a browser for the installed music.
+---The "Songs" tab: the playlist's files in order, and a browser for the installed music.
 
 local util = require 'openmw.util'
 local vfs = require 'openmw.vfs'
 
+local Text = require 'scripts.s3.music.text'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
 local StrFormat, StrLower, StrSub, TableInsert, TableRemove, TableSort =
@@ -62,6 +63,10 @@ return function(context)
     context.rebuild()
   end
 
+  ---Open the browser, for a playlist that has nothing to play yet.
+  ---@return nil
+  function page.start() browsing = true end
+
   ---@return boolean
   function page.cancel()
     if not browsing then return false end
@@ -90,7 +95,7 @@ return function(context)
       items[index] = {
         name = files[index],
         label = StrSub(files[index], #MusicFolder + 1),
-        secondary = used[StrLower(files[index])] and 'Added' or '',
+        secondary = used[StrLower(files[index])] and Text 'Added' or '',
       }
     end
 
@@ -124,7 +129,7 @@ return function(context)
           TableInsert(tracks, files[index])
         end
         findUsed()
-        items[index].secondary = at and '' or 'Added'
+        items[index].secondary = at and '' or Text 'Added'
         if fileRows then fileRows.refresh() end
         context.changed()
         return true
@@ -140,12 +145,11 @@ return function(context)
         children = {
           Widgets.action(ui, {
             name = 'done',
-            label = 'Done',
+            label = Text 'Done',
             onActivate = function() browse(false) end,
           }),
           ui.text {
-            text = #files == 0 and 'No music files are installed.'
-              or 'Pick files to add them. Pick one again to take it out.',
+            text = Text(#files == 0 and 'NoMusicInstalled' or 'PromptChooseMusic'),
           },
         },
       }),
@@ -188,16 +192,17 @@ return function(context)
     local function trackChildren(scope, index)
       local path = tracks[index]
       local missing = not vfs.fileExists(path)
-      local label = StrFormat(missing and '%d. %s (missing)' or '%d. %s', index, path)
+      local label = StrFormat('%d. %s', index, path)
+      if missing then label = Text('TrackMissing', { track = label }) end
       local up = Widgets.action(scope, {
         name = 'up',
-        label = 'Up',
+        label = Text 'MoveUp',
         enabled = index > 1,
         onActivate = function() move(index, -1) end,
       })
       local down = Widgets.action(scope, {
         name = 'down',
-        label = 'Down',
+        label = Text 'MoveDown',
         enabled = index < #tracks,
         onActivate = function() move(index, 1) end,
       })
@@ -209,7 +214,7 @@ return function(context)
         down,
         Widgets.action(scope, {
           name = 'remove',
-          label = 'Remove',
+          label = Text 'Remove',
           onActivate = function()
             TableRemove(tracks, index)
             context.changed()
@@ -273,9 +278,6 @@ return function(context)
       end
     )
 
-    local summary = 'No tracks yet. An empty playlist never plays.'
-    if #tracks > 0 then summary = StrFormat(#tracks == 1 and '%d track' or '%d tracks', #tracks) end
-
     return {
       Widgets.line(ui, {
         name = 'summary',
@@ -284,10 +286,10 @@ return function(context)
         children = {
           Widgets.action(ui, {
             name = 'addTracks',
-            label = 'Add tracks',
+            label = Text 'AddSongs',
             onActivate = function() browse(true) end,
           }),
-          ui.text { text = summary },
+          ui.text { text = Text(#tracks == 0 and 'NoSongsYet' or 'SongCount', { count = #tracks }) },
         },
       }),
       trackList,

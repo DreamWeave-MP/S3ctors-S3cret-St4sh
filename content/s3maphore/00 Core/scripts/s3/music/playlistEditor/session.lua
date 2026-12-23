@@ -6,6 +6,7 @@
 
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistExport = require 'scripts.s3.music.playlistExport'
+local Text = require 'scripts.s3.music.text'
 
 local MathHuge, Next, PCall, ToNumber, ToString = math.huge, next, pcall, tonumber, tostring
 
@@ -54,25 +55,25 @@ local function new(catalog)
     local info = catalog.info(id)
     session.readOnly = catalog.documentDiagnostic()
       or info and info.diagnostic
-      or info and info.transient and 'Another mod added this playlist while the game was running, so it cannot be edited.'
-      or 'This playlist has no file or saved edits to change.'
+      or Text(info and info.transient and 'ReadOnlyAdded' or 'ReadOnlyGone')
   end
 
   ---Why a new playlist cannot have this ID, or nil when it can.
   ---@param id string
   ---@return string?
   function session.idProblem(id)
-    if id == '' then return 'Enter a name.' end
-    if id == 'Special' then return '"Special" is reserved.' end
+    if id == '' then return Text 'ProblemNoName' end
+    if id == 'Special' then return Text 'ProblemReservedName' end
     local diagnostic = catalog.documentDiagnostic()
     if diagnostic then return diagnostic end
-    if not catalog.canCreate(id) then return 'A playlist already has this name.' end
+    if not catalog.canCreate(id) then return Text 'ProblemNameTaken' end
   end
 
   ---@param id string
   ---@param category 'Explore'|'Battle'|'Special'
+  ---@param condition? S3maphoreConditionNode When it plays. Always, if left out.
   ---@return string? problem
-  function session.create(id, category)
+  function session.create(id, category, condition)
     local problem = session.idProblem(id)
     if problem then return problem end
 
@@ -81,7 +82,7 @@ local function new(catalog)
     session.working = {
       kind = 'user',
       properties = { active = true, priority = NewPriorities[category], tracks = {} },
-      condition = PlaylistConditions.serialize(PlaylistConditions.all {}),
+      condition = PlaylistConditions.serialize(condition or PlaylistConditions.all {}),
     }
   end
 
@@ -113,7 +114,7 @@ local function new(catalog)
   ---@return string? problem
   function session.save()
     local id, working = session.id, session.working
-    if not id or not working then return false, 'Nothing to save.' end
+    if not id or not working then return false, Text 'ProblemNothingToSave' end
 
     local problem = session.problem()
     if problem then return false, problem end
@@ -179,8 +180,23 @@ local function new(catalog)
     if session.id and not session.dirty() then session.discard() end
   end
 
+  ---What the playlist file itself says about when it plays.
+  ---@return S3maphoreStoredCondition?
+  local function sourceCondition()
+    local source = session.id and catalog.source(session.id)
+    return source and source.condition or nil
+  end
+
+  ---Whether when it plays is not what its playlist file says.
   ---@return boolean
-  function session.hasSource() return session.id ~= nil and catalog.source(session.id) ~= nil end
+  function session.conditionDiffers()
+    local original = sourceCondition()
+    return original ~= nil and not catalog.equals(original, session.working.condition)
+  end
+
+  ---Go back to what the playlist file says.
+  ---@return nil
+  function session.restoreCondition() session.working.condition = sourceCondition() end
 
   ---The category a playlist file's edits must stay in, or nil when any will do.
   ---@return string?
@@ -189,25 +205,20 @@ local function new(catalog)
     return source and catalog.category(source.playlist.priority) or nil
   end
 
-  ---The condition as a tree, or nil when the playlist file's own Lua decides.
-  ---@return S3maphoreConditionNode?
-  function session.condition()
-    local stored = session.working and session.working.condition
-    if not stored then return end
-    return PlaylistConditions.deserialize(stored)
-  end
+  ---When the playlist being edited plays, as a tree.
+  ---@return S3maphoreConditionNode
+  function session.condition() return PlaylistConditions.deserialize(session.working.condition) end
 
-  ---@param root? S3maphoreConditionNode Nil goes back to the playlist file's own condition.
+  ---@param root S3maphoreConditionNode
   ---@return nil
-  function session.setCondition(root)
-    session.working.condition = root and PlaylistConditions.serialize(root) or nil
-  end
+  function session.setCondition(root) session.working.condition = PlaylistConditions.serialize(root) end
 
   ---@return string? lua
   ---@return string? problem
   function session.export()
     local problem = session.problem()
     if problem then return nil, problem end
+    if PlaylistConditions.usesOwn(session.condition()) then return nil, Text 'ProblemShareOwn' end
 
     local ok, result =
       PCall(PlaylistExport, session.id, session.working, catalog.source(session.id))
@@ -223,9 +234,9 @@ local function new(catalog)
 
     local seconds = ToNumber(text)
     if not seconds or seconds ~= seconds or seconds == MathHuge then
-      return nil, 'Enter a number of seconds.'
+      return nil, Text 'ProblemSeconds'
     end
-    if seconds < 0 then return nil, 'Must be 0 or more.' end
+    if seconds < 0 then return nil, Text 'ProblemNegative' end
     return seconds
   end
 

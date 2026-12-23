@@ -13,6 +13,7 @@ package.path = table.concat({
   StrFormat('%s/content/h3lp_yours3lf/?/init.lua', root),
   StrFormat('%s/content/s3maphore/00 Core/?.lua', root),
   StrFormat('%s/content/s3maphore/00 Core/?/init.lua', root),
+  StrFormat('%s/tests/?.lua', root),
   package.path,
 }, ';')
 
@@ -120,11 +121,20 @@ local modules = {
   ['openmw.core'] = {
     API_REVISION = 200,
     contentFiles = { has = function() return false end, indexOf = noop, list = {} },
+    dialogue = { journal = { records = {} } },
+    factions = { records = {} },
+    regions = {
+      records = {
+        { id = 'west gash region', name = 'West Gash' },
+        { id = 'ashlands region', name = 'Ashlands' },
+        ['ashlands region'] = { id = 'ashlands region', name = 'Ashlands' },
+        ['west gash region'] = { id = 'west gash region', name = 'West Gash' },
+      },
+    },
+    weather = { records = {} },
     getGMST = noop,
     getRealTime = function() return 0 end,
-    l10n = function()
-      return function(key) return key end
-    end,
+    l10n = require('support.l10n').l10n,
     sendGlobalEvent = noop,
   },
   ['openmw.input'] = {
@@ -164,6 +174,7 @@ local modules = {
     screenSize = function() return screen end,
     texture = function(value) return value end,
   },
+  ['openmw.types'] = { NPC = { classes = { records = {} } } },
   ['openmw.util'] = {
     clamp = function(value, low, high) return math.max(low, math.min(value, high)) end,
     color = {
@@ -203,7 +214,11 @@ local modules = {
     whiteTexture = {},
   },
   ['scripts.s3.music.playlistRules'] = { rules = {} },
-  ['scripts.s3.music.playlistState'] = {},
+  ['scripts.s3.music.playlistState'] = {
+    cellId = 'balmora, guild of mages',
+    cellName = 'balmora, guild of mages',
+    nearestRegion = 'west gash region',
+  },
 }
 
 modules['scripts.s3.music.musicManager'] = {
@@ -344,6 +359,16 @@ local function typeIn(suffix, text)
   frame()
 end
 
+---Add a rule, found by searching the list of them.
+---@param query string
+---@param id string
+---@return nil
+local function addRule(query, id)
+  click 'add/condition'
+  typeIn('choices', query)
+  click(StrFormat('h3ui_scroll_content/%s', id))
+end
+
 ---@param intent H3UI.FocusIntent
 ---@return nil
 local function press(intent)
@@ -379,37 +404,38 @@ local function testWindowOpensOnAPlaylist()
     'nothing is missing, so there is no list of it'
   )
   assert(find 'playlists/h3ui_scroll_viewport/h3ui_scroll_content/Halls', 'the list holds them')
-  assert(shows 'its own Lua code', 'a playlist with a callback says so')
+  assert(shows 'own check', 'a playlist with a callback says so')
 
-  click 'actions/export'
-  assert(shows 'Replace its own Lua condition', 'export says why it cannot')
+  click 'actions/share'
+  assert(shows 'code in its own file', 'Share says why it cannot')
 end
 
 local function testEditsSurviveChangesToTheTree()
   click 'h3ui_scroll_content/Halls'
-  click 'opaque/replace'
-  click 'add/condition'
-  click 'h3ui_scroll_content/normalizedHealth'
-  typeIn('c1_value/value', '0.5')
-  assert(shows 'Health fraction is 0.5', 'the summary follows what is typed')
+  click 'c/summary'
+  assert(shows 'code of its own', 'what cannot be opened explains itself')
+  addRule('health', 'normalizedHealth')
+  typeIn('c2_value/value', '40')
+  assert(shows 'Your health: less than 40%', 'the summary follows what is typed')
+  assert(shows 'own check', 'a rule goes beside what the file decides')
 
   -- The page is not drawn again while typing, so its buttons must not work from an older tree.
   click 'add/group'
-  assert(shows 'Health fraction is 0.5', 'a new group leaves the typed value alone')
-  assert(shows 'Any of these match', 'the group is there')
+  assert(shows 'Your health: less than 40%', 'a new group leaves the typed value alone')
+  assert(shows 'At least one of these is true', 'the group is there')
 
-  click 'c1/summary'
-  click 'c1_actions/negate'
-  assert(shows 'Health fraction is 0.5', 'so does negating')
+  click 'c2/summary'
+  click 'c2_actions/negate'
+  assert(shows 'Your health: 40% or more', 'the opposite is said in plain words')
 end
 
 local function testInvalidValuesCannotBeSaved()
-  typeIn('c1_value/value', 'half')
+  typeIn('c2_value/value', 'half')
   assert(shows 'Enter a number.', 'the field says what is wrong')
   local events = assert(find 'actions/save').events
   assert(not (events and events.mouseClick), 'and there is no saving it')
 
-  typeIn('c1_value/value', '0.25')
+  typeIn('c2_value/value', '25')
   assert(not shows 'Enter a number.', 'until it is right')
   click 'actions/save'
   assert(Catalog.entry 'Halls', 'then it saves')
@@ -417,9 +443,8 @@ local function testInvalidValuesCannotBeSaved()
 end
 
 local function testListValues()
-  click 'add/condition'
-  click 'h3ui_scroll_content/cellHasTag'
-  assert(shows 'Never matches until', 'an empty list of values warns')
+  addRule('place has the flextag', 'cellHasTag')
+  assert(shows 'Never plays until', 'an empty list of values warns')
   local fields
   walk(function(layout, path)
     if layout.name == 'addValue' and path:find '/c%d' then
@@ -428,8 +453,19 @@ local function testListValues()
   end)
   click(StrFormat('%s/addValue', fields))
   typeIn(StrFormat('%s_1/value', fields), 'dwemer')
-  assert(not shows 'Never matches until', 'typing one takes the warning away')
+  assert(not shows 'Never plays until', 'typing one takes the warning away')
   assert(shows 'dwemer', 'and shows in the summary')
+
+  -- What the game has a list of is picked from it.
+  addRule('region', 'region')
+  fields = fields:gsub('^c(%d+)', function(index) return StrFormat('c%d', index + 1) end)
+  click(StrFormat('%s/choose', fields))
+  click 'h3ui_scroll_content/ashlands region'
+  assert(shows 'Added', 'and marked there')
+  press 'cancel'
+  assert(shows 'The region is Ashlands', 'by its name')
+  click(StrFormat('%s/here', fields))
+  assert(shows 'The region is Ashlands or West Gash', 'and so is where the player is')
 end
 
 local function testLeavingAsks()
@@ -437,7 +473,7 @@ local function testLeavingAsks()
   assert(shows 'Unsaved changes', 'leaving unsaved work asks first')
   press 'cancel'
   assert(not shows 'Unsaved changes', 'Cancel closes the question')
-  assert(shows 'Health fraction', 'and stays')
+  assert(shows 'Your health', 'and stays')
 
   escape()
   assert(Editor.isVisible(), 'Escape leaves the open condition before the window')
@@ -449,7 +485,7 @@ local function testLeavingAsks()
 
   click 'h3ui_scroll_content/Fields'
   click 'Dialog/discard'
-  assert(shows 'its own Lua code', 'Discard goes on to the other playlist')
+  assert(not shows 'Your health', 'Discard goes on to the other playlist')
 end
 
 local function testSwitchingOff()
@@ -461,6 +497,7 @@ local function testSwitchingOff()
   click 'actions/save'
   assertEqual(Catalog.entry('Fields').properties.active, false, 'the switch is saved')
   assert(shows 'Off', 'and the list shows it')
+  assert(shows 'Won\'t play: it is switched off.', 'and so does the line under its name')
 end
 
 local function testTracks()
@@ -486,7 +523,7 @@ local function testProperties()
 
   click 'priorityTier/open'
   click 'tier_CellMatch/choice'
-  assert(shows 'Cell match (700)', 'picking one shows it')
+  assert(shows 'Places with a name in common (700)', 'picking one shows it')
   assert(not find 'tier_City/choice', 'and closes them')
 
   -- The page is drawn again at each step, and the button that was pressed stays the one in focus.
@@ -495,7 +532,7 @@ local function testProperties()
   press 'activate'
   press 'activate'
   assert(shows '-2', 'the steps count from the tier')
-  assert(shows 'Plays at 698.', 'and the number they come to is shown')
+  assert(shows 'Its number is 698.', 'and the number they come to is shown')
   click 'actions/save'
   assertEqual(Catalog.entry('Fields').properties.priority, 698, 'and saved')
 
@@ -534,10 +571,10 @@ local function testInterruptModes()
 
   selector = assert(find 'interruptMode/interruptMode')
   click 'interruptMode/previous'
-  assert(shows 'Override: always cuts in', 'and before the first the last')
+  assert(shows 'Start at once, cutting off other music', 'and before the first the last')
   selector.events.mouseMove(move, selector)
   frame()
-  assert(shows 'even over a playlist set to Never', 'the tooltip is about the value shown')
+  assert(shows 'even over one that finishes its song', 'the tooltip is about the value shown')
   selector.events.focusLoss(nil, selector)
   frame()
   assert(not find 'Tooltip', 'and goes when the pointer does')
@@ -723,21 +760,46 @@ local function testMakingAPlaylist()
   typeIn('playlistName', 'Halls')
   assert(shows 'already has this name', 'names are taken once')
   typeIn('playlistName', 'Caverns')
+  assert(shows 'Everywhere', 'it plays everywhere')
   click 'actions/create'
-  assert(shows 'Export', 'a new playlist is not opaque')
+  assert(shows 'Pick songs to add them', 'the first thing it needs is music')
+  click 'h3ui_scroll_content/music/explore/one.mp3'
+  click 'browser/done'
+  assert(shows '1 song. Plays everywhere.', 'the line under its name says what to expect')
+
   click 'actions/save'
+  assert(shows 'It will play everywhere', 'which saving asks about')
+  click 'Dialog/cancel'
+  assertEqual(Catalog.entry 'Caverns', nil, 'and does not do without an answer')
+  click 'actions/save'
+  click 'Dialog/save'
   assertEqual(listed 'Explore', 'Caverns Fields Halls', 'it is listed with the others')
   assertEqual(listed 'Missing', '', 'and is not missing a file it never had')
   assert(find 'h3ui_scroll_content/Caverns', 'the window shows it')
 
-  click 'actions/export'
-  assert(find 'Close' or shows 'Close', 'its Lua is shown')
+  click 'actions/share'
+  assert(shows 'condition = When.all {}', 'its Lua is shown')
+  assert(shows 'It needs this music file:', 'and what else a friend needs')
   press 'cancel'
 
   click 'actions/revert'
   assert(shows 'Delete "Caverns"', 'nothing but the editor defines it, so reverting deletes')
   click 'Dialog/confirm'
   assertEqual(listed 'Explore', 'Fields Halls', 'and it is gone')
+
+  -- An answer to where it plays is its first rule.
+  click 'new/new'
+  typeIn('playlistName', 'Town')
+  click 'place/next'
+  click 'place/next'
+  assert(shows 'Anywhere in Balmora', 'the town the player is in is offered')
+  click 'actions/create'
+  click 'browser/done'
+  assert(shows 'it has no songs yet', 'without songs it does not play')
+  click 'tabs/tab_1'
+  assert(shows 'The place name contains balmora', 'and the rule is there to change')
+  click 'actions/revert'
+  click 'Dialog/confirm'
 end
 
 local function testMissingPlaylists()
@@ -782,7 +844,7 @@ local function testAddons()
 
   click 'playlist1/open'
   assert(find 'category/tab_1', 'its playlists open in the other view')
-  assert(shows 'Off with Great Halls', 'and say which set keeps them quiet')
+  assert(shows 'Great Halls is switched off', 'and say which set keeps them quiet')
   click 'note/addon'
   assert(shows 'Needs: A hall', 'which leads back to it')
   click 'actions/switch'

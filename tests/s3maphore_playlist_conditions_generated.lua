@@ -41,7 +41,16 @@ local function randomValue(valueType)
   return randomString 'state-'
 end
 
+local StatNames = { 'health', 'magicka', 'fatigue' }
+
 local function randomRuleArgument(kind)
+  if kind == 'count' then return { min = randomInteger(9), type = randomString 'Type' } end
+  if kind == 'grids' then return { { x = randomInteger(50) - 25, y = randomInteger(50) - 25 } } end
+  if kind == 'level' then
+    return { max = randomInteger(9), mode = randomInteger(2) == 1 and 'absolute' or 'relative' }
+  end
+  if kind == 'ranges' then return { { min = randomInteger(9), name = randomString 'name-' } } end
+  if kind == 'stats' then return { [StatNames[randomInteger(3)]] = { max = randomInteger(9) } } end
   if kind == 'hour' then return randomInteger(25) - 1 end
   if kind == 'patterns' then
     return {
@@ -148,12 +157,15 @@ local function evaluateReference(node, playback)
   for argumentIndex = 1, #specification.arguments do
     local kind = specification.arguments[argumentIndex]
     local argument = node.args[argumentIndex]
-    if kind == 'nameSet' then
+    if kind == 'nameSet' or kind == 'services' or kind == 'objects' then
       local presence = {}
       for valueIndex = 1, #argument do
         presence[argument[valueIndex]] = true
       end
       argument = presence
+    elseif kind == 'ranges' then
+      -- By name rather than in order.
+      argument = {}
     end
     arguments[argumentIndex] = argument
   end

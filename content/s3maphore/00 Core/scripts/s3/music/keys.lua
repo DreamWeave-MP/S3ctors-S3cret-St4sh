@@ -9,8 +9,7 @@ local input = require 'openmw.input'
 local storage = require 'openmw.storage'
 
 local Bindings = require 'scripts.s3.music.keyBindings'
-
-local StrFormat = string.format
+local Text = require 'scripts.s3.music.text'
 
 local BindingSection = storage.playerSection 'OMWInputBindings'
 
@@ -25,14 +24,14 @@ for name, button in
     Back = input.CONTROLLER_BUTTON.Back,
     Guide = input.CONTROLLER_BUTTON.Guide,
     Start = input.CONTROLLER_BUTTON.Start,
-    ['Left Stick'] = input.CONTROLLER_BUTTON.LeftStick,
-    ['Right Stick'] = input.CONTROLLER_BUTTON.RightStick,
+    [Text 'ButtonLeftStick'] = input.CONTROLLER_BUTTON.LeftStick,
+    [Text 'ButtonRightStick'] = input.CONTROLLER_BUTTON.RightStick,
     LB = input.CONTROLLER_BUTTON.LeftShoulder,
     RB = input.CONTROLLER_BUTTON.RightShoulder,
-    ['D-pad Up'] = input.CONTROLLER_BUTTON.DPadUp,
-    ['D-pad Down'] = input.CONTROLLER_BUTTON.DPadDown,
-    ['D-pad Left'] = input.CONTROLLER_BUTTON.DPadLeft,
-    ['D-pad Right'] = input.CONTROLLER_BUTTON.DPadRight,
+    [Text 'ButtonPadUp'] = input.CONTROLLER_BUTTON.DPadUp,
+    [Text 'ButtonPadDown'] = input.CONTROLLER_BUTTON.DPadDown,
+    [Text 'ButtonPadLeft'] = input.CONTROLLER_BUTTON.DPadLeft,
+    [Text 'ButtonPadRight'] = input.CONTROLLER_BUTTON.DPadRight,
   }
 do
   ControllerButtons[button] = name
@@ -57,9 +56,9 @@ function Keys.label(trigger)
     if record then
       if record.device == 'keyboard' then return input.getKeyName(record.button) end
       if record.device == 'controller' then
-        return ControllerButtons[record.button] or StrFormat('button %d', record.button)
+        return ControllerButtons[record.button] or Text('ButtonNumber', { number = record.button })
       end
-      return StrFormat('mouse button %d', record.button)
+      return Text('ButtonMouse', { number = record.button })
     end
   end
 end
