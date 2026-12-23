@@ -108,7 +108,7 @@ added = [
   "Names, artists and albums, for playlists and songs, which you can change in the window and share along with a playlist. They are searched when you add songs.",
   "A playlist can set its own silence between songs, and borrow songs from other playlists.",
   "Music where you stand: open the window, press Here, and click a playlist or a folder. It plays around that spot, in that building, town or region from then on, and can be shared.",
-  "Music markers: clone one in OpenMW-CS, name it after a folder in Music or a playlist, and place it. A folder can hold others for the middle, the edge, day, night and battle.",
+  "Music markers: clone one in OpenMW-CS, name it after a folder in Music or a playlist, and place it. A folder can hold others for the middle, the edge, day, night and battle. The music starts as you walk in, without waiting for the song that plays.",
   "Stingers: short songs in Music/stingers play when you discover a place, gain a level, start or finish a quest, win a fight, get a bounty or are promoted.",
   "Themes: songs in Music/themes play while you talk to a person, or to anyone of a faction, class or race.",
   "Music from something in the world, such as a bard or a band: place a speaker in OpenMW-CS, or name a folder in Music/world after the ID of what plays it. Its volume follows the Voice slider.",

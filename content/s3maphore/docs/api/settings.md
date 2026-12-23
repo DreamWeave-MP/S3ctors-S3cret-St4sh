@@ -66,6 +66,8 @@ Combat filtering happens after actor target polling and before `PlaylistState.is
 
 A playlist can provide `silenceBetweenTracks` to define its own silence parameters. If its chance roll fails, S3maphore falls through to the global silence chance for Explore and Battle playlists. Special playlists must define their own silence parameters. See [Playlist Specification](@/s3maphore/docs/playlist-authoring/specification.md) for the playlist-level field.
 
+A silence ends early for a playlist that [starts at once](@/s3maphore/docs/playlist-authoring/priority.md): one with `INTERRUPT.Override`, one for a music marker, or one that is `silent`.
+
 ## Settings and reevaluation
 
 Changing a setting does not mean every callback is immediately run in isolation. S3maphore updates its state machine and reevaluates selection when the relevant state or setting changes. Callbacks should remain pure, cheap queries of `Playback.state` and `Playback.rules`; do not use them to watch settings or perform side effects.

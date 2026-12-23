@@ -32,6 +32,8 @@ Save your game to keep what you did.
 
 A smaller place comes before a larger one it is in, and your spots come before everything except music for battles and conversations. In two of your spots at once, the smaller one plays.
 
+The music of a spot or a marker starts as you walk in and stops as you leave. For a building, a town or a region, the song that plays ends first, unless you switch off **Finish the song first** in the settings.
+
 **Reach** is in game units. A house is about 1000 across, and a map square 8192. While you are in a spot of yours you can change its reach and hear the difference. Under the name of the place it says how far you are from the edge.
 
 ## Changing it later

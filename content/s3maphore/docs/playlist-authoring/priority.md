@@ -51,6 +51,8 @@ If `interruptMode` is omitted, S3maphore assigns it from the priority band:
 
 This default is a convenience, not a rule. Set `interruptMode` explicitly when the playlist's interruption behavior matters. `Override` is never assigned automatically.
 
+Two playlists with the same mode do not cut each other off while the player has **Finish the song first** on, which is the default: the new one waits for the song to end. A playlist that only plays at [music markers](@/s3maphore/docs/getting-started/music-markers.md) is different. It starts at once, also in the silence between two songs, and whatever comes after it starts at once too. S3maphore reads that from its `condition`, so it does not work with an `isValidCallback`. A playlist with `INTERRUPT.Never` still finishes its song first.
+
 ## Every `INTERRUPT` value
 
 | Value | Number | Meaning |
