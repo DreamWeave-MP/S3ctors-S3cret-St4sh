@@ -159,7 +159,11 @@ local registry = newRegistry(adapters)
 local publicComponents = registry.publicComponents()
 local theme = themeModule.new({
   name = 'plain',
-  tokens = { spacing = { sm = 4 }, textSize = { normal = 16, header = 18 } },
+  tokens = {
+    color = { disabled = 'disabled' },
+    spacing = { sm = 4 },
+    textSize = { normal = 16, header = 18 },
+  },
   rules = {},
 }, registry)
 local focus = newFocusManager(registry)

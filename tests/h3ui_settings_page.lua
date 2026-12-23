@@ -90,9 +90,10 @@ end
 -- A recipe context that records what it was asked to build. The settings recipe is the real one,
 -- so a field reaches the test as the control the page would show.
 local function newContext()
-  local sizes = { ['textSize.normal'] = 16, ['textSize.header'] = 18 }
+  local tokens =
+    { ['textSize.normal'] = 16, ['textSize.header'] = 18, ['color.disabled'] = 'disabled' }
   -- `replaced` counts how often the rows were drawn again.
-  local ctx = { replaced = 0, theme = { token = function(path) return sizes[path] end } }
+  local ctx = { replaced = 0, theme = { token = function(path) return tokens[path] end } }
 
   local function component(kind)
     return function(spec)
@@ -406,7 +407,11 @@ local function testAFieldItsToggleSwitchesOffShowsItsValue()
   local low = controlOf(page, 'low')
   assertEqual(low.component, 'text', 'a field that cannot be changed is text, so focus passes it')
   assertEqual(low.text, '10', 'showing its value')
-  assertEqual(low.role, 'disabled', 'in the look of a disabled field')
+  assertEqual(low.tone, 'muted', 'in the look of a disabled field')
+  local _, lowRow = controlOf(page, 'low')
+  assertEqual(lowRow.children[1].props.textColor, 'disabled', 'its name too')
+  local _, onRow = controlOf(page, 'on')
+  assertEqual(onRow.children[1].props.textColor, nil, 'but not that of one that can be changed')
   assertEqual(controlOf(page, 'on').component, 'toggle', 'the toggle itself can be changed')
   assertEqual(
     controlOf(page, 'volume').component,

@@ -116,7 +116,8 @@ local function holds(layout, target)
   if layout == target then return true end
 
   local content = layout.content
-  for index = 1, content and #content or 0 do
+  if not content then return false end
+  for index = 1, #content do
     local child = content[index]
     if Type(child) ~= 'table' then child = child.layout end
     if child and holds(child, target) then return true end
@@ -437,7 +438,10 @@ local function settingsPage(ctx, spec)
         shown = StrFormat(NumberFormat, value)
       end
 
-      return { kind = 'custom', layout = ctx.text { role = 'disabled', text = ToString(shown) } }
+      return {
+        kind = 'custom',
+        layout = ctx.text { role = 'disabled', tone = 'muted', text = ToString(shown) },
+      }
     end
 
     if kind == 'toggle' then
@@ -578,6 +582,7 @@ local function settingsPage(ctx, spec)
       multiline = true,
       wordWrap = true,
       size = UtilVector2(row.nameWidth, row.nameLines * lineHeight),
+      textColor = not Enabled(field, reader(group)) and token 'color.disabled' or nil,
     }
     described.rowName = field.key
     described.rowProps = rowProps
@@ -707,7 +712,12 @@ local function settingsPage(ctx, spec)
       function(layout)
         local focused
         for index = 1, layout and #rows or 0 do
-          if holds(rows[index].layout, layout) then focused = rows[index] end
+          local row = rows[index]
+          if
+            holds(row.layout --[[@as openmw.ui.Layout]], layout --[[@as openmw.ui.Layout]])
+          then
+            focused = row
+          end
         end
         if focused == state.focused then return end
         state.pointed, state.focused = nil, focused
