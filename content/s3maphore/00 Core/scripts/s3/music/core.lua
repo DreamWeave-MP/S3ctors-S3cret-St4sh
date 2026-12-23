@@ -34,7 +34,6 @@ local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
 local PlaylistLoading = require 'scripts.s3.music.playlistLoader'
 local PlaylistModule = require 'scripts.s3.music.playlistRules'
-local PlaylistPriority = require 'doc.playlistPriority'
 local PlaylistState, updateCellMetadata, refreshObjectPresenceScope =
   require 'scripts.s3.music.playlistState'
 local Player = require 'scripts.s3.music.player'
@@ -597,13 +596,7 @@ local scriptInterface = {
 
       if PlaylistLoader then return end
 
-      if playlist.priority <= PlaylistPriority.Special then
-        TableSort(MusicManager.specialPlaylists, MusicManager.priorityThenRegistration)
-      elseif playlist.priority <= PlaylistPriority.BattleVanilla then
-        TableSort(MusicManager.battlePlaylists, MusicManager.priorityThenRegistration)
-      else
-        TableSort(MusicManager.explorePlaylists, MusicManager.priorityThenRegistration)
-      end
+      TableSort(MusicManager.deckFor(playlist.priority), MusicManager.priorityThenRegistration)
     end,
 
     --- Death track

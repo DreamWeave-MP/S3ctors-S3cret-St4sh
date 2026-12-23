@@ -1,7 +1,7 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
-local PlaylistPriority = require 'doc.playlistPriority'
+local tierOf = require 'scripts.s3.music.playlistTier'
 local PlaylistReconciler = {}
 
 local function copy(value, seen)
@@ -39,12 +39,6 @@ end
 local Clearable = { 'fadeOut', 'silenceBetweenTracks', 'fallback' }
 
 local function finite(n) return type(n) == 'number' and n == n and math.abs(n) ~= math.huge end
-
-local function deck(priority)
-  return priority <= PlaylistPriority.Special and 1
-    or priority <= PlaylistPriority.BattleVanilla and 2
-    or 3
-end
 
 local function equal(a, b, seen)
   if type(a) ~= type(b) then return false end
@@ -181,7 +175,7 @@ function PlaylistReconciler.new(adapter)
     end
     if source then
       assert(
-        deck(playlist.priority) == deck(source.playlist.priority),
+        tierOf(playlist.priority) == tierOf(source.playlist.priority),
         'Changing playlist category is not supported'
       )
     end
@@ -341,7 +335,7 @@ function PlaylistReconciler.new(adapter)
     local nextPriority = entry.kind == 'user' and entry.properties.priority or nil
     local categoryChanged = previousPriority
       and nextPriority
-      and deck(previousPriority) ~= deck(nextPriority)
+      and tierOf(previousPriority) ~= tierOf(nextPriority)
     local playlist = materialize(id, entry)
     local previousEntry, previousDiagnostic = entries[id], diagnostics[id]
     local previousPlaylist

@@ -13,6 +13,7 @@ local PlaylistPriority = require 'doc.playlistPriority'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
 local musicUtil = require 'scripts.s3.music.util'
+local tierOf = require 'scripts.s3.music.playlistTier'
 
 --- Overkill, yes, but we're going to document making modifications to this file.
 --- If someone who doesn't know what they're doing tweaks it, because we told them to,
@@ -83,6 +84,17 @@ local playlistDecks = {
   MusicManager.specialPlaylists,
 }
 
+---@type table<S3maphorePlaylistTier, S3maphorePlaylist[]>
+local deckByTier = {
+  Explore = MusicManager.explorePlaylists,
+  Battle = MusicManager.battlePlaylists,
+  Special = MusicManager.specialPlaylists,
+}
+
+---@param priority number
+---@return S3maphorePlaylist[]
+function MusicManager.deckFor(priority) return deckByTier[tierOf(priority)] end
+
 local specialTrackInfo = {
   tracks = { '' },
   trackChangeInfo = {
@@ -114,30 +126,15 @@ function MusicManager.registerPlaylist(playlist)
 
   local existing = MusicManager.registeredPlaylists[playlist.id]
   if existing then
-    local oldDeck, newDeck
-    if existing.priority <= PlaylistPriority.Special then
-      oldDeck = 'special'
-    elseif existing.priority <= PlaylistPriority.BattleVanilla then
-      oldDeck = 'battle'
-    else
-      oldDeck = 'explore'
-    end
-    if playlist.priority <= PlaylistPriority.Special then
-      newDeck = 'special'
-    elseif playlist.priority <= PlaylistPriority.BattleVanilla then
-      newDeck = 'battle'
-    else
-      newDeck = 'explore'
-    end
-    if oldDeck ~= newDeck then
+    local oldTier, newTier = tierOf(existing.priority), tierOf(playlist.priority)
+    if oldTier ~= newTier then
       error(
         StrFormat(
-          'Cannot change playlist "%s" from %s deck (priority %d) to %s deck (priority %d). '
-            .. 'Re-registering a playlist under a different priority bracket is not supported.',
+          'Cannot change playlist "%s" from the %s tier (priority %s) to the %s tier (priority %s).',
           playlist.id,
-          oldDeck,
+          oldTier,
           existing.priority,
-          newDeck,
+          newTier,
           playlist.priority
         ),
         2
@@ -181,14 +178,7 @@ function MusicManager.registerPlaylist(playlist)
 
   MusicManager.registeredPlaylists[playlist.id] = playlist
 
-  local newDeck
-  if playlist.priority <= PlaylistPriority.Special then
-    newDeck = MusicManager.specialPlaylists
-  elseif playlist.priority <= PlaylistPriority.BattleVanilla then
-    newDeck = MusicManager.battlePlaylists
-  else
-    newDeck = MusicManager.explorePlaylists
-  end
+  local newDeck = MusicManager.deckFor(playlist.priority)
 
   local replaced
   for i = 1, #newDeck do

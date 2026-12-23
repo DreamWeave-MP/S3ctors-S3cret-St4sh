@@ -570,6 +570,11 @@ tes3 = tes3
 ---@field silenceBetweenTracks PlaylistSilenceParams?
 ---@field exclusions S3maphorePlaylistExclusions?
 
+---@alias S3maphorePlaylistTier
+---| 'Special'
+---| 'Battle'
+---| 'Explore'
+
 ---@class S3maphorePlaylistExclusions
 ---@field playlists string[]? list of subdirectories to ignore when constructing a playlist. the `music/` prefix is inferred, so this field works the same way as playlist IDs.
 ---@field tracks string[]? explicit list of tracks to ignore when constructing a playlist. the `music/` prefix is inferred, so this field works the same way as playlist IDs.
