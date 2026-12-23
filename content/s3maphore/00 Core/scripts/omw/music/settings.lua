@@ -46,10 +46,11 @@ local function registerTrigger(trigger, name)
 end
 
 registerTrigger(KeyBindings.Open, 'OpenPlaylists')
+registerTrigger(KeyBindings.Previous, 'PreviousSong')
 registerTrigger(KeyBindings.Skip, 'SkipSong')
 
 local keySettings = {}
-for _, trigger in ipairs { KeyBindings.Open, KeyBindings.Skip } do
+for _, trigger in ipairs { KeyBindings.Open, KeyBindings.Previous, KeyBindings.Skip } do
   for index = 1, #trigger.slots do
     local slot = trigger.slots[index]
     keySettings[#keySettings + 1] = {

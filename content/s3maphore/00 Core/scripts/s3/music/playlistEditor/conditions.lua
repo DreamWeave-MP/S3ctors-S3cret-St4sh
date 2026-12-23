@@ -688,7 +688,10 @@ return function(context)
         addCondition(row)
         if not ConditionTree.isGroup(row.node) then sheet.close() end
       else
-        if #rows == 2 and rows[1].node.kind == 'and' then
+        local target = ConditionTree.at(root, row.path)
+        if target and target.kind == 'or' and #target.children == 0 then
+          sheet.line('never', { ui.text { text = Text 'NoRulesNever', tone = 'muted' } })
+        elseif #rows == 2 and rows[1].node.kind == 'and' then
           sheet.line('always', { ui.text { text = Text 'NoRules', tone = 'muted' } })
         end
         sheet.line(StrFormat('add%s', ConditionTree.key(row.path)), {

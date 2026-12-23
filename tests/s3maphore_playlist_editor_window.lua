@@ -138,7 +138,7 @@ local modules = {
     sendGlobalEvent = noop,
   },
   ['openmw.input'] = {
-    CONTROLLER_BUTTON = {},
+    CONTROLLER_BUTTON = { LeftShoulder = 1, RightShoulder = 2, Y = 3 },
     KEY = {},
     isMouseButtonPressed = function() return false end,
   },
@@ -230,6 +230,18 @@ modules['scripts.s3.music.musicManager'] = {
   registeredPlaylists = {},
   unregisterPlaylist = noop,
 }
+
+-- What plays: the last song that was started, and what the buttons asked for.
+local heard = { nowPlaying = {}, skips = 0 }
+modules['scripts.s3.music.musicManager'].getNowPlaying = function() return heard.nowPlaying end
+modules['scripts.s3.music.musicManager'].requestSkip = function() heard.skips = heard.skips + 1 end
+modules['scripts.s3.music.musicSettings'] = { MusicEnabled = true }
+modules['scripts.s3.music.musicManager'].overrideMusicEnabled = function(enabled)
+  modules['scripts.s3.music.musicSettings'].MusicEnabled = enabled
+end
+modules['scripts.s3.music.silenceManager'] = { time = 0 }
+modules['openmw.ambient'] = { isMusicPlaying = function() return heard.track ~= nil end }
+
 modules['scripts.s3.music.musicManager'].registerPlaylist = function(playlist)
   modules['scripts.s3.music.musicManager'].registeredPlaylists[playlist.id] = playlist
 end
@@ -284,6 +296,14 @@ addSource('Fields', 800)
 addSource('Fight', 150)
 Catalog.finishLoading()
 Editor.init()
+
+local Player = require 'scripts.s3.music.player'
+Player.connect {
+  interrupt = noop,
+  replay = noop,
+  resume = function() heard.track = nil end,
+  stream = function(track) heard.track = track end,
+}
 
 ---@return nil
 local function frame()
@@ -860,6 +880,66 @@ local function testAddons()
   click 'views/tab_1'
 end
 
+---@return nil
+local function follow()
+  Editor.update()
+  frame()
+end
+
+local function testPlaying()
+  local manager = modules['scripts.s3.music.musicManager']
+  local settings = modules['scripts.s3.music.musicSettings']
+  local silence = modules['scripts.s3.music.silenceManager']
+  local halls = manager.registeredPlaylists.Halls
+  assert(halls, 'the playlist is there')
+
+  heard.track, heard.nowPlaying = Music[1], { playlistId = 'Halls', trackName = Music[1] }
+  follow()
+  assert(shows 'Playlist: Halls', 'the strip says where the song is from')
+
+  heard.track, silence.time = nil, 11.5
+  follow()
+  assert(shows 'Quiet for 12 more seconds', 'and counts down when it is quiet')
+  silence.time = 0.5
+  follow()
+  assert(shows 'Quiet for 1 more second', 'to the last')
+  silence.time = 0
+  follow()
+  assert(shows 'Nothing plays', 'and says when there is nothing')
+
+  click 'player/halves/buttons/next'
+  assertEqual(heard.skips, 1, 'Next asks for another song')
+  click 'player/halves/buttons/music'
+  assertEqual(settings.MusicEnabled, false, 'the switch turns the music off')
+  follow()
+  assert(shows 'Music is off', 'and the strip says so')
+  click 'player/halves/buttons/music'
+  follow()
+
+  click 'h3ui_scroll_content/Halls'
+  click 'tabs/tab_2'
+  click 'actions/listen'
+  follow()
+  assertEqual(heard.track, halls.tracks[1], 'Listen plays the open playlist')
+  assert(shows 'Listening to Halls', 'the strip says that it is listened to')
+  assert(shows 'Right now: you are listening to it.', 'and so does its page')
+  click 'track_2/listen'
+  follow()
+  assertEqual(heard.track, halls.tracks[2], 'each song can be listened to')
+  Editor.onControllerButton(1)
+  assertEqual(heard.track, halls.tracks[1], 'the shoulder buttons go back')
+  click 'player/halves/buttons/stop'
+  follow()
+  assertEqual(Player.isListening(), false, 'Stop ends it')
+
+  click 'actions/listen'
+  Editor.hide()
+  frame()
+  assertEqual(Player.isListening(), false, 'and so does closing the window')
+  Editor.show()
+  frame()
+end
+
 local function testMovingWithoutAPointer()
   assert(Focus.top(), 'the window takes intents')
   for _ = 1, 12 do
@@ -903,6 +983,7 @@ testListIsInOrderOfName()
 testLongNamesWrap()
 testCardsNest()
 testMakingAPlaylist()
+testPlaying()
 testMissingPlaylists()
 testAddons()
 testMovingWithoutAPointer()

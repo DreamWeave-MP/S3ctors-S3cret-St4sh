@@ -10,6 +10,13 @@ OpenPlaylistsKeyDescription: "Opens and closes the playlist window."
 OpenPlaylistsButton: "Open the playlists: controller"
 OpenPlaylistsButtonDescription: "The same, for a controller."
 
+PreviousSong: "Previous"
+PreviousSongDescription: "Click the key or button to change it."
+PreviousSongKey: "Go back a song: key"
+PreviousSongKeyDescription: "Plays the song before this one again."
+PreviousSongButton: "Go back a song: controller"
+PreviousSongButtonDescription: "The same, for a controller."
+
 SkipSong: "Skip"
 SkipSongDescription: "Click the key or button to change it."
 SkipSongKey: "Skip the song: key"

@@ -1,7 +1,7 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
----The keys and buttons that open the playlist window and skip a song. S3maphore's settings page
+---The keys and buttons that open the playlist window, go back a song and skip one. S3maphore's settings page
 ---binds them, and OpenMW pulls the triggers.
 
 local async = require 'openmw.async'
@@ -37,7 +37,7 @@ do
   ControllerButtons[button] = name
 end
 
-local Keys = { Open = Bindings.Open, Skip = Bindings.Skip }
+local Keys = { Open = Bindings.Open, Previous = Bindings.Previous, Skip = Bindings.Skip }
 
 ---What a slot is bound to, if it is bound to anything.
 ---@param slot S3maphoreKeySlot

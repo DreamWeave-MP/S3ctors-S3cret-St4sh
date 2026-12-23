@@ -10,6 +10,13 @@ OpenPlaylistsKeyDescription: "Öppnar och stänger fönstret med spellistor."
 OpenPlaylistsButton: "Öppna spellistorna: handkontroll"
 OpenPlaylistsButtonDescription: "Samma sak, för en handkontroll."
 
+PreviousSong: "Föregående"
+PreviousSongDescription: "Klicka på tangenten eller knappen för att ändra den."
+PreviousSongKey: "Gå tillbaka en låt: tangent"
+PreviousSongKeyDescription: "Spelar låten före den här igen."
+PreviousSongButton: "Gå tillbaka en låt: handkontroll"
+PreviousSongButtonDescription: "Samma sak, för en handkontroll."
+
 SkipSong: "Hoppa över"
 SkipSongDescription: "Klicka på tangenten eller knappen för att ändra den."
 SkipSongKey: "Hoppa över låten: tangent"

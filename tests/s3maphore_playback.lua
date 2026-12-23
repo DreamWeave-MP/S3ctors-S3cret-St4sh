@@ -331,6 +331,7 @@ local function testKeys()
         isVisible = function() return visible end,
         refresh = function() end,
         toggle = function() toggled = toggled + 1 end,
+        update = function() end,
       },
     },
   }
@@ -354,6 +355,82 @@ local function testKeys()
   assertEqual(game.settings.MusicEnabled, false, 'with Shift it switches music off')
 end
 
+local Three = playlist(
+  'Explore',
+  [[priority = PlaylistPriority.Explore,
+    tracks = { 'music/one.mp3', 'music/two.mp3', 'music/three.mp3' }]]
+)
+
+---@return nil
+local function testGoingBack()
+  local game = boot { plays = true, playlists = { ['playlists/a.lua'] = Three } }
+  game.start()
+  local Player = require 'scripts.s3.music.player'
+  assertEqual(Player.hasPrevious(), false, 'there is nothing before the first song')
+
+  game.endTrack()
+  assertEqual(game.music.track, 'music/two.mp3', 'the second song plays')
+  game.triggers.S3maphorePreviousSong()
+  game.tick(10)
+  assertEqual(game.music.track, 'music/one.mp3', 'Previous goes back to the first')
+  assertEqual(Player.hasPrevious(), false, 'and there is nothing before it')
+
+  game.triggers.S3maphoreSkipSong()
+  game.tick(10)
+  assertEqual(game.music.track, 'music/two.mp3', 'the next one is the one it came back from')
+  game.triggers.S3maphoreSkipSong()
+  game.tick(10)
+  assertEqual(game.music.track, 'music/three.mp3', 'and then the playlist goes on')
+end
+
+---@return nil
+local function testListening()
+  local game = boot {
+    plays = true,
+    missing = { ['music/gone.mp3'] = true },
+    playlists = { ['playlists/a.lua'] = Three },
+  }
+  game.start()
+  local Player = require 'scripts.s3.music.player'
+
+  assertEqual(Player.listen { 'music/gone.mp3' }, false, 'a song that is gone cannot be played')
+  assertEqual(game.music.track, 'music/one.mp3', 'so the music goes on')
+
+  assert(Player.listen({ 'music/a.mp3', 'music/gone.mp3', 'music/b.mp3' }, 1, 'Other'))
+  game.tick(10)
+  assertEqual(game.music.track, 'music/a.mp3', 'what is listened to plays at once')
+  game.script.eventHandlers.S3maphoreWeatherChanged 'rain'
+  game.tick(10)
+  assertEqual(game.music.track, 'music/a.mp3', 'whatever the playlists want')
+
+  game.endTrack()
+  assertEqual(game.music.track, 'music/b.mp3', 'then the next song that is there')
+  Player.previous()
+  assertEqual(game.music.track, 'music/a.mp3', 'and back')
+  game.triggers.S3maphoreSkipSong()
+  game.tick(10)
+  assertEqual(game.music.track, 'music/b.mp3', 'the key goes on to the next')
+
+  game.endTrack()
+  game.tick(10)
+  assertEqual(Player.isListening(), false, 'after the last it is over')
+  assertEqual(game.music.track, 'music/two.mp3', 'and the playlist goes on')
+
+  Player.listen { 'music/a.mp3' }
+  game.tick(10)
+  Player.stop()
+  game.tick(10)
+  assertEqual(game.music.track, 'music/three.mp3', 'stopping brings the playlist back too')
+
+  Player.listen { 'music/a.mp3' }
+  game.script.interface.playSpecialTrack 'music/special.mp3'
+  game.tick(10)
+  assertEqual(game.music.track, 'music/special.mp3', 'an event comes before listening')
+  assertEqual(Player.isListening(), false, 'and ends it')
+end
+
+testGoingBack()
+testListening()
 testSetSwitches()
 testBrokenFilesAreSkipped()
 testKeys()

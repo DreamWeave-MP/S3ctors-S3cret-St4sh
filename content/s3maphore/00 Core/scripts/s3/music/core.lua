@@ -37,6 +37,7 @@ local PlaylistModule = require 'scripts.s3.music.playlistRules'
 local PlaylistPriority = require 'doc.playlistPriority'
 local PlaylistState, updateCellMetadata, refreshObjectPresenceScope =
   require 'scripts.s3.music.playlistState'
+local Player = require 'scripts.s3.music.player'
 local PlaylistCatalog = require 'scripts.s3.music.playlistCatalog'
 local PlaylistEditor = require 'scripts.s3.music.playlistEditor'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
@@ -90,8 +91,7 @@ local GetMagicEffect = ActiveEffects.getEffect
 local lastSelectedSpell, lastStance = GetSelectedSpell(self), GetStance(self)
 local lastSpellSchool = lastSelectedSpell and Magic:getSpellSchool(lastSelectedSpell)
 
-local desiredPlaylist, resolverDirty, didTransition, waitingOnPresence, wasExterior =
-  nil, false, false, true, false
+local resolverDirty, didTransition, waitingOnPresence, wasExterior = false, false, true, false
 local journalDirty = false
 local presenceGeneration, playbackEpoch = 0, 0
 
@@ -136,6 +136,58 @@ local function requestPresence(oldCellId)
   waitingOnPresence = true
   SendGlobalEvent('S3maphoreUpdatePresence', { self.object, oldCellId, presenceGeneration })
 end
+
+-- The engine still starts a song that waits for another to fade out after the music was stopped. Only
+-- asking for a song that is none takes it back.
+local QuietParams = { fadeOut = 0.2 }
+
+---@return nil
+local function stopStream()
+  StreamMusic('', QuietParams)
+  StopMusic()
+end
+
+---Have a song of a playlist start, unless something changes before it does.
+---@param playlist S3maphorePlaylist
+---@return nil
+local function announceTrack(playlist)
+  clear(TrackChangeData)
+
+  TrackChangeData.fadeOut = PlaybackParams.fadeOut
+  TrackChangeData.cellId = self.cell.id
+  TrackChangeData.playbackEpoch = playbackEpoch
+  TrackChangeData.playlistId = playlist.id
+  TrackChangeData.trackName = MusicManager.currentTrack
+  TrackChangeData.reason = MusicManager.STATE.TrackChanged
+
+  SendEvent(self, 'S3maphoreTrackChanged', TrackChangeData)
+end
+
+Player.connect {
+  -- What was about to start does not, and silence is over.
+  interrupt = function()
+    playbackEpoch = playbackEpoch + 1
+    SilenceManager.time = 0
+    MusicManager.forceSkip = false
+    clearQueuedData()
+    StateMachine:transition 'update_playlist_state'
+  end,
+  resume = function()
+    MusicManager.forceSkip, resolverDirty = true, true
+    StreamMusic('', QuietParams)
+  end,
+  replay = function(song)
+    local playlist = MusicManager.registeredPlaylists[song.playlistId]
+    playbackEpoch = playbackEpoch + 1
+    SilenceManager.time = 0
+    MusicManager.forceSkip = false
+    MusicManager.currentPlaylist, MusicManager.currentTrack = playlist, song.trackName
+    PlaybackParams.fadeOut = playlist.fadeOut or MusicSettings.FadeOutDuration
+    announceTrack(playlist)
+    StateMachine:transition 'update_playlist_state'
+  end,
+  stream = function(track) StreamMusic(track, QuietParams) end,
+}
 
 StateMachine:state('update_playlist_state', function(dt)
   -- When sound is enabled, check silence before doing state work.
@@ -215,8 +267,8 @@ local function realResolvePlaylist()
     PlaylistSets.allows
   )
 
-  if newPlaylist == desiredPlaylist then return end
-  desiredPlaylist = newPlaylist
+  if newPlaylist == MusicManager.desiredPlaylist then return end
+  MusicManager.desiredPlaylist = newPlaylist
   resolverDirty = true
 end
 
@@ -296,15 +348,16 @@ StateMachine:state('init_player', function()
 
       if MusicSettings.MusicEnabled then
         if not waitingOnPresence then
-          desiredPlaylist, resolverDirty = nil, false
+          MusicManager.desiredPlaylist, resolverDirty = nil, false
           resolvePlaylist()
           StateMachine:transition 'update_playlist_state'
         end
       else
         StateMachine:jump 'idle'
 
+        Player.forget()
         if IsMusicPlaying() then
-          StopMusic()
+          stopStream()
 
           queuedEvent.data.reason = MusicManager.STATE.Disabled
           SendEvent(self, 'S3maphoreMusicStopped', queuedEvent.data)
@@ -312,7 +365,7 @@ StateMachine:state('init_player', function()
 
         MusicManager.currentPlaylist = nil
         MusicManager.currentTrack = nil
-        desiredPlaylist, resolverDirty = nil, false
+        MusicManager.desiredPlaylist, resolverDirty = nil, false
         playbackEpoch = playbackEpoch + 1
       end
     elseif
@@ -351,6 +404,11 @@ StateMachine:state('handle_playback', function()
     return
   end
 
+  if Player.isListening() then
+    if not IsMusicPlaying() then Player.advance() end
+    return
+  end
+
   if waitingOnPresence then return end
 
   local musicPlaying = IsMusicPlaying()
@@ -359,8 +417,8 @@ StateMachine:state('handle_playback', function()
   if resolverDirty then
     resolverDirty = false
 
-    if not desiredPlaylist then
-      if musicPlaying then StopMusic() end
+    if not MusicManager.desiredPlaylist then
+      if musicPlaying then stopStream() end
 
       MusicManager.currentPlaylist = nil
       MusicManager.currentTrack = nil
@@ -372,18 +430,21 @@ StateMachine:state('handle_playback', function()
     end
 
     if
-      desiredPlaylist ~= MusicManager.currentPlaylist
-      and TrackSelection.canSwitchPlaylist(MusicManager.currentPlaylist, desiredPlaylist)
+      MusicManager.desiredPlaylist ~= MusicManager.currentPlaylist
+      and TrackSelection.canSwitchPlaylist(
+        MusicManager.currentPlaylist,
+        MusicManager.desiredPlaylist
+      )
     then
       MusicManager.forceSkip = true
-    elseif desiredPlaylist ~= MusicManager.currentPlaylist and didTransition then
+    elseif MusicManager.desiredPlaylist ~= MusicManager.currentPlaylist and didTransition then
       local isExterior = PlaylistState.cellIsExterior
       local friendlyEnter = not PlaylistState.cellHasHostileActors
       local hostileEnter = PlaylistState.cellHasHostileActors
 
       local overworldCross = wasExterior
         and isExterior
-        and desiredPlaylist.priority
+        and MusicManager.desiredPlaylist.priority
           < (MusicManager.currentPlaylist and MusicManager.currentPlaylist.priority or 1000)
 
       if
@@ -410,13 +471,13 @@ StateMachine:state('handle_playback', function()
 
   MusicManager.forceSkip = false
 
-  local target = desiredPlaylist or MusicManager.currentPlaylist
+  local target = MusicManager.desiredPlaylist or MusicManager.currentPlaylist
   if not target then return end
 
   if MusicManager.finishedPlaylists[target] then
     MusicManager.finishedPlaylists[target] = nil
     target.active = false
-    desiredPlaylist = nil
+    MusicManager.desiredPlaylist = nil
     MusicManager.currentPlaylist = nil
     MusicManager.currentTrack = nil
     return resolvePlaylist()
@@ -430,16 +491,7 @@ StateMachine:state('handle_playback', function()
     PlaybackParams.fadeOut = target.fadeOut or MusicSettings.FadeOutDuration
   end
 
-  clear(TrackChangeData)
-
-  TrackChangeData.fadeOut = PlaybackParams.fadeOut
-  TrackChangeData.cellId = self.cell.id
-  TrackChangeData.playbackEpoch = playbackEpoch
-  TrackChangeData.playlistId = target.id
-  TrackChangeData.trackName = MusicManager.currentTrack
-  TrackChangeData.reason = MusicManager.STATE.TrackChanged
-
-  SendEvent(self, 'S3maphoreTrackChanged', TrackChangeData)
+  announceTrack(target)
 end)
 
 MusicManager.addTrackChangedHandler(
@@ -454,6 +506,7 @@ MusicManager.addTrackChangedHandler(
     PlaybackParams.fadeOut = eventData.fadeOut or MusicSettings.FadeOutDuration
     StreamMusic(eventData.trackName, PlaybackParams)
     MusicManager.setNowPlaying(eventData)
+    if eventData.reason == MusicManager.STATE.TrackChanged then Player.record(eventData) end
     MusicManager.updateBanner()
   end
 )
@@ -488,6 +541,11 @@ end
 Keys.on(Keys.Open, function()
   if PlaylistEditor.isVisible() and Keys.isTyping(Keys.Open) then return end
   PlaylistEditor.toggle()
+end)
+
+Keys.on(Keys.Previous, function()
+  if PlaylistEditor.isVisible() and Keys.isTyping(Keys.Previous) then return end
+  Player.previous()
 end)
 
 Keys.on(Keys.Skip, function()
@@ -590,7 +648,10 @@ local scriptInterface = {
       reportStalls(dt)
       CombatState.batchPoll(dt)
       StateMachine:tick(dt)
+      PlaylistEditor.update()
     end,
+
+    onControllerButtonPress = PlaylistEditor.onControllerButton,
 
     onSave = function()
       return {
@@ -617,7 +678,12 @@ local scriptInterface = {
       PlaylistEditor.refresh()
 
       local current = MusicManager.currentPlaylist
-      if MusicSettings.MusicEnabled and current and not PlaylistSets.allows(current.id) then
+      if
+        MusicSettings.MusicEnabled
+        and not Player.isListening()
+        and current
+        and not PlaylistSets.allows(current.id)
+      then
         MusicManager.skipTrack()
       end
     end,
@@ -650,6 +716,7 @@ local scriptInterface = {
       updateCellMetadata()
 
       if PlaylistLoader then return end
+      Player.stop()
 
       musicUtil.debugLog 'Requesting CellPresence update from PLAYER scope'
       requestPresence(oldCellId)
@@ -661,7 +728,7 @@ local scriptInterface = {
     end,
 
     S3maphoreSkipTrack = function()
-      if PlaylistLoader or not MusicSettings.MusicEnabled then return end
+      if PlaylistLoader or not MusicSettings.MusicEnabled or Player.next() then return end
 
       StateMachine:transition 'update_playlist_state'
       MusicManager.skipTrack()
@@ -755,6 +822,7 @@ local scriptInterface = {
         return
       end
 
+      Player.forget()
       MusicManager.callTrackChangedHandlers(eventData)
     end,
 

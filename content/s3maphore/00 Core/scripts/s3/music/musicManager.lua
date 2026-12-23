@@ -287,6 +287,9 @@ function MusicManager.skipTrack()
   if IsMusicPlaying() then StopMusic() end
 end
 
+--- Goes on to the next song at the start of the next frame, as the key to skip a song does.
+function MusicManager.requestSkip() SendEvent(gameSelf, 'S3maphoreSkipTrack') end
+
 --- Tells whether or not music playback is completely disabled
 ---@return boolean canPlayMusic
 function MusicManager.getEnabled() return MusicSettings.MusicEnabled end

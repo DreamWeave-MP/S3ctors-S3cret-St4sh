@@ -6,6 +6,8 @@
 local util = require 'openmw.util'
 local vfs = require 'openmw.vfs'
 
+local MusicSettings = require 'scripts.s3.music.musicSettings'
+local Player = require 'scripts.s3.music.player'
 local Text = require 'scripts.s3.music.text'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
@@ -17,8 +19,11 @@ local UtilVector2 = util.vector2
 local MusicFolder = 'music/'
 local IsTrack = require('scripts.s3.music.util').isTrack
 
-local ButtonsWidth = 222
-local ClearWidth, RowHeight, SearchHeight = 28, 20, 24
+local ButtonsWidth = 300
+-- What picking a song in the browser does.
+local PickModes = { Text 'PickAdds', Text 'PickPlays' }
+local ListenMode = 2
+local ClearWidth, PickWidth, RowHeight, SearchHeight = 28, 130, 20, 24
 
 ---@type string[]?
 local musicFiles
@@ -40,7 +45,10 @@ end
 return function(context)
   local session = context.session
 
-  local browsing = false
+  local browsing, pickMode = false, 1
+  -- Marks the song that plays in the list on screen. Replaced with every list.
+  ---@type fun()?
+  local markPlaying
   -- The buttons of the tracks that are built, for focus to follow a track that moves.
   local moveButtons = {}
   -- The list of files on screen. Its own callbacks must not hold it: that would keep every list
@@ -53,13 +61,19 @@ return function(context)
 
   ---@return nil
   function page.reset()
-    browsing, browserOffset, offset, query = false, 0, 0, ''
+    browsing, browserOffset, offset, query, pickMode = false, 0, 0, '', 1
+  end
+
+  ---Show which song plays now.
+  ---@return nil
+  function page.follow()
+    if markPlaying then markPlaying() end
   end
 
   ---@param open boolean
   ---@return nil
   local function browse(open)
-    browsing, browserOffset, query = open, 0, ''
+    browsing, browserOffset, query, pickMode = open, 0, '', 1
     context.rebuild()
   end
 
@@ -90,13 +104,30 @@ return function(context)
       end
     end
 
+    ---What is said beside a file.
+    ---@param index integer
+    ---@return string
+    local function mark(index)
+      if pickMode == ListenMode and files[index] == Player.current() then
+        return Text 'SongPlaying'
+      end
+      return used[StrLower(files[index])] and Text 'Added' or ''
+    end
+
     findUsed()
     for index = 1, #files do
       items[index] = {
         name = files[index],
         label = StrSub(files[index], #MusicFolder + 1),
-        secondary = used[StrLower(files[index])] and Text 'Added' or '',
+        secondary = mark(index),
       }
+    end
+
+    function markPlaying()
+      for index = 1, #files do
+        items[index].secondary = mark(index)
+      end
+      if fileRows then fileRows.refresh() end
     end
 
     local listHeight = size.y - Widgets.LineHeight - SearchHeight - 2 * Widgets.Gap
@@ -122,6 +153,11 @@ return function(context)
       ---@param index integer
       ---@return boolean
       onActivate = function(_, index)
+        if pickMode == ListenMode then
+          Player.listen(files, index)
+          return true
+        end
+
         local at = used[StrLower(files[index])]
         if at then
           TableRemove(tracks, at)
@@ -129,7 +165,7 @@ return function(context)
           TableInsert(tracks, files[index])
         end
         findUsed()
-        items[index].secondary = at and '' or Text 'Added'
+        items[index].secondary = mark(index)
         if fileRows then fileRows.refresh() end
         context.changed()
         return true
@@ -148,8 +184,25 @@ return function(context)
             label = Text 'Done',
             onActivate = function() browse(false) end,
           }),
+          ui.tabs {
+            name = 'pick',
+            items = PickModes,
+            selected = pickMode,
+            joined = true,
+            props = { size = UtilVector2(PickWidth, Widgets.LineHeight) },
+            ---@param index integer
+            ---@return nil
+            onSelect = function(index)
+              pickMode = index
+              context.rebuild()
+            end,
+          },
           ui.text {
-            text = Text(#files == 0 and 'NoMusicInstalled' or 'PromptChooseMusic'),
+            text = Text(
+              #files == 0 and 'NoMusicInstalled'
+                or pickMode == ListenMode and 'PromptListen'
+                or 'PromptChooseMusic'
+            ),
           },
         },
       }),
@@ -168,6 +221,9 @@ return function(context)
     local rows = {}
     ---@type fun(index: integer)
     local refill
+    -- The song that is marked as the one that plays.
+    ---@type integer?
+    local shownPlaying
 
     ---@param index integer
     ---@param by integer
@@ -194,6 +250,11 @@ return function(context)
       local missing = not vfs.fileExists(path)
       local label = StrFormat('%d. %s', index, path)
       if missing then label = Text('TrackMissing', { track = label }) end
+      local playing, playlistId = Player.current()
+      local isPlaying = playing == path and playlistId == session.id
+      local isListening = isPlaying and Player.isListening()
+      if isPlaying then shownPlaying = index end
+      local tone = missing and 'negative' or isPlaying and 'link' or nil
       local up = Widgets.action(scope, {
         name = 'up',
         label = Text 'MoveUp',
@@ -209,7 +270,18 @@ return function(context)
       moveButtons[index] = { up = up, down = down }
 
       return {
-        Widgets.clipped(scope, label, width - ButtonsWidth, missing and 'negative' or nil),
+        Widgets.clipped(scope, label, width - ButtonsWidth, tone),
+        Widgets.listen(scope, {
+          listening = isListening,
+          enabled = not missing and MusicSettings.MusicEnabled,
+          onActivate = function()
+            if isListening then
+              Player.stop()
+            else
+              Player.listen(tracks, index, session.id)
+            end
+          end,
+        }),
         up,
         down,
         Widgets.action(scope, {
@@ -255,6 +327,26 @@ return function(context)
     end
 
     moveButtons = {}
+    local wasEnabled = MusicSettings.MusicEnabled
+
+    function markPlaying()
+      local before = shownPlaying
+      shownPlaying = nil
+      if wasEnabled ~= MusicSettings.MusicEnabled then
+        wasEnabled = MusicSettings.MusicEnabled
+        for index = 1, #tracks do
+          refill(index)
+        end
+        return
+      end
+
+      if before then refill(before) end
+      local playing, playlistId = Player.current()
+      if playlistId ~= session.id then return end
+      for index = 1, #tracks do
+        if tracks[index] == playing and index ~= before then refill(index) end
+      end
+    end
 
     local trackList = ui.isolate(
       ---@param scope H3UI.Scope
@@ -300,6 +392,7 @@ return function(context)
   ---@param size openmw.util.Vector2
   ---@return openmw.ui.LayoutOrElement[]
   function page.build(ui, size)
+    markPlaying = nil
     if browsing then return buildBrowser(ui, size) end
     return buildTracks(ui, size)
   end

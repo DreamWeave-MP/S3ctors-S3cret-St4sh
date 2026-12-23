@@ -20,6 +20,8 @@ local Missing = 'Missing'
 local Categories = { 'Explore', 'Battle', 'Special', Missing }
 -- The search field and the button that clears it.
 local SearchHeight, ClearWidth = 24, 28
+-- What a button is wider than its label.
+local ButtonPadding = 24
 -- What a list item leaves above and below its text, and on either side of it.
 local ItemPadding = 2
 -- The room for what is said beside a name that has something said beside it.
@@ -150,7 +152,34 @@ return function(context)
       }
     end
 
-    local listHeight = size.y - 2 * Widgets.LineHeight - SearchHeight - 3 * Widgets.Gap
+    local newLabel = Text 'NewPlaylist'
+    local silentLabel = Text(showSilent and 'HideSilent' or 'ShowSilent', { count = silent })
+    local isWide = silent == 0
+      or Widgets.fits(
+        ui,
+        StrFormat('%s%s', newLabel, silentLabel),
+        size.x - 2 * ButtonPadding - Widgets.Gap
+      )
+    local footerHeight = isWide and Widgets.LineHeight or 2 * Widgets.LineHeight + Widgets.Gap
+    local listHeight = size.y - footerHeight - Widgets.LineHeight - SearchHeight - 3 * Widgets.Gap
+
+    local newButton = Widgets.action(ui, {
+      name = 'new',
+      label = newLabel,
+      enabled = Catalog.documentDiagnostic() == nil,
+      onActivate = context.startNew,
+    })
+    local silentButton = silent > 0
+        and Widgets.action(ui, {
+          name = 'silent',
+          label = silentLabel,
+          tone = 'muted',
+          onActivate = function()
+            showSilent = not showSilent
+            context.rebuildList()
+          end,
+        })
+      or nil
 
     local results = ui.searchableList {
       name = 'playlists',
@@ -203,24 +232,13 @@ return function(context)
       Widgets.line(ui, {
         name = 'new',
         width = size.x,
-        children = {
-          Widgets.action(ui, {
-            name = 'new',
-            label = Text 'NewPlaylist',
-            enabled = Catalog.documentDiagnostic() == nil,
-            onActivate = context.startNew,
-          }),
-          silent > 0 and Widgets.action(ui, {
-            name = 'silent',
-            label = Text(showSilent and 'HideSilent' or 'ShowSilent', { count = silent }),
-            tone = 'muted',
-            onActivate = function()
-              showSilent = not showSilent
-              context.rebuildList()
-            end,
-          }) or nil,
-        },
+        children = { newButton, isWide and silentButton or nil },
       }),
+      not isWide and Widgets.line(ui, {
+        name = 'more',
+        width = size.x,
+        children = { silentButton },
+      }) or nil,
     }
   end
 

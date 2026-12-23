@@ -108,6 +108,10 @@ local function bootCore(options)
       isMusicPlaying = function() return music.track ~= nil end,
       stopMusic = function() music.track = nil end,
       streamMusic = function(path)
+        if path == '' then
+          music.track = nil
+          return
+        end
         music.played[#music.played + 1] = path
         if options.plays then music.track = path end
       end,
@@ -134,7 +138,7 @@ local function bootCore(options)
     },
     ['openmw.input'] = {
       CONTROLLER_BUTTON = setmetatable({}, { __index = function(_, name) return name end }),
-      KEY = { A = 97, F6 = 6, F8 = 8 },
+      KEY = { A = 97, F6 = 6, F7 = 7, F8 = 8 },
       getKeyName = function(code) return code == 97 and 'A' or StrFormat('F%d', code) end,
       isKeyPressed = function(code) return held[code] == true end,
       isShiftPressed = function() return held.shift end,
@@ -208,8 +212,10 @@ local function bootCore(options)
     ['scripts.s3.music.playlistEditor'] = {
       init = noop,
       isVisible = function() return false end,
+      onControllerButton = noop,
       refresh = noop,
       toggle = noop,
+      update = noop,
     },
     ['scripts.s3.music.playlistRules'] = {
       rules = {},

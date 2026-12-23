@@ -5,13 +5,24 @@
 
 local input = require 'openmw.input'
 
----@type table<'Open'|'Skip', S3maphoreKeyTrigger>
+---@type table<'Open'|'Previous'|'Skip', S3maphoreKeyTrigger>
 return {
   Open = {
     key = 'S3maphoreOpenPlaylists',
     slots = {
       { id = 'S3maphoreOpenPlaylists.keyboard', name = 'OpenPlaylistsKey', default = input.KEY.F6 },
       { id = 'S3maphoreOpenPlaylists.controller', name = 'OpenPlaylistsButton' },
+    },
+  },
+  Previous = {
+    key = 'S3maphorePreviousSong',
+    slots = {
+      {
+        id = 'S3maphorePreviousSong.keyboard',
+        name = 'PreviousSongKey',
+        default = input.KEY.F7,
+      },
+      { id = 'S3maphorePreviousSong.controller', name = 'PreviousSongButton' },
     },
   },
   Skip = {

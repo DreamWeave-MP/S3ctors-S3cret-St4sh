@@ -6,13 +6,17 @@
 
 local Interfaces = require 'openmw.interfaces'
 local core = require 'openmw.core'
+local input = require 'openmw.input'
 local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local Dialog = require 'scripts.s3.music.playlistEditor.dialog'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local MusicSettings = require 'scripts.s3.music.musicSettings'
+local Player = require 'scripts.s3.music.player'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
+local RightNow = require 'scripts.s3.music.playlistEditor.rightNow'
 local Status = require 'scripts.s3.music.playlistEditor.status'
 local Text = require 'scripts.s3.music.text'
 local Tooltip = require 'scripts.s3.music.playlistEditor.tooltip'
@@ -20,12 +24,14 @@ local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 local makeAddons = require 'scripts.s3.music.playlistEditor.addons'
 local makeConditions = require 'scripts.s3.music.playlistEditor.conditions'
 local makeNewPlaylist = require 'scripts.s3.music.playlistEditor.newPlaylist'
+local makePlayerStrip = require 'scripts.s3.music.playlistEditor.playerStrip'
 local makePlaylistList = require 'scripts.s3.music.playlistEditor.playlistList'
 local makeProperties = require 'scripts.s3.music.playlistEditor.properties'
 local makeSession = require 'scripts.s3.music.playlistEditor.session'
 local makeTracks = require 'scripts.s3.music.playlistEditor.tracks'
 
-local MathFloor, MathMax, MathMin, TableConcat = math.floor, math.max, math.min, table.concat
+local MathFloor, MathMax, MathMin, StrFormat, TableConcat =
+  math.floor, math.max, math.min, string.format, table.concat
 
 local UiLayers, UtilClamp, UtilVector2 = ui.layers, util.clamp, util.vector2
 
@@ -34,9 +40,12 @@ local Gap, LineHeight = Widgets.Gap, Widgets.LineHeight
 
 -- What the window's frame, caption and padding take from its size.
 local ChromeWidth, ChromeHeight = 32, 52
-local LargestSize, SmallestSize = UtilVector2(1100, 760), UtilVector2(720, 400)
--- The title, whether it plays over two lines, the buttons, a note and the tabs.
-local HeaderHeight = 6 * LineHeight + 4 * Gap
+local LargestSize, SmallestSize = UtilVector2(1100, 820), UtilVector2(760, 480)
+-- When the open playlist plays, and whether it does now, over so many lines.
+local StatusLines = 4
+-- The title, the buttons, a note and the tabs, which are around that.
+local HeaderHeight = 4 * LineHeight + 4 * Gap
+local SmallestBody = 4 * LineHeight
 -- How many lines of music files the Share page shows before they have to be scrolled.
 local LongestMusicList = 8
 
@@ -59,7 +68,7 @@ local rootScope
 local surface
 ---@type openmw.ui.Layout
 local panes
----@type table<'body'|'header'|'list', S3maphorePlaylistEditorPane>
+---@type table<'body'|'header'|'list'|'player', S3maphorePlaylistEditorPane>
 local pane = {}
 
 -- Where the player left the window, for the next time it opens.
@@ -91,6 +100,7 @@ local context = {
 
 local addons = makeAddons(context)
 local playlistList = makePlaylistList(context)
+local strip = makePlayerStrip()
 ---@type S3maphorePlaylistEditorPage[]
 local pages = { makeConditions(context), makeTracks(context), makeProperties(context) }
 ---@type S3maphorePlaylistEditorNewPage
@@ -172,6 +182,15 @@ local function setInTheWay()
   return not PlaylistSets.allows(session.id) and playlistSet(session.id) or nil
 end
 
+---When the open playlist plays, and whether it does at this moment.
+---@return string text
+---@return boolean plays
+local function describeStatus()
+  local status, plays = Status.describe(session, setInTheWay())
+  local now = RightNow.describe(session, plays)
+  return now and StrFormat('%s\n%s', status, now) or status, plays
+end
+
 ---@return nil
 function context.rebuild()
   session.clearInvalid()
@@ -189,7 +208,7 @@ function context.changed()
   if
     session.dirty() ~= shownDirty
     or session.problem() ~= shownProblem
-    or session.working and Status.describe(session, setInTheWay()) ~= shownStatus
+    or session.working and describeStatus() ~= shownStatus
   then
     rebuildHeader()
   end
@@ -394,6 +413,18 @@ local function buildList(scope, size)
   return children
 end
 
+---Listen to the open playlist, or stop if that is what plays.
+---@return nil
+local function listenToOpen()
+  if not session.working then return end
+  local listening = Player.listening()
+  if listening and listening.playlistId == session.id then
+    Player.stop()
+  else
+    Player.listen(session.working.properties.tracks, 1, session.id)
+  end
+end
+
 ---@param scope H3UI.Scope
 ---@param size openmw.util.Vector2
 ---@return openmw.ui.LayoutOrElement[]
@@ -429,9 +460,10 @@ local function buildHeader(scope, size)
   local problem = failure or shownProblem
   local note =
     Text(shownDirty and 'NoteUnsaved' or session.canRevert() and 'NoteSaved' or 'NoteUnchanged')
-  local set = setInTheWay()
+  local set = playlistSet(session.id)
   local plays
-  shownStatus, plays = Status.describe(session, set)
+  shownStatus, plays = describeStatus()
+  local isListening = Player.listening() ~= nil and Player.listening().playlistId == session.id
 
   return {
     title,
@@ -442,7 +474,7 @@ local function buildHeader(scope, size)
       props = {
         autoSize = false,
         multiline = true,
-        size = UtilVector2(size.x, 2 * LineHeight),
+        size = UtilVector2(size.x, StatusLines * Widgets.textSize(scope)),
         textAlignH = ui.ALIGNMENT.Center,
         wordWrap = true,
       },
@@ -466,11 +498,14 @@ local function buildHeader(scope, size)
         enabled = not shownProblem,
         onActivate = export,
       }),
-      scope.toggle {
+      Widgets.listen(scope, {
+        listening = isListening,
+        enabled = MusicSettings.MusicEnabled and #working.properties.tracks > 0,
+        onActivate = listenToOpen,
+      }),
+      Widgets.switch(scope, {
         name = 'active',
         label = Text 'SwitchPlaylist',
-        onLabel = Text 'Status_On',
-        offLabel = Text 'Status_Off',
         value = working.properties.active ~= false,
         ---@param value boolean
         ---@return nil
@@ -479,7 +514,7 @@ local function buildHeader(scope, size)
           context.changed()
           if mode == 'export' then export() end
         end,
-      },
+      }),
     }),
     -- On a line of its own, so the buttons stay where they are when it comes and goes.
     line('note', {
@@ -601,31 +636,48 @@ end
 ---@return nil
 local function buildPanes(scope, size)
   local previous = pane
-  local width, height = size.x - ChromeWidth, size.y - ChromeHeight
+  local width = size.x - ChromeWidth
+  local height = size.y - ChromeHeight - strip.Height - Gap
+  local headerHeight = HeaderHeight + StatusLines * Widgets.textSize(scope)
+  -- On a screen too small for it all, the page goes over the edge.
+  local bodyHeight = MathMax(height - headerHeight - 2 * Gap - 1, SmallestBody)
   local listWidth = UtilClamp(MathFloor(width * 0.32), 220, 340)
   local pageWidth = width - listWidth - 2 * Gap - 1
 
   pane = {}
+  pane.player = makePane(
+    scope,
+    'top',
+    UtilVector2(width, strip.Height),
+    function(paneScope, paneSize) return { strip.build(paneScope, paneSize) } end
+  )
   pane.list = makePane(scope, 'list', UtilVector2(listWidth, height), buildList)
-  pane.header = makePane(scope, 'header', UtilVector2(pageWidth, HeaderHeight), buildHeader)
-  pane.body =
-    makePane(scope, 'body', UtilVector2(pageWidth, height - HeaderHeight - 2 * Gap - 1), buildBody)
+  pane.header = makePane(scope, 'header', UtilVector2(pageWidth, headerHeight), buildHeader)
+  pane.body = makePane(scope, 'body', UtilVector2(pageWidth, bodyHeight), buildBody)
 
   scope.setChildren(panes, {
-    pane.list.element,
-    scope.divider { orientation = 'vertical', length = height },
-    scope.column {
-      name = 'editor',
+    pane.player.element,
+    scope.row {
+      name = 'halves',
       gap = Gap,
       children = {
-        pane.header.element,
-        scope.divider { orientation = 'horizontal', length = pageWidth },
-        pane.body.element,
+        pane.list.element,
+        scope.divider { orientation = 'vertical', length = height },
+        scope.column {
+          name = 'editor',
+          gap = Gap,
+          children = {
+            pane.header.element,
+            scope.divider { orientation = 'horizontal', length = pageWidth },
+            pane.body.element,
+          },
+        },
       },
     },
   })
 
   if previous.list then
+    previous.player.destroy()
     previous.list.destroy()
     previous.header.destroy()
     previous.body.destroy()
@@ -639,6 +691,7 @@ local function unmount()
   if rootScope then rootScope.destroy() end
   if element then element:destroy() end
   element, rootScope, surface, pane = nil, nil, nil, {}
+  strip.close()
 end
 
 ---Leave whatever is open inside the window.
@@ -686,7 +739,7 @@ local function mount()
   local scope = base.child { element = function() return element end }
   rootScope = base
 
-  panes = scope.row { name = 'panes', gap = Gap, children = {} }
+  panes = scope.column { name = 'panes', gap = Gap, children = {} }
 
   local resized = false
   ---@return nil
@@ -751,6 +804,30 @@ function PlaylistEditor.refresh()
   end
 end
 
+---Follow the music. Called every frame.
+---@return nil
+function PlaylistEditor.update()
+  if not element or not strip.update() then return end
+  for index = 1, #pages do
+    if pages[index].follow then pages[index].follow() end
+  end
+  if view ~= AddonsView then rebuildHeader() end
+end
+
+---The buttons of a controller that work a music player.
+---@param button integer
+---@return nil
+function PlaylistEditor.onControllerButton(button)
+  if not element or Dialog.isOpen() then return end
+  if button == input.CONTROLLER_BUTTON.LeftShoulder then
+    Player.previous()
+  elseif button == input.CONTROLLER_BUTTON.RightShoulder then
+    MusicManager.requestSkip()
+  elseif button == input.CONTROLLER_BUTTON.Y and view ~= AddonsView then
+    listenToOpen()
+  end
+end
+
 ---@return nil
 local function enterMode() Interfaces.UI.setMode(Interfaces.UI.MODE.Interface, { windows = {} }) end
 
@@ -775,6 +852,7 @@ local function close()
   if not element then return end
 
   unmount()
+  Player.stop()
   mode, exported, failure = nil, nil, nil
   core.sendGlobalEvent 'S3maphorePlaylistEditorClosed'
   Interfaces.UI.removeMode(Interfaces.UI.MODE.Interface)

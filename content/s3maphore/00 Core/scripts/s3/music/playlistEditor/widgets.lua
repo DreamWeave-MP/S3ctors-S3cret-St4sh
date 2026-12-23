@@ -6,8 +6,10 @@
 local openmwUi = require 'openmw.ui'
 local util = require 'openmw.util'
 
-local MathCeil, MathMax, StrByte, StrGmatch, TableRemove, ToNumber =
-  math.ceil, math.max, string.byte, string.gmatch, table.remove, tonumber
+local Text = require 'scripts.s3.music.text'
+
+local MathCeil, MathMax, StrByte, StrFormat, StrGmatch, TableRemove, ToNumber =
+  math.ceil, math.max, string.byte, string.format, string.gmatch, table.remove, tonumber
 
 local UiAlignment, UtilVector2 = openmwUi.ALIGNMENT, util.vector2
 
@@ -146,6 +148,32 @@ end
 ---@return number
 function Widgets.textSize(ui) return ui.text({ text = '' }).props.textSize end
 
+---Whether a text fits on one line.
+---@param ui H3UI.Scope
+---@param text string
+---@param width number
+---@return boolean
+function Widgets.fits(ui, text, width)
+  return MathCeil(widthOf(text) * Widgets.textSize(ui) / 100) <= width
+end
+
+---Gives a button the width of the longest label it can have, so that what is beside it stays put when
+---the label changes.
+---@param ui H3UI.Scope
+---@param labels string[]
+---@return table labelProps
+function Widgets.widestLabel(ui, labels)
+  local widest, textSize = 0, Widgets.textSize(ui)
+  for index = 1, #labels do
+    widest = MathMax(widest, widthOf(labels[index]))
+  end
+  return {
+    autoSize = false,
+    size = UtilVector2(MathCeil(widest * textSize / 100) + 4, textSize),
+    textAlignH = UiAlignment.Center,
+  }
+end
+
 ---A value between two arrows, which go round at the ends. The value has the width of the longest, so
 ---the arrows stay where they are.
 ---@param ui H3UI.Scope
@@ -200,6 +228,10 @@ function Widgets.sheet(ui, size)
   ---The width a line has here.
   ---@return number
   function sheet.width() return width end
+
+  ---How far down the next thing goes.
+  ---@return number
+  function sheet.bottom() return started and bottom + gap or bottom end
 
   ---A centered line is centered on the page, not on what the scroll bar leaves of it.
   ---@param name string
@@ -356,16 +388,52 @@ function Widgets.centeredText(ui, text, width)
   }
 end
 
+---A button that starts listening to something, or stops it.
+---@param ui H3UI.Scope
+---@param options S3maphorePlaylistEditorListenOptions
+---@return openmw.ui.Layout
+function Widgets.listen(ui, options)
+  return Widgets.action(ui, {
+    name = 'listen',
+    label = Text(options.listening and 'StopListening' or 'Listen'),
+    labels = { Text 'Listen', Text 'StopListening' },
+    enabled = options.enabled,
+    onActivate = options.onActivate,
+  })
+end
+
+---A switch for what is on or off, as wide as the longer of the two.
+---@param ui H3UI.Scope
+---@param options S3maphorePlaylistEditorSwitchOptions
+---@return openmw.ui.Layout
+function Widgets.switch(ui, options)
+  local on, off = Text 'Status_On', Text 'Status_Off'
+  return ui.toggle {
+    name = options.name,
+    label = options.label,
+    labelProps = Widgets.widestLabel(ui, {
+      StrFormat('%s: %s', options.label, on),
+      StrFormat('%s: %s', options.label, off),
+    }),
+    onLabel = on,
+    offLabel = off,
+    value = options.value,
+    onChange = options.onChange,
+  }
+end
+
 ---A small button. One that is not enabled is dimmed, does nothing and is passed over by focus.
 ---@param ui H3UI.Scope
 ---@param options S3maphorePlaylistEditorActionOptions
 ---@return openmw.ui.Layout
 function Widgets.action(ui, options)
   local enabled = options.enabled ~= false
+  local labelProps = options.labels and Widgets.widestLabel(ui, options.labels) or {}
+  if not enabled then labelProps.alpha = 0.4 end
   return ui.button {
     name = options.name,
     label = options.label,
-    labelProps = not enabled and { alpha = 0.4 } or nil,
+    labelProps = labelProps,
     tone = enabled and options.tone or not enabled and 'muted' or nil,
     disabled = not enabled,
     ---@return boolean

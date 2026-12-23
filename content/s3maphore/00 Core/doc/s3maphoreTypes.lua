@@ -223,8 +223,23 @@ tes3 = tes3
 ---@class S3maphorePlaylistEditorPage
 ---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
 ---@field cancel fun(): boolean Closes what is open on the page. False when nothing is.
+---@field follow fun()? Shows which song plays now.
 ---@field reset fun() Forgets where the player was, for another playlist.
 ---@field start fun()? Opens the page on what there is to do first.
+
+---@class S3maphorePlaylistEditorStripState
+---@field desired S3maphorePlaylist?
+---@field enabled boolean?
+---@field listening boolean?
+---@field playlistId string?
+---@field quiet integer?
+---@field track string?
+
+---@class S3maphorePlaylistEditorStrip
+---@field Height number
+---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.Layout
+---@field close fun()
+---@field update fun(): boolean Shows what changed. True when that was more than a countdown.
 
 ---@class S3maphorePlaylistEditorNewPage
 ---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
@@ -272,6 +287,17 @@ tes3 = tes3
 ---@field onSelect fun(index: integer)
 ---@field selected integer
 
+---@class S3maphorePlaylistEditorListenOptions
+---@field enabled boolean
+---@field listening boolean Whether it is what is listened to already.
+---@field onActivate fun()
+
+---@class S3maphorePlaylistEditorSwitchOptions
+---@field label string
+---@field name string
+---@field onChange fun(value: boolean)
+---@field value boolean
+
 ---@class S3maphorePlaylistEditorCopyTextOptions
 ---@field name string
 ---@field text string
@@ -288,6 +314,7 @@ tes3 = tes3
 
 ---@class S3maphorePlaylistEditorSheet
 ---@field build fun(options: S3maphorePlaylistEditorSheetOptions): openmw.ui.Layout
+---@field bottom fun(): number How far down the next thing goes.
 ---@field close fun() Ends the card opened last.
 ---@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean, height?: number)
 ---@field open fun(indent?: number, lineGap?: number) Starts a card around what comes next.
@@ -319,6 +346,7 @@ tes3 = tes3
 ---@class S3maphorePlaylistEditorActionOptions
 ---@field enabled boolean?
 ---@field label string
+---@field labels string[]? Every label it can have. It is as wide as the longest needs.
 ---@field name string
 ---@field onActivate fun()
 ---@field tone string?
@@ -351,10 +379,12 @@ tes3 = tes3
 ---@field STATE_FLAGS StateChangedFlags
 ---@field currentPlaylist S3maphorePlaylist?
 ---@field currentTrack string?
+---@field desiredPlaylist S3maphorePlaylist? What the playlists are to play next, or go on playing.
 ---@field finishedPlaylists table<S3maphorePlaylist, boolean> Playlists that played their one track and are off until the next load.
 ---@field forceSkip boolean
 ---@field getNowPlaying fun(): S3maphoreNowPlaying
 ---@field setNowPlaying fun(eventData: S3maphorePlaybackChangeEventData)
+---@field requestSkip fun()
 ---@field playlistMetadata S3maphoreMusicMetadataRegistry
 ---@field playlistTracksOrder table<string, string[]>
 ---@field registrationOrder integer
@@ -502,6 +532,24 @@ tes3 = tes3
 ---@class S3maphorePlaylistExclusions
 ---@field playlists string[]? list of subdirectories to ignore when constructing a playlist. the `music/` prefix is inferred, so this field works the same way as playlist IDs.
 ---@field tracks string[]? explicit list of tracks to ignore when constructing a playlist. the `music/` prefix is inferred, so this field works the same way as playlist IDs.
+
+---A song that played by itself.
+---@class S3maphorePlayedSong
+---@field playlistId string
+---@field trackName string
+
+---What the player chose to listen to, which would not play by itself.
+---@class S3maphoreListening
+---@field index integer Which of the tracks plays.
+---@field playlistId string? The playlist they are from.
+---@field tracks string[]
+
+---What the core lets the player's buttons do.
+---@class S3maphorePlayerControls
+---@field interrupt fun() Whatever was about to play does not.
+---@field replay fun(song: S3maphorePlayedSong)
+---@field resume fun() The playlists pick what plays again.
+---@field stream fun(track: string) Plays a song at once.
 
 ---@class S3maphoreNowPlaying
 ---@field playlistId string?
