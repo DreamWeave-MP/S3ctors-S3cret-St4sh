@@ -214,7 +214,10 @@ assertError(function() Ranges { Mood = 'three' } end, '"Mood" must be a number')
 assertError(function() Ranges { Mood = true } end, '"Mood" must be a number')
 assertError(function() Ranges { Mood = { mim = 3 } } end, 'not "mim"')
 assertError(function() Ranges { Mood = { min = 5, max = 3 } } end, 'above its max')
-assertError(function() Ranges { 'Mood' } end, 'must be a number')
+assertError(function() Ranges { Mood = { min = '3' } } end, 'The min of "Mood" must be a number')
+assertError(function() Ranges { 'Mood' } end, 'such as { ["Mood"] = 1 }')
+assertError(function() Ranges { 3, Mood = 4 } end, 'Each name needs its number')
+assertError(function() Ranges('Mood', 3) end, 'such as { Name = 1 }')
 
 -- What a playlist file writes with When is the same tree, in whichever way its names are listed.
 local When = require 'scripts.s3.music.playlistConditions.when'
