@@ -1904,6 +1904,7 @@
 ---@field controlStates fun(): openmw.ui.Layout
 ---@field create fun(options?: H3ComponentTest.Options): openmw.ui.Element
 ---@field createDemo fun(name: H3ComponentTest.DemoName, options?: H3ComponentTest.Options): openmw.ui.Element
+---@field exportDemo fun(name: H3ComponentTest.DemoName): string Shows a demo and returns it in the resolved layout format, as JSON.
 ---@field destroy fun(): boolean
 ---@field eventComposition fun(): openmw.ui.Layout
 ---@field inventoryPanel fun(invalidate?: fun(), rebuild?: fun(), state?: table): openmw.ui.Layout

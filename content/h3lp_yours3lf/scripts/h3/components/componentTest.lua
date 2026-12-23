@@ -322,6 +322,13 @@ local function create(options)
   return createDemo(demoNames[currentDemoIndex], options)
 end
 
+---Show a demo and write it down in the resolved layout format, as JSON.
+---@param name H3ComponentTest.DemoName
+---@return string
+local function exportDemo(name)
+  return H3UI.encodeLayout(H3UI.exportLayout(createDemo(name, { replace = true })))
+end
+
 ---@return nil
 local function cycleDemo()
   currentDemoIndex = currentDemoIndex % #demoNames + 1
@@ -359,6 +366,7 @@ local interface = {
   makeLayout = makeLayout,
   create = create,
   createDemo = createDemo,
+  exportDemo = exportDemo,
   destroy = destroy,
   toggle = toggle,
   isOpen = isOpen,
