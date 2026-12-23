@@ -816,7 +816,7 @@
 ---@field layout openmw.ui.Layout
 ---@field record H3UI.FocusRecord
 
----@alias H3UI.FocusIntent 'up'|'down'|'left'|'right'|'activate'|'cancel'
+---@alias H3UI.FocusIntent 'up'|'down'|'left'|'right'|'activate'|'cancel'|'use'|'remove'
 
 ---@class H3UI.FocusManager
 ---@field close fun(surface: H3UI.FocusSurface)
@@ -830,7 +830,7 @@
 ---@field intent fun(surface: H3UI.FocusSurface, intent: H3UI.FocusIntent): boolean
 ---@field navigate fun(surface: H3UI.FocusSurface, direction: 'up'|'down'|'left'|'right'): boolean
 ---@field refresh fun(surface: H3UI.FocusSurface)
----@field surface fun(root: (fun(): openmw.ui.Layout?), onCancel?: fun()): H3UI.FocusSurface
+---@field surface fun(root: (fun(): openmw.ui.Layout?), onCancel?: fun(), onIntent?: fun(intent: 'use'|'remove'): boolean?): H3UI.FocusSurface
 ---@field touch fun()
 
 ---@class H3UI.FocusRowRequest
@@ -843,12 +843,14 @@
 ---@class H3UI.FocusSurface
 ---@field held { layout?: openmw.ui.Layout } Weak, so a replaced layout is not kept alive.
 ---@field onCancel? fun(): nil
+---@field onIntent? fun(intent: 'use'|'remove'): boolean?
 ---@field path? (string|integer)[]
 ---@field root fun(): openmw.ui.Layout?
 ---@field row? { rows: H3UI.FocusRows, index: integer, depth: integer } The innermost scrolling row that leads to the focused control.
 
 ---@class H3UI.FocusSurfaceOptions
 ---@field onCancel? fun(): nil Runs when Cancel reaches the surface and the focused control did not use it.
+---@field onIntent? fun(intent: 'use'|'remove'): boolean? Runs when Use or Remove reaches the surface and the focused control did not use it. Returns whether it did anything.
 
 ---@class H3UI.Surface
 ---@field close fun() Stops receiving intents; the surface opened before this one receives them again.
@@ -1053,7 +1055,9 @@
 ---@field Cancel 'H3UI.Cancel'
 ---@field Down 'H3UI.NavigateDown'
 ---@field Left 'H3UI.NavigateLeft'
+---@field Remove 'H3UI.Remove'
 ---@field Right 'H3UI.NavigateRight'
+---@field Use 'H3UI.Use'
 ---@field Up 'H3UI.NavigateUp'
 
 ---@class H3UI.ItemGridOptions

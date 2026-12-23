@@ -14,7 +14,9 @@ local Intent = {
   Cancel = 'H3UI.Cancel',
   Down = 'H3UI.NavigateDown',
   Left = 'H3UI.NavigateLeft',
+  Remove = 'H3UI.Remove',
   Right = 'H3UI.NavigateRight',
+  Use = 'H3UI.Use',
   Up = 'H3UI.NavigateUp',
 }
 
@@ -39,7 +41,9 @@ local FocusIntents = {
   [Intent.Cancel] = 'cancel',
   [Intent.Down] = 'down',
   [Intent.Left] = 'left',
+  [Intent.Remove] = 'remove',
   [Intent.Right] = 'right',
+  [Intent.Use] = 'use',
   [Intent.Up] = 'up',
 }
 
@@ -151,6 +155,22 @@ registerBooleanAction(
   'cancel',
   input.KEY.Backspace,
   input.CONTROLLER_BUTTON.B
+)
+registerBooleanAction(
+  Intent.Use,
+  'H3UIInputUseName',
+  'H3UIInputUseDescription',
+  'use',
+  input.KEY.Space,
+  input.CONTROLLER_BUTTON.X
+)
+registerBooleanAction(
+  Intent.Remove,
+  'H3UIInputRemoveName',
+  'H3UIInputRemoveDescription',
+  'remove',
+  input.KEY.Delete,
+  input.CONTROLLER_BUTTON.Y
 )
 
 ---@return H3UI.InputActionDefinition[]

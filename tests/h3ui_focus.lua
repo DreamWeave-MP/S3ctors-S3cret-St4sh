@@ -195,9 +195,9 @@ local function newWorld()
   end
 
   -- A surface over a root that can be swapped, as an Element's layout is on a redraw.
-  function world.surface(root, onCancel)
+  function world.surface(root, onCancel, onIntent)
     local holder = { root = root }
-    local surface = world.manager.surface(function() return holder.root end, onCancel)
+    local surface = world.manager.surface(function() return holder.root end, onCancel, onIntent)
     world.manager.open(surface)
     return surface, holder
   end
@@ -545,6 +545,19 @@ local function testActivateAndCancel()
   local guarded = world.surface(world.column { greedy }, function() cancelled = cancelled + 1 end)
   world.go(guarded, 'down', 'cancel')
   assertEqual(cancelled, 2, 'a control that uses Cancel keeps it from the surface')
+
+  -- Use and Remove go the same way, to a handler of their own.
+  assertEqual(world.go(plain, 'use'), false, 'a surface without onIntent leaves Use unused')
+  local heard, eager = {}, world.button 'eager'
+  intents.set(eager, function(intent) return intent == 'use' end)
+  local listening = world.surface(world.column { eager }, nil, function(intent)
+    heard[#heard + 1] = intent
+    return intent == 'remove'
+  end)
+  assertEqual(world.go(listening, 'use'), false, 'the surface says whether it used one')
+  assertEqual(world.go(listening, 'remove'), true, 'and is asked with nothing focused')
+  world.go(listening, 'down', 'use')
+  assertEqual(#heard, 2, 'a control that uses Use keeps it from the surface')
 end
 
 local function testControlsUseTheirOwnIntents()

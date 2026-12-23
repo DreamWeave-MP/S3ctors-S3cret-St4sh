@@ -11,7 +11,18 @@ local events = {}
 
 local function record(event) events[#events + 1] = event end
 
-local KEY = { A = 4, Backspace = 42, D = 7, Enter = 40, Escape = 41, S = 22, W = 26, X = 27 }
+local KEY = {
+  A = 4,
+  Backspace = 42,
+  D = 7,
+  Delete = 76,
+  Enter = 40,
+  Escape = 41,
+  S = 22,
+  Space = 44,
+  W = 26,
+  X = 27,
+}
 local KeyNames =
   { [4] = 'A', [7] = 'D', [22] = 'S', [26] = 'W', [27] = 'X', [40] = 'Enter', [41] = 'Escape' }
 
@@ -156,6 +167,8 @@ local ExpectedDefinitions = {
   { key = Intent.Right, keyboard = KEY.D, controller = CONTROLLER_BUTTON.DPadRight },
   { key = Intent.Activate, keyboard = KEY.Enter, controller = CONTROLLER_BUTTON.A },
   { key = Intent.Cancel, keyboard = KEY.Backspace, controller = CONTROLLER_BUTTON.B },
+  { key = Intent.Use, keyboard = KEY.Space, controller = CONTROLLER_BUTTON.X },
+  { key = Intent.Remove, keyboard = KEY.Delete, controller = CONTROLLER_BUTTON.Y },
 }
 
 local function keyPress(code)
@@ -210,6 +223,8 @@ local function testDefinitions()
   assert(Intent.Right == 'H3UI.NavigateRight')
   assert(Intent.Activate == 'H3UI.Activate')
   assert(Intent.Cancel == 'H3UI.Cancel')
+  assert(Intent.Use == 'H3UI.Use')
+  assert(Intent.Remove == 'H3UI.Remove')
 
   assert(#definitions == #ExpectedDefinitions)
   for index = 1, #definitions do
@@ -421,6 +436,8 @@ local function testIntentsBeforeThePageUseDefaults()
   assert(H3Input.intentFor('keyboard', KEY.D) == 'right')
   assert(H3Input.intentFor('keyboard', KEY.Enter) == 'activate')
   assert(H3Input.intentFor('keyboard', KEY.Backspace) == 'cancel')
+  assert(H3Input.intentFor('keyboard', KEY.Space) == 'use')
+  assert(H3Input.intentFor('keyboard', KEY.Delete) == 'remove')
   assert(H3Input.intentFor('controller', CONTROLLER_BUTTON.DPadUp) == 'up')
   assert(H3Input.intentFor('controller', CONTROLLER_BUTTON.A) == 'activate')
   assert(H3Input.intentFor('controller', CONTROLLER_BUTTON.B) == 'cancel')

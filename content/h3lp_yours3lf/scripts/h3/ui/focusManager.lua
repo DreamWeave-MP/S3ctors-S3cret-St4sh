@@ -12,7 +12,7 @@ local Assert, SetMetatable, TableRemove, Type = assert, setmetatable, table.remo
 local WeakValues = { __mode = 'v' }
 
 local Directions = { up = true, down = true, left = true, right = true }
-local Others = { activate = true, cancel = true }
+local Others = { activate = true, cancel = true, remove = true, use = true }
 
 -- A row asked for may hold nothing that takes focus; this bounds how many rows a single move will
 -- build while looking for one that does.
@@ -361,7 +361,7 @@ local function new(registry)
   function manager.intent(surface, intent)
     Assert(
       Directions[intent] or Others[intent],
-      'H3 UI intent must be up, down, left, right, activate or cancel'
+      'H3 UI intent must be up, down, left, right, activate, cancel, use or remove'
     )
 
     local entries = recall(surface)
@@ -415,20 +415,34 @@ local function new(registry)
       surface.onCancel()
       return true
     end
+    if (intent == 'use' or intent == 'remove') and surface.onIntent then
+      ---@cast intent 'use'|'remove'
+      return surface.onIntent(intent) == true
+    end
 
     return false
   end
 
   ---@param root fun(): openmw.ui.Layout?
   ---@param onCancel? fun(): nil
+  ---@param onIntent? fun(intent: 'use'|'remove'): boolean?
   ---@return H3UI.FocusSurface
-  function manager.surface(root, onCancel)
+  function manager.surface(root, onCancel, onIntent)
     Assert(Type(root) == 'function', 'H3 UI focus surface requires a root function')
     Assert(
       onCancel == nil or Type(onCancel) == 'function',
       'H3 UI surface onCancel must be a function'
     )
-    return { root = root, onCancel = onCancel, held = SetMetatable({}, WeakValues) }
+    Assert(
+      onIntent == nil or Type(onIntent) == 'function',
+      'H3 UI surface onIntent must be a function'
+    )
+    return {
+      root = root,
+      onCancel = onCancel,
+      onIntent = onIntent,
+      held = SetMetatable({}, WeakValues),
+    }
   end
 
   return manager

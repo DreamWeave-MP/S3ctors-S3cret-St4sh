@@ -178,7 +178,7 @@ local function new(
     local surface = focusManager.surface(function()
       local element = options.element()
       return element and element.layout or nil
-    end, surfaceOptions and surfaceOptions.onCancel)
+    end, surfaceOptions and surfaceOptions.onCancel, surfaceOptions and surfaceOptions.onIntent)
 
     ownSurfaces[#ownSurfaces + 1] = surface
     focusManager.open(surface)
