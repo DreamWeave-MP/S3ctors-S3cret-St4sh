@@ -40,12 +40,25 @@ end
 ---@return S3maphorePlaylist?
 function Borrowing.lender(playlistId)
   local playlist = MusicManager.registeredPlaylists[playlistId]
-  if not playlist or not playlist.active or not PlaylistSets.allows(playlistId) then return end
+  if
+    not playlist
+    or playlist.trigger
+    or playlist.silent
+    or not playlist.active
+    or not PlaylistSets.allows(playlistId)
+  then
+    return
+  end
   return Borrowing.firstWithSongs(playlist)
 end
 
 ---@param playlist S3maphorePlaylist
 ---@return boolean
 function Borrowing.hasSongs(playlist) return Borrowing.firstWithSongs(playlist) ~= nil end
+
+---Whether a playlist does what it is there for: it plays songs, or keeps the music quiet on purpose.
+---@param playlist S3maphorePlaylist
+---@return boolean
+function Borrowing.canPlay(playlist) return playlist.silent == true or Borrowing.hasSongs(playlist) end
 
 return Borrowing

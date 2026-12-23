@@ -341,6 +341,26 @@ local function testPlaylistsWithoutAFile()
 end
 
 ---@return nil
+local function testEveryHourCounts()
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = Explore,
+      ['playlists/b.lua'] = [=[return { { id = 'Night', priority = 400,
+        tracks = { 'music/night.mp3' },
+        isValidCallback = function() return require('openmw.core').getGameTime() >= 20 * 3600 end } }]=],
+    },
+  }
+  game.clock.hour = 19
+  game.start()
+  game.tick(10)
+  assertEqual(game.music.track, 'music/explore.mp3', 'not yet')
+  game.clock.hour = 20
+  game.tick(10)
+  assertEqual(game.music.track, 'music/night.mp3', 'also at an hour that ends no part of the day')
+end
+
+---@return nil
 local function testStateWatchers()
   local switches = { near = false }
   package.loaded['test.switches'] = switches
@@ -656,6 +676,7 @@ testBorrowingEverySong()
 testBorrowedSongIsLeftAlone()
 testMissingLenderIsReported()
 testPlaylistsWithoutAFile()
+testEveryHourCounts()
 testStateWatchers()
 testBannerNamesEverything()
 testMusicFolderIsImplied()

@@ -7,6 +7,7 @@ local util = require 'openmw.util'
 
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local StingerFields = require 'scripts.s3.music.playlistEditor.stingerFields'
 local Text = require 'scripts.s3.music.text'
 local Tooltip = require 'scripts.s3.music.playlistEditor.tooltip'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
@@ -52,6 +53,7 @@ local Toggles = {
   { key = 'randomize', label = Text 'Shuffle' },
   { key = 'cycleTracks', label = Text 'Repeat' },
   { key = 'playOneTrack', label = Text 'PlayOnce' },
+  { key = 'silent', label = Text 'StaySilent' },
 }
 
 -- Where the silence between songs comes from.
@@ -175,7 +177,9 @@ return function(context)
   local function buildLenders(ui, size)
     local names, ids, items = {}, Catalog.ids(), {}
     for index = #ids, 1, -1 do
-      if ids[index] == session.id then TableRemove(ids, index) end
+      if ids[index] == session.id or Catalog.section(ids[index]) == 'Stinger' then
+        TableRemove(ids, index)
+      end
     end
     for index = 1, #ids do
       names[ids[index]] = nameOf(ids[index])
@@ -258,6 +262,8 @@ return function(context)
 
     local properties = session.working.properties
     local sheet = Widgets.sheet(ui, size)
+    -- It is over after a song, and comes before other stingers only.
+    local isStinger = properties.trigger ~= nil
 
     ---@param name string
     ---@param label string
@@ -304,18 +310,20 @@ return function(context)
       local priority = properties.priority
       local tier = PriorityScale.split(priority)
 
-      add('priorityTier', Text 'Importance', {
-        Widgets.action(ui, {
-          name = 'open',
-          label = StrFormat(picking and '%s  -' or '%s  +', tier.label),
-          onActivate = function()
-            picking = not picking
-            context.rebuild()
-          end,
-        }),
-      })
+      if not isStinger then
+        add('priorityTier', Text 'Importance', {
+          Widgets.action(ui, {
+            name = 'open',
+            label = StrFormat(picking and '%s  -' or '%s  +', tier.label),
+            onActivate = function()
+              picking = not picking
+              context.rebuild()
+            end,
+          }),
+        })
+      end
 
-      if picking then
+      if picking and not isStinger then
         sheet.open(LabelWidth + Widgets.Gap, 0)
         local tiers = PriorityScale.tiers(session.lockedCategory())
         for index = 1, #tiers do
@@ -351,7 +359,7 @@ return function(context)
         })
       end
 
-      add('priorityStep', Text 'FineTuning', {
+      add('priorityStep', Text(isStinger and 'Importance' or 'FineTuning'), {
         step(StepsDown[1]),
         step(StepsDown[2]),
         Widgets.centeredText(ui, ToString(priority), StepValueWidth),
@@ -464,39 +472,52 @@ return function(context)
       sheet.close()
     end
 
+    ---@return nil
+    local function addInterruption()
+      local interrupt = 1
+        + (properties.interruptMode or DefaultInterrupts[Catalog.category(properties.priority)])
+      local modes, modesHeight = Widgets.selector(ui, {
+        name = 'interruptMode',
+        width = sheet.width() - LabelWidth - Widgets.Gap,
+        items = InterruptLabels,
+        selected = interrupt,
+        events = Tooltip.events(function() return InterruptHelp[interrupt] end),
+        ---@param index integer
+        ---@return nil
+        onSelect = function(index)
+          interrupt = index
+          properties.interruptMode = index - 1
+          context.changed()
+        end,
+      })
+      add('interruptMode', Text 'Interruption', { modes }, modesHeight)
+    end
+
     sheet.open()
     add('id', Text 'PlaylistId', { ui.text { text = session.id } })
     addPriority()
     sheet.close()
 
     sheet.open()
-    local interrupt = 1
-      + (properties.interruptMode or DefaultInterrupts[Catalog.category(properties.priority)])
-    local modes, modesHeight = Widgets.selector(ui, {
-      name = 'interruptMode',
-      width = sheet.width() - LabelWidth - Widgets.Gap,
-      items = InterruptLabels,
-      selected = interrupt,
-      events = Tooltip.events(function() return InterruptHelp[interrupt] end),
-      ---@param index integer
-      ---@return nil
-      onSelect = function(index)
-        interrupt = index
-        properties.interruptMode = index - 1
-        context.changed()
-      end,
-    })
-    add('interruptMode', Text 'Interruption', { modes }, modesHeight)
+    if isStinger then
+      local width = sheet.width() - LabelWidth - Widgets.Gap
+      StingerFields.add(ui, context, width, add, addNumber)
+    else
+      addInterruption()
+    end
 
-    addNumber(
-      'fadeOut',
-      Text 'FadeOut',
-      numberText(properties.fadeOut),
-      session.parseSeconds,
-      function(value) properties.fadeOut = value end
-    )
+    if not isStinger or properties.stinger.mode == 'replace' then
+      addNumber(
+        'fadeOut',
+        Text 'FadeOut',
+        numberText(properties.fadeOut),
+        session.parseSeconds,
+        function(value) properties.fadeOut = value end
+      )
+    end
 
-    for index = 1, #Toggles do
+    -- Of these, only the first means anything to a stinger.
+    for index = 1, isStinger and 1 or #Toggles do
       local toggle = Toggles[index]
       add(toggle.key, toggle.label, {
         ui.toggle {
@@ -515,8 +536,10 @@ return function(context)
     end
 
     sheet.close()
-    addSilence()
-    addBorrowing()
+    if not isStinger then
+      addSilence()
+      addBorrowing()
+    end
 
     return {
       sheet.build {

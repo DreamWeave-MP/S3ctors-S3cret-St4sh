@@ -36,6 +36,7 @@ end
 | `nearestRegion` | `string?` | The current region, lowercased by the engine data. For interiors without a region, a teleport door destination may provide it. |
 | `weather` | `string?` | Current weather record ID. It may be unavailable during initial setup. |
 | `cellHasWater` | `boolean` | Whether the current cell has water. |
+| `nearWorldMusic` | `boolean` | Whether an object that [plays music itself](@/s3maphore/docs/getting-started/music-in-the-world.md) is in hearing range. It stays `true` while that object waits for a fight to end. |
 | `cellWaterLevel` | `number?` | Water level when the current cell provides one. |
 | `playlistTimeOfDay` | `TimeOfDay` | One of `night`, `morning`, `afternoon`, or `evening`. |
 
@@ -77,6 +78,24 @@ For actual exterior cells, the default `ScanAdjacentExteriorCells = true` uses t
 
 `I.S3maphore.isInCombat()` is the raw combat query and does not apply the music setting. `state.isInCombat` is the value intended for playlist selection.
 
+## Conversation
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `isTalking` | `boolean` | A conversation is open, though another window, such as barter, may be on top of it. |
+| `speaker` | `S3maphoreSpeaker?` | Who it is with, or `nil` when none is open. |
+
+`speaker` has these, all in lower case:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `recordId` | `string` | The record ID of the NPC or creature. |
+| `class` | `string?` | The ID of their class. Creatures have none. |
+| `race` | `string?` | The ID of their race. Creatures have none. |
+| `factions` | `table<string, true>` | The IDs of the factions they are in. |
+
+The [conversation rules](@/s3maphore/docs/api/rules/conversation.md) read these for you.
+
 ## Player state
 
 | Field | Type | Meaning |
@@ -111,7 +130,26 @@ isValidCallback = function()
 end
 ```
 
+[`When.killCount`](@/s3maphore/docs/api/rules/quest-and-services.md#killcount) does the same without code.
+
 These are world/death observations, not a player-kill ledger. Counts may include actors killed by other actors, scripted effects, or other causes that produce the same death event.
+
+## Global variables
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `globalVariables` | `table<string, number>` | What the global variables of MWScript are, by name. |
+
+Only the variables somebody asks for are read. Asking for one starts that, so it is `nil` the first time and has its value a moment later, when playlists are picked again. It stays `nil` when there is no such variable. Names may be written in upper or lower case.
+
+```lua
+isValidCallback = function()
+    local mood = Playback.state.globalVariables.MyMod_Mood
+    return mood ~= nil and mood >= 3
+end
+```
+
+[`When.globalVariable`](@/s3maphore/docs/api/rules/quest-and-services.md#globalvariable) does the same without code. A copy from `getState()` holds what was known when it was made, and asks for nothing.
 
 State tables are read-only at the top level. Treat nested maps and arrays as engine-owned data: read them, do not mutate them or retain assumptions about their identity between updates.
 

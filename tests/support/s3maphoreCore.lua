@@ -29,6 +29,7 @@ end
 ---@field settings? table<string, any>
 ---@field modules? table<string, any> Stand-ins that replace the usual ones.
 ---@field missing? table<string, true> Music that is not installed.
+---@field prepare? fun(modules: table<string, any>) Changes the stand-ins before anything is loaded. One taken out is the real one.
 ---@field yaml? table<string, table> What each YAML file holds, by path.
 ---@field activators? { id: string, name: string, model: string? }[]
 ---@field music? string[] What is in the music folder.
@@ -56,13 +57,14 @@ local function bootCore(options)
   }
 
   local stat = function() return { base = 1, current = 1, modified = 1 } end
+  local player = { dead = false }
   local actor = {
     activeEffects = function()
       return { getEffect = function() return { magnitude = 0 } end }
     end,
     getSelectedSpell = noop,
     getStance = function() return 0 end,
-    isDead = function() return false end,
+    isDead = function() return player.dead end,
     isSwimming = function() return false end,
     stats = { dynamic = { health = stat }, level = stat },
   }
@@ -169,6 +171,7 @@ local function bootCore(options)
     ['openmw.types'] = {
       Activator = { records = options.activators or {} },
       Actor = actor,
+      Book = { records = {} },
       Creature = { records = {} },
       NPC = { objectIsInstance = noop, records = {}, stats = actor.stats },
     },
@@ -241,6 +244,7 @@ local function bootCore(options)
   for name, module in next, options.modules or {} do
     modules[name] = module
   end
+  if options.prepare then options.prepare(modules) end
   for name, module in next, modules do
     package.loaded[name] = module
   end
@@ -256,6 +260,7 @@ local function bootCore(options)
     globalEvents = globalEvents,
     held = held,
     sections = sections,
+    player = player,
     triggers = triggers,
     log = log,
     messages = messages,

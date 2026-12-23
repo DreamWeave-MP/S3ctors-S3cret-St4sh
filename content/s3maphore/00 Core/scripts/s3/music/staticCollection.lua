@@ -1,8 +1,12 @@
 ---@omw-context global
 
+local CellNames = require 'scripts.s3.music.cellNames'
+local GlobalVariablePoll = require 'scripts.s3.music.globalVariablePoll'
 local IsHostile = require 'scripts.s3.isHostile'
+local WorldMusicians = require 'scripts.s3.music.worldMusicians'
 local clear = require 'scripts.s3.clear'
 local szudzik = require 'scripts.s3.szudzik'
+local tellVisitedPlaces = require 'scripts.s3.music.visitedPlaces'
 
 local Ceil, CoCreate, CoResume, CoStatus, CoYield, Error, Max, Min, Next, Pairs, Print, StrFind, StrFormat, StrGsub, StrLower, tableConcat =
   math.ceil,
@@ -300,6 +304,7 @@ end
 ---@param object openmw.GObject
 ---@return S3maphorePlacement
 local function placementOf(object)
+  WorldMusicians.see(object)
   local position = object.position
   return {
     id = object.id,
@@ -684,6 +689,7 @@ normalUpdateHandler = function(dt)
 
       if initialized then updatePlayerWeather(player, playerId) end
     end
+    WorldMusicians.poll(0.25)
   end
 
   -- Don't flush or write storage during a cell transition
@@ -692,6 +698,7 @@ normalUpdateHandler = function(dt)
 
     if presenceChanged and not pendingAdditions[1] then
       StorageSet(PresenceSection, TransitioningPlayer.id, CellPresence)
+      WorldMusicians.setPlacements(CellPresence.placements)
       presenceChanged = false
     end
   end
@@ -753,6 +760,8 @@ return {
 
   engineHandlers = {
     onObjectActive = function(object)
+      WorldMusicians.meet(object)
+
       --- We only care about scripted spawns.
       --- Engine markers don't have a `type` field, so we always skip those,
       --- but they're much rarer than placed objects.
@@ -767,7 +776,10 @@ return {
       pendingAdditions[#pendingAdditions + 1] = object
       presenceChanged = true
     end,
-    onUpdate = function(dt) updateFunction(dt) end,
+    onUpdate = function(dt)
+      updateFunction(dt)
+      GlobalVariablePoll.update()
+    end,
 
     onLoad = function(data)
       if not data then return end
@@ -785,7 +797,11 @@ return {
     end,
   },
   eventHandlers = {
+    S3maphoreFindCells = CellNames.find,
     S3maphoreUpdatePresence = updatePresenceInfo,
+    S3maphoreWatchGlobalVariables = GlobalVariablePoll.request,
+    S3maphoreWorldMusicListener = WorldMusicians.setListener,
+    S3maphoreWorldMusicSources = WorldMusicians.setSources,
 
     ---@param transitionInfo S3maphorePresenceRequest
     S3maphoreInitializationComplete = function(transitionInfo)
@@ -801,5 +817,7 @@ return {
       GlobalKillCounts.TotalKills = (GlobalKillCounts.TotalKills or 0) + 1
       StorageSet(PresenceSection, 'GlobalKillCounts', GlobalKillCounts)
     end,
+
+    S3maphoreCellsVisited = tellVisitedPlaces,
   },
 }

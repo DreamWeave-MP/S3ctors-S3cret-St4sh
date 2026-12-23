@@ -38,6 +38,8 @@ local PlaylistPriority = {
   TimeOfDay = 300,
   -- Music markers placed in the world
   Marker = 250,
+  -- Whoever the player is talking to
+  Theme = 230,
   -- Combat Playlists
   BattleVanilla = 200,
   BattleMod = 190,

@@ -6,12 +6,14 @@
 ---child of a NOT is index 1. An edit returns the new root and leaves the one it was given alone.
 
 local Choices = require 'scripts.s3.music.playlistEditor.choices'
+local Mistakes = require 'scripts.s3.music.nearby.mistakes'
+local NumberArguments = require 'scripts.s3.music.playlistEditor.numberArguments'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local Text = require 'scripts.s3.music.text'
 
 local Registry = PlaylistConditions.registry
 
-local Assert, MathFloor, MathHuge, PCall, StrFind, StrFormat, StrGsub, StrUpper, TableConcat, TableInsert, TableRemove, ToNumber, ToString =
+local Assert, MathFloor, MathHuge, PCall, StrFind, StrFormat, StrGsub, StrLower, StrUpper, TableConcat, TableInsert, TableRemove, ToNumber, ToString =
   assert,
   math.floor,
   math.huge,
@@ -19,6 +21,7 @@ local Assert, MathFloor, MathHuge, PCall, StrFind, StrFormat, StrGsub, StrUpper,
   string.find,
   string.format,
   string.gsub,
+  string.lower,
   string.upper,
   table.concat,
   table.insert,
@@ -33,6 +36,7 @@ local NumberOperators = { 'lt', 'le', 'gt', 'ge', 'eq', 'ne' }
 local OppositeOperators = { eq = 'ne', ge = 'lt', gt = 'le', le = 'gt', lt = 'ge', ne = 'eq' }
 
 local NameWidth, NumberWidth = 230, 60
+local ExactNameWidth, ExactNumberWidth = 170, 45
 local Stats = { 'health', 'magicka', 'fatigue' }
 
 local ConditionTree = {}
@@ -206,6 +210,8 @@ function ConditionTree.newNode(spec)
       args[index] = { min = 0, mode = 'absolute' }
     elseif kind == 'count' then
       args[index] = { min = 1, type = 'Container' }
+    elseif NumberArguments[kind] then
+      args[index] = spec.defaults[kind]
     else
       args[index] = {}
     end
@@ -283,6 +289,7 @@ local function rangeText(bounds, unit)
     from = bounds.min and Text(unit, { value = ToString(MathFloor(100 * bounds.min + 0.5)) })
     to = bounds.max and Text(unit, { value = ToString(MathFloor(100 * bounds.max + 0.5)) })
   end
+  if from and from == to then return from end
   if from and to then return Text('RangeBetween', { from = from, to = to }) end
   if from then return Text('RangeFrom', { from = from }) end
   if to then return Text('RangeTo', { to = to }) end
@@ -333,6 +340,9 @@ local Fillers = {
       local entry = node.args[1][index]
       local name, range = Choices.name(spec.options, entry.name), rangeText(entry)
       local message = spec.options == 'Quest' and 'RangeEntryQuest' or 'RangeEntry'
+      if spec.exact then
+        message, range = 'RangeEntryVariable', range or Text 'RangeAnyNumber'
+      end
       entries[index] = range and Text(message, { name = name, range = range }) or name
     end
     return { values = spoken(entries) }
@@ -359,7 +369,9 @@ local function leafSummary(node, negated)
   if node.kind == 'own' then return Text(negated and 'Condition_own_Not' or 'Condition_own') end
 
   local spec = specOf(node)
-  local key, values, variant = StrFormat('Condition_%s', node.id), nil, nil
+  local key, variant = StrFormat('Condition_%s', node.id), nil
+  ---@type table<string, string|number>?
+  local values
 
   if node.kind == 'state' then
     local operator = negated and OppositeOperators[node.op] or node.op
@@ -386,9 +398,16 @@ local function leafSummary(node, negated)
     local fill = Fillers[first]
     if fill then
       values, variant = fill(node, spec)
+    elseif NumberArguments[first] then
+      values = {}
     else
       values = { values = spoken(namesOf(spec, node.args[1])) }
     end
+  end
+  for index = 1, values and #spec.arguments or 0 do
+    local kind = spec.arguments[index]
+    local number = NumberArguments[kind]
+    if number then values[kind] = number.spoken(node.args[index]) end
   end
   if variant then key = StrFormat('%s_%s', key, variant) end
   return Text(negated and StrFormat('%s_Not', key) or key, values)
@@ -559,6 +578,17 @@ local function filled(items)
   return result
 end
 
+---What is typed, as a condition stores it.
+---@param items string[]
+---@return string[]
+local function lowered(items)
+  local result = filled(items)
+  for index = 1, #result do
+    result[index] = StrLower(result[index])
+  end
+  return result
+end
+
 ---@param text string
 ---@return integer? hour
 ---@return string? problem
@@ -659,6 +689,80 @@ local function addRange(fields, range, rangeOf)
   }
 end
 
+---Ranges that are mostly one value, which has a column of its own. Whichever of the value and the
+---range was typed last is the one that counts.
+---@param fields S3maphoreConditionField[]
+---@param node S3maphoreConditionNode
+---@param spec S3maphoreConditionSpec
+---@return nil
+local function addExactRanges(fields, node, spec)
+  local rows = {}
+  for index = 1, #node.args[1] do
+    local entry = node.args[1][index]
+    local isExact = entry.min ~= nil and entry.min == entry.max
+    rows[index] = {
+      exact = isExact,
+      is = isExact and entry.min or nil,
+      max = not isExact and entry.max or nil,
+      min = not isExact and entry.min or nil,
+      name = entry.name,
+    }
+  end
+
+  fields[1] = {
+    columns = {
+      {
+        key = 'name',
+        label = '',
+        options = spec.options,
+        parse = parseText,
+        width = ExactNameWidth,
+      },
+      { key = 'is', label = Text 'FieldIs', parse = parseLimit, width = ExactNumberWidth },
+      { key = 'min', label = Text 'FieldOrFrom', parse = parseLimit, width = ExactNumberWidth },
+      { key = 'max', label = Text 'FieldTo', parse = parseLimit, width = ExactNumberWidth },
+    },
+    emptyHint = Text 'HintNever',
+    key = 'entries',
+    kind = 'rows',
+    label = Text 'FieldAnyOf',
+    options = spec.options,
+    value = rows,
+    blank = function() return { exact = true, is = 1, name = '' } end,
+    store = function(target, items)
+      local entries = {}
+      for index = 1, #items do
+        local item = items[index]
+        if item.is and (item.min or item.max) then
+          if item.exact then
+            item.is = nil
+          else
+            item.min, item.max = nil, nil
+          end
+        end
+        item.exact = item.is ~= nil
+
+        local name = item.name:match '^%s*(.-)%s*$'
+        if name ~= '' then
+          entries[#entries + 1] = {
+            max = item.is or item.max,
+            min = item.is or item.min,
+            name = name,
+          }
+        end
+      end
+      target.args[1] = entries
+    end,
+  }
+end
+-- What can be wrong with what a rule is filled in with, although it has the right form.
+---@type table<string, fun(value: any): string?>
+local Checks = {
+  nearObject = Mistakes.objects,
+  nearObjectMatch = Mistakes.patterns,
+  tilesetShare = Mistakes.pieces,
+}
+
 -- The fields of a rule, by the kind of argument it takes.
 ---@type table<string, fun(fields: S3maphoreConditionField[], node: S3maphoreConditionNode, spec: S3maphoreConditionSpec)>
 local FieldBuilders = {
@@ -730,13 +834,16 @@ local FieldBuilders = {
     addRange(fields, node.args[1], rangeOf)
   end,
 
-  objects = function(fields, node)
-    local objects = node.args[1]
+  objects = function(fields, node, spec)
+    local objects, check = node.args[1], Checks[spec.id]
     local tilesets = Choices.list 'Tileset'
     local choices, labels = { '' }, { [''] = Text 'TilesetNone' }
     for index = 1, #tilesets do
-      choices[index + 1] = tilesets[index].value
-      labels[tilesets[index].value] = tilesets[index].label
+      local tileset, label = tilesets[index].value, tilesets[index].label
+      choices[index + 1] = tileset
+      labels[tileset] = Mistakes.objects { tileset = tileset }
+          and Text('TilesetMissing', { tileset = label })
+        or label
     end
     fields[1] = {
       choices = choices,
@@ -750,17 +857,24 @@ local FieldBuilders = {
     }
     if objects.tileset then return end
     fields[2] = {
+      check = check and function(items) return check(lowered(items)) end,
       emptyHint = Text 'HintNever',
+      here = spec.here,
       key = 'values1',
       kind = 'list',
       label = Text 'FieldAnyOf',
+      options = spec.options,
       value = objects,
       store = function(target, items) target.args[1] = filled(items) end,
     }
   end,
 
   patterns = function(fields, node, spec)
+    local check = Checks[spec.id]
     fields[1] = {
+      check = check and function(items)
+        return check { allowed = lowered(items), disallowed = node.args[1].disallowed }
+      end,
       emptyHint = Text 'HintNever',
       here = spec.here,
       key = 'allowed',
@@ -779,6 +893,9 @@ local FieldBuilders = {
   end,
 
   ranges = function(fields, node, spec)
+    Choices.prepare(spec.options)
+    if spec.exact then return addExactRanges(fields, node, spec) end
+
     fields[1] = {
       columns = {
         { key = 'name', label = '', options = spec.options, parse = parseText, width = NameWidth },
@@ -894,6 +1011,28 @@ local function addStateFields(fields, node, spec)
   end
 end
 
+---@param fields S3maphoreConditionField[]
+---@param node S3maphoreConditionNode
+---@param spec S3maphoreConditionSpec
+---@return nil
+local function addNumberFields(fields, node, spec)
+  for index = 1, #spec.arguments do
+    local kind = spec.arguments[index]
+    local number = NumberArguments[kind]
+    if number then
+      fields[#fields + 1] = {
+        key = kind,
+        kind = 'text',
+        label = Text(number.label),
+        parse = number.parse,
+        value = number.shown(node.args[index]),
+        width = NumberWidth,
+        store = function(target, value) target.args[index] = value end,
+      }
+    end
+  end
+end
+
 ---The values one rule is made of, each with how to read what was typed and how to store it.
 ---@param node S3maphoreConditionNode A rule or a state.
 ---@return S3maphoreConditionField[]
@@ -908,8 +1047,9 @@ function ConditionTree.fields(node)
 
   local kind = spec.arguments[1]
   if not kind then return fields end
-  if FieldBuilders[kind] then
-    FieldBuilders[kind](fields, node, spec)
+  if FieldBuilders[kind] or NumberArguments[kind] then
+    if FieldBuilders[kind] then FieldBuilders[kind](fields, node, spec) end
+    addNumberFields(fields, node, spec)
     return fields
   end
 

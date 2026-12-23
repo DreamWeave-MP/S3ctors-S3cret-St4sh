@@ -56,10 +56,16 @@ When.cellNameMatch { allowed = { 'vivec' }, disallowed = { 'sewer' } }
 When.timeOfDay(20, 4)
 When.musicMarker { 'Balmora' }
 When.journal { a1_1_findspymaster = { min = 1, max = 14 } }
+When.globalVariable { MyMod_Mood = 3 }
 When.fightingVampires()
+When.nearObject({ 'a_siltstrider' }, 1500)
+When.tilesetShare(Tilesets.Dwemer, 0.5)
+When.peopleNearby(5, 1000)
 ```
 
 Names are compared in lower case, however you write them. A name set to `false` is a mistake: put what must not match in `When.isNot`.
+
+Where a rule takes a `min` and a `max` for each name, either can be left out, and a plain number stands for both.
 
 ## States
 
@@ -67,7 +73,7 @@ There is also one for each of these fields of the [PlaylistState](@/s3maphore/do
 
 | Kind | Fields | Written as |
 | --- | --- | --- |
-| Yes or no | `cellIsExterior`, `cellIsWilderness`, `cellHasWater`, `cellHasHostileActors`, `areaHasHostileActors`, `atMarkerCenter`, `isInCombat`, `isExploring` | `When.isInCombat()`, `When.isInCombat(false)` |
+| Yes or no | `cellIsExterior`, `cellIsWilderness`, `cellHasWater`, `cellHasHostileActors`, `areaHasHostileActors`, `atMarkerCenter`, `nearWorldMusic`, `isInCombat`, `isExploring`, `isTalking` | `When.isInCombat()`, `When.isInCombat(false)` |
 | A number | `normalizedHealth`, `normalizedMagicka`, `normalizedFatigue`, `objectCount`, `cellWaterLevel` | `When.normalizedHealth('<', 0.5)` |
 | One of a few | `playlistTimeOfDay`, `movementMode`, `selectedSpellSchool` | `When.movementMode 'sneaking'` |
 

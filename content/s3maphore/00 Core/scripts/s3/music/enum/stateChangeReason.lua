@@ -5,6 +5,7 @@
 ---| 'DSBL'
 ---| 'NPLS'
 ---| 'PLCH'
+---| 'SLNC'
 ---| 'SPTR'
 ---| 'TRCH'
 
@@ -13,6 +14,7 @@ local StateChangeReason = {
   Disabled = 'DSBL',
   NoPlaylist = 'NPLS',
   PlaylistChanged = 'PLCH',
+  Silence = 'SLNC',
   SpecialTrackPlaying = 'SPTR',
   TrackChanged = 'TRCH',
 }

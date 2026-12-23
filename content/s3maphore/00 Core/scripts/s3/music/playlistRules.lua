@@ -26,6 +26,9 @@ local MyLevel = gameSelf.type.stats.level(gameSelf)
 local NearbyActors = nearby.actors
 
 local MusicPlaces = require 'scripts.s3.music.musicPlaces'
+local NearbyObjects = require 'scripts.s3.music.nearby.objects'
+local NearbyPeople = require 'scripts.s3.music.nearby.people'
+local NearbyPieces = require 'scripts.s3.music.nearby.pieces'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local clear = require 'scripts.s3.clear'
 
@@ -827,6 +830,50 @@ function PlaylistRules.typeCount(typeRule)
   return result
 end
 
+--- Whether the player is within a distance of one of these objects, which can be up to 8192 units.
+--- It takes a tenth more than that to leave again. An object is where it stood when its cell was
+--- entered, so this is for what stays put.
+---
+--- Example usage:
+---
+--- playlistRules.nearObject({ ['ex_dae_azura'] = true }, 2000)
+---@param objects IDPresenceMap
+---@param distance number
+---@return boolean
+function PlaylistRules.nearObject(objects, distance) return NearbyObjects.near(objects, distance) end
+
+--- The same, for statics, activators, containers, doors and lights with something in their ID.
+---
+--- Example usage:
+---
+--- playlistRules.nearObjectMatch({ allowed = { 'shrine' }, disallowed = { 'dae' } }, 1500)
+---@param patterns CellMatchPatterns
+---@param distance number
+---@return boolean
+function PlaylistRules.nearObjectMatch(patterns, distance)
+  return NearbyObjects.nearMatch(patterns, distance)
+end
+
+--- Whether at least a share of the statics in the selected presence scope are some of these.
+---
+--- Example usage:
+---
+--- playlistRules.tilesetShare(Tilesets.Dwemer, 0.5)
+---@param objects IDPresenceMap
+---@param share number Of 1.
+---@return boolean
+function PlaylistRules.tilesetShare(objects, share) return NearbyPieces.make(objects, share) end
+
+--- Whether at least so many living NPCs are within a distance of the player.
+---
+--- Example usage:
+---
+--- playlistRules.peopleNearby(5, 1000)
+---@param people integer
+---@param distance number
+---@return boolean
+function PlaylistRules.peopleNearby(people, distance) return NearbyPeople.nearby(people, distance) end
+
 --- Checks whether the current gameHour matches a certain time of day or not
 --- Starts at the minHour, and ends at the maxHour.
 --- The below example using 8 and 12, will start at 8 am and end at 12 PM.
@@ -931,6 +978,109 @@ function PlaylistRules.journal(journalDataMap)
   S3maphoreJournalCache[journalDataMap] = result
 
   return result
+end
+
+--- Returns whether any one of the given MWScript global variables is within its range.
+--- A plain number is the only value that matches. A variable there is none of never does.
+---
+--- Example usage:
+---
+--- playlistRules.globalVariable { MyMod_Mood = 3, MyMod_Danger = { min = 50 } }
+---@param variableRanges table<string, number|NumericPresenceMapData>
+---@return boolean
+function PlaylistRules.globalVariable(variableRanges)
+  local values = PlaylistState.globalVariables
+
+  for name, range in Next, variableRanges do
+    local value = values[name]
+    if value then
+      if Type(range) == 'number' then
+        if value == range then return true end
+      elseif value <= (range.max or HUGE) and value >= (range.min or -HUGE) then
+        return true
+      end
+    end
+  end
+
+  return false
+end
+
+--- Returns whether as many of any one of the given creatures or people have died as its range says,
+--- by whoever's hand. With no range, one is enough. `TotalKills` stands for all of them together.
+---
+--- Example usage:
+---
+--- playlistRules.killCount { ['cliff racer'] = { min = 50 }, dagoth_ur_1 = {} }
+---@param countRanges table<string, number|NumericPresenceMapData>
+---@return boolean
+function PlaylistRules.killCount(countRanges)
+  local counts = PlaylistState.killCounts
+
+  for recordId, range in Next, countRanges do
+    recordId = StrLower(recordId)
+    local count = counts[recordId == 'totalkills' and 'TotalKills' or recordId] or 0
+
+    if Type(range) == 'number' then
+      if count == range then return true end
+    elseif count <= (range.max or HUGE) and count >= (range.min or range.max and 0 or 1) then
+      return true
+    end
+  end
+
+  return false
+end
+
+--- Returns whether the player is talking to one of these people, by record ID
+---
+--- Example usage:
+---
+--- playlistRules.talkingTo { ['caius cosades'] = true, }
+---@param people IDPresenceMap
+---@return boolean
+function PlaylistRules.talkingTo(people)
+  local speaker = PlaylistState.speaker
+  return speaker ~= nil and people[speaker.recordId] == true
+end
+
+--- Returns whether the player is talking to a member of one of these factions
+---
+--- Example usage:
+---
+--- playlistRules.talkingToFaction { ['temple'] = true, }
+---@param factions IDPresenceMap
+---@return boolean
+function PlaylistRules.talkingToFaction(factions)
+  local speaker = PlaylistState.speaker
+  if not speaker then return false end
+
+  for faction in Next, speaker.factions do
+    if factions[faction] then return true end
+  end
+  return false
+end
+
+--- Returns whether the player is talking to someone of one of these classes
+---
+--- Example usage:
+---
+--- playlistRules.talkingToClass { ['ordinator'] = true, }
+---@param classes IDPresenceMap
+---@return boolean
+function PlaylistRules.talkingToClass(classes)
+  local speaker = PlaylistState.speaker
+  return speaker ~= nil and classes[speaker.class] == true
+end
+
+--- Returns whether the player is talking to someone of one of these races
+---
+--- Example usage:
+---
+--- playlistRules.talkingToRace { ['dark elf'] = true, }
+---@param races IDPresenceMap
+---@return boolean
+function PlaylistRules.talkingToRace(races)
+  local speaker = PlaylistState.speaker
+  return speaker ~= nil and races[speaker.race] == true
 end
 
 ---@hidden

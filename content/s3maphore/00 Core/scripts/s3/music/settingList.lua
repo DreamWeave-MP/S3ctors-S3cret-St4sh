@@ -14,6 +14,7 @@ return {
       { key = 'MusicEnabled', default = true },
       { key = 'ExploreEnabled', default = true },
       { key = 'BattleEnabled', default = true },
+      { key = 'StingersEnabled', default = true },
       { key = 'BannerEnabled', default = false },
       { key = 'FadeOutDuration', default = 1, max = 30, step = 0.5 },
       { key = 'ScanAdjacentExteriorCells', default = true },

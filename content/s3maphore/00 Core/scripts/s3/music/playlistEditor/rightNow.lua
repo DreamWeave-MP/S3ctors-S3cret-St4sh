@@ -11,6 +11,7 @@ local MusicSettings = require 'scripts.s3.music.musicSettings'
 local Player = require 'scripts.s3.music.player'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistSets = require 'scripts.s3.music.playlistSets'
+local StingerFields = require 'scripts.s3.music.playlistEditor.stingerFields'
 local Text = require 'scripts.s3.music.text'
 
 local MathHuge, TableConcat, pcall = math.huge, table.concat, pcall
@@ -97,8 +98,16 @@ function RightNow.describe(session, never)
   if not playlist or not playlist.active or not PlaylistSets.allows(id) then
     return 'Idle', session.dirty() and Text 'WhyNotSaved' or nil
   end
-  if not Borrowing.hasSongs(playlist) then
+  if not Borrowing.canPlay(playlist) then
     return 'Idle', Text(session.dirty() and 'WhyNotSaved' or 'WhyNothingToBorrow')
+  end
+  if playlist.trigger then
+    if MusicSettings.StingersEnabled == false then return 'Idle', Text 'WhyStingersOff' end
+    return 'Idle',
+      missingRule(id, PlaylistConditions.deserialize(saved.condition)) or Text(
+        'WhyTrigger',
+        { trigger = StingerFields.name(playlist.trigger) }
+      )
   end
   if playlist.priority == MathHuge then return 'Idle', Text 'WhyBorrowedOnly' end
 
@@ -119,6 +128,7 @@ function RightNow.describe(session, never)
 
   local current = MusicManager.currentPlaylist
   if Player.isListening() then return 'Waiting', Text 'WhyAfterListening' end
+  if Player.keptQuietBy() == id then return 'Playing', Text 'WhySilent' end
   if Player.quietFor() > 0 then return 'Waiting', Text 'WhyQuiet' end
   if track and current and borrowsFrom(playlist, current) then
     return 'Playing', Text('WhyBorrowing', { playlist = nameOf(current.id) })

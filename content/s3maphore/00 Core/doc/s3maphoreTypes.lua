@@ -19,6 +19,7 @@ tes3 = tes3
 ---@field MusicEnabled boolean
 ---@field PlayerTargetedCombatOnly boolean
 ---@field ScanAdjacentExteriorCells boolean
+---@field StingersEnabled boolean
 ---@field CombatHealthThreshold number
 ---@field CombatLevelGap integer
 
@@ -39,12 +40,18 @@ tes3 = tes3
 ---@field MOVEMENT 2
 ---@field SPELL_SCHOOL 4
 ---@field STANCE 8
+---@field GLOBAL 64
+---@field KILLS 256
+---@field NEARBY 128
+---@field SPEAKER 32
+---@field WORLD_MUSIC 512
 
 ---@class StateChangeReasons: StrictReadOnlyTable
 ---@field Died 'DIED'
 ---@field Disabled 'DSBL'
 ---@field NoPlaylist 'NPLS'
 ---@field PlaylistChanged 'PLCH'
+---@field Silence 'SLNC'
 ---@field SpecialTrackPlaying 'SPTR'
 ---@field TrackChanged 'TRCH'
 
@@ -62,7 +69,7 @@ tes3 = tes3
 ---@field invalid table<string, string> Problems by field, for text that cannot be stored as typed.
 ---@field open fun(id: string)
 ---@field idProblem fun(id: string): string?
----@field create fun(id: string, category: 'Explore'|'Battle'|'Special', condition?: S3maphoreConditionNode, description?: string): string?
+---@field create fun(id: string, category: 'Explore'|'Battle'|'Special'|'Stinger', condition?: S3maphoreConditionNode, description?: string, trigger?: string): string?
 ---@field details S3maphorePlaylistEditorDetails
 ---@field song fun(path: string): S3maphoreDetails
 ---@field songDiffers fun(path: string): boolean
@@ -83,7 +90,7 @@ tes3 = tes3
 ---@field lockedCategory fun(): string?
 ---@field condition fun(): S3maphoreConditionNode
 ---@field setCondition fun(root: S3maphoreConditionNode)
----@field export fun(): string?, string?
+---@field export fun(isSongbook?: boolean): string?, string?
 ---@field paste fun(text: string): string? Opens a playlist from what `export` gave someone. Returns why it cannot.
 ---@field parseSeconds fun(text: string): number?, string?
 
@@ -112,6 +119,7 @@ tes3 = tes3
 ---@field entry fun(id: string): S3maphorePlaylistEditorWorking?
 ---@field equals fun(a: any, b: any): boolean
 ---@field info fun(id: string): table?
+---@field kind fun(playlist: { priority: number, trigger: string? }): S3maphorePlaylistKind
 ---@field revision fun(): integer A number that is another one after every change to the playlists.
 ---@field sections fun(): table<string, S3maphorePlaylistRow[]>
 ---@field source fun(id: string): { condition: S3maphoreStoredCondition, owner: string, playlist: S3maphorePlaylist }?
@@ -133,17 +141,22 @@ tes3 = tes3
 ---@class S3maphoreConditionSpec
 ---@field kind 'rule'|'state'
 ---@field id string
----@field question 'Where'|'When'|'Fighting'|'You'|'Modders' What it is listed under.
+---@field question 'Where'|'When'|'Fighting'|'Talking'|'You'|'Modders' What it is listed under.
 ---@field arguments string[]
 ---@field valueType 'boolean'|'number'|'string'?
 ---@field choices string[]? Everything a state can be.
 ---@field closed boolean? Nothing can be typed that is not on the list of options.
----@field here 'place'|'region'|'weather'|'grid'|'marker'? What it takes from where the player is.
+---@field exact boolean? Its ranges are mostly one value.
+---@field here 'place'|'region'|'weather'|'grid'|'marker'|'object'? What it takes from where the player is.
+---@field defaults table<string, number>? What a new rule has for its numbers, by the kind of argument.
 ---@field options string? The kind of thing it is filled in with, for `Choices`.
 ---@field percent boolean? A share of 1, shown as a percentage.
 ---@field titled boolean? Its values are names, stored in lower case.
 
 ---@alias S3maphoreNames string[]|table<string, true>
+
+---A range for each name. A plain number is the only one that matches.
+---@alias S3maphoreRanges table<string, number|NumericPresenceMapData>
 
 ---How a playlist file says when a playlist plays: `condition = When.all { When.isInCombat(false) }`.
 ---One for each rule, and one for each state. A state is compared with `==`, or with what is given
@@ -158,18 +171,29 @@ tes3 = tes3
 ---@field localMerchantType fun(services: ServiceType[]|table<ServiceType, true>): S3maphoreConditionNode
 ---@field exteriorGrid fun(squares: S3maphoreCellGrid[]): S3maphoreConditionNode
 ---@field musicMarker fun(names: S3maphoreNames): S3maphoreConditionNode
+---@field nearObject fun(objects: S3maphoreNames, distance: number): S3maphoreConditionNode Also takes one of the `Tilesets`.
+---@field nearObjectMatch fun(patterns: CellMatchPatterns, distance: number): S3maphoreConditionNode
+---@field tilesetShare fun(objects: S3maphoreNames, share: number): S3maphoreConditionNode Takes one of the `Tilesets`, and a share of 1.
+---@field peopleNearby fun(people: integer, distance: number): S3maphoreConditionNode
 ---@field timeOfDay fun(minHour: integer, maxHour: integer): S3maphoreConditionNode
 ---@field weatherType fun(weathers: S3maphoreNames): S3maphoreConditionNode
----@field journal fun(quests: NumericPresenceMap): S3maphoreConditionNode
+---@field journal fun(quests: S3maphoreRanges): S3maphoreConditionNode
+---@field globalVariable fun(variables: S3maphoreRanges): S3maphoreConditionNode
+---@field killCount fun(counts: S3maphoreRanges): S3maphoreConditionNode
 ---@field combatTargetType fun(kinds: TargetType[]|CombatTargetTypeMatches): S3maphoreConditionNode
 ---@field combatTargetMatch fun(patterns: string[]): S3maphoreConditionNode
 ---@field combatTargetExact fun(names: S3maphoreNames): S3maphoreConditionNode
 ---@field combatTargetClass fun(classes: S3maphoreNames): S3maphoreConditionNode
----@field combatTargetFaction fun(factions: NumericPresenceMap): S3maphoreConditionNode
+---@field combatTargetFaction fun(factions: S3maphoreRanges): S3maphoreConditionNode
 ---@field combatTargetLevelDifference fun(levels: LevelDifferenceMap): S3maphoreConditionNode
 ---@field combatTargetTagged fun(tags: string[]): S3maphoreConditionNode
 ---@field dynamicStatThreshold fun(stats: StatThresholdMap): S3maphoreConditionNode
 ---@field fightingVampires fun(): S3maphoreConditionNode
+---@field isTalking fun(isTalking: boolean?): S3maphoreConditionNode
+---@field talkingTo fun(people: S3maphoreNames): S3maphoreConditionNode By record ID.
+---@field talkingToFaction fun(factions: S3maphoreNames): S3maphoreConditionNode
+---@field talkingToClass fun(classes: S3maphoreNames): S3maphoreConditionNode
+---@field talkingToRace fun(races: S3maphoreNames): S3maphoreConditionNode
 ---@field objectExact fun(objects: S3maphoreNames): S3maphoreConditionNode Also takes one of the `Tilesets`.
 ---@field typeCount fun(count: { type: string, min: number?, max: number? }): S3maphoreConditionNode
 ---@field staticContentFile fun(files: S3maphoreNames): S3maphoreConditionNode
@@ -182,6 +206,7 @@ tes3 = tes3
 ---@field areaHasHostileActors fun(is?: boolean): S3maphoreConditionNode
 ---@field atMarkerCenter fun(is?: boolean): S3maphoreConditionNode
 ---@field cellHasWater fun(is?: boolean): S3maphoreConditionNode
+---@field nearWorldMusic fun(is?: boolean): S3maphoreConditionNode
 ---@field isInCombat fun(is?: boolean): S3maphoreConditionNode
 ---@field isExploring fun(is?: boolean): S3maphoreConditionNode
 ---@field playlistTimeOfDay fun(period: TimeOfDay): S3maphoreConditionNode
@@ -202,6 +227,44 @@ tes3 = tes3
 ---@field label string
 ---@field detail string? What tells it from another with the same label.
 
+---An argument of a rule that is one number.
+---@class S3maphoreNumberArgument
+---@field label string The message its field is called by.
+---@field parse fun(text: string): number?, string?
+---@field shown fun(value: number): number What its field says for a stored value.
+---@field spoken fun(value: number): string|number What a summary is filled in with.
+
+---Whether the player is near one of some objects, and what is needed to not ask that too often.
+---@class S3maphoreNearQuestion
+---@field recordIds string[]
+---@field distance number
+---@field isNear boolean
+---@field told boolean The answer playlists were last picked by.
+---@field revision integer Of the placements it was asked for.
+---@field xs number[] Where the objects are.
+---@field ys number[]
+---@field zs number[]
+---@field count integer How many objects there are.
+---@field x number Where the player was.
+---@field y number
+---@field z number
+---@field slack number How far from there the player can go before the answer can change.
+
+---Whether there are enough people within a distance.
+---@class S3maphoreCrowdQuestion
+---@field people integer
+---@field distance number
+---@field leave number
+---@field count integer
+---@field isCrowd boolean
+---@field told boolean The answer playlists were last picked by.
+
+---@class S3maphoreRecordMatches
+---@field asked integer How many texts were looked for.
+---@field count integer How many there are, which can be more than are listed.
+---@field missing string[] The texts that are in no ID.
+---@field recordIds string[]
+
 ---@class S3maphoreConditionColumn
 ---@field key string
 ---@field label string
@@ -218,7 +281,8 @@ tes3 = tes3
 ---@field choices any[]?
 ---@field closed boolean?
 ---@field columns S3maphoreConditionColumn[]? What each row is made of.
----@field here 'place'|'region'|'weather'|'grid'|'marker'?
+---@field here 'place'|'region'|'weather'|'grid'|'marker'|'object'?
+---@field check (fun(items: string[]): string?)? What is wrong with a list, which can be stored all the same.
 ---@field labels table<any, string>? What to call each choice, where that is not its value.
 ---@field options string?
 ---@field rebuilds boolean? Its value decides which other fields there are.
@@ -422,8 +486,12 @@ tes3 = tes3
 ---@field chosenPlaylist S3maphorePlaylist? The playlist that won, which decides what may interrupt it.
 ---@field currentPlaylist S3maphorePlaylist? The playlist the track is from: the one that won, or one it borrows from.
 ---@field currentTrack string?
+---@field deckFor fun(priority: number, trigger?: string): S3maphorePlaylist[] A trigger is for the stingers, whatever the priority.
+---@field stingerPlaylists S3maphorePlaylist[]
 ---@field deckFor fun(priority: number): S3maphorePlaylist[]
+---@field clearNowPlaying fun()
 ---@field forgetPlayback fun()
+---@field isSilent fun(): boolean
 ---@field desiredPlaylist S3maphorePlaylist? What the playlists are to play next, or go on playing.
 ---@field finishedPlaylists table<S3maphorePlaylist, boolean> Playlists that played their one track and are off until the next load.
 ---@field forceSkip boolean
@@ -452,6 +520,7 @@ tes3 = tes3
 
 ---@class PlaylistState
 ---@field cellHasWater boolean
+---@field nearWorldMusic boolean Whether an object that plays music is in hearing range.
 ---@field cellIsExterior boolean
 ---@field cellIsWilderness boolean Outdoors, where the place has no name of its own.
 ---@field cellName string
@@ -464,6 +533,7 @@ tes3 = tes3
 ---@field cellHasHostileActors boolean
 ---@field areaHasHostileActors boolean
 ---@field killCounts table<string, number>
+---@field globalVariables table<string, number> What the global variables of MWScript are. Nil until the variable was read, which asking for it starts, and when there is none of that name.
 ---@field objectCount number
 ---@field combatTargets openmw.LObject[]
 ---@field currentGrid ExteriorGrid?
@@ -480,6 +550,20 @@ tes3 = tes3
 ---@field musicPlace string? The Name of the music marker the player is near, in lower case.
 ---@field musicPlaceSince number? The simulation time at which they came near it.
 ---@field atMarkerCenter boolean Whether they are in the inner half of one of its markers.
+---@field isTalking boolean Whether a conversation is open.
+---@field speaker S3maphoreSpeaker? Who it is with.
+
+---Whoever the player is talking to. Every ID is in lower case.
+---@class S3maphoreSpeaker
+---@field class string? Nil for a creature.
+---@field factions table<string, true>
+---@field race string? Nil for a creature.
+---@field recordId string
+
+---What a theme can be for.
+---@class S3maphoreSpeakerKind
+---@field find fun(id: string): any The record of an ID in lower case, or nil.
+---@field rule string The rule that asks for it.
 
 ---@class CellMatchPatterns
 ---@field disallowed string[]?
@@ -569,6 +653,7 @@ tes3 = tes3
 ---@field active boolean? if true, the playlist is active and will be played. Defaults to true
 ---@field cycleTracks boolean? if true, the playlist will cycle through tracks. Defaults to true
 ---@field playOneTrack boolean? if true, the playlist will play only one track and then deactivate. Defaults to false
+---@field silent boolean? if true, no music plays for as long as the playlist wins, and it needs no tracks. Defaults to false
 ---@field registrationOrder number? the order in which the playlist was registered, used for sorting playlists by priority. Do not provide in the playlist definition, it will be assigned automatically.
 ---@field interruptMode InterruptMode? whether a given playlist may be interrupted by another. It is optional while authoring; registration assigns a default or rejects the playlist. `INTERRUPT.Override` always overrides the current playlist when selected, including a current playlist using `INTERRUPT.Never` or when Finish Previous Track is enabled.
 ---@field condition S3maphoreConditionNode? When the playlist plays, made with `When`. The playlist window can read and change it. A playlist has this or an `isValidCallback`.
@@ -577,11 +662,44 @@ tes3 = tes3
 ---@field fadeOut number? Optional duration supplied by a playlist which indicates how long the fadeout between tracks should be. If not present then the global fadeOut setting is used.
 ---@field silenceBetweenTracks PlaylistSilenceParams?
 ---@field exclusions S3maphorePlaylistExclusions?
+---@field trigger string? What sets it off. A playlist with one is a stinger: it plays one song each time, and never by itself.
+---@field stinger S3maphoreStingerOptions? Only for one with a `trigger`.
+
+---@alias S3maphoreStingerTrigger
+---| 'discovery'
+---| 'levelUp'
+---| 'questStarted'
+---| 'questCompleted'
+---| 'combatWon'
+---| 'bounty'
+---| 'promotion'
+
+---@alias S3maphoreStingerMode
+---| 'overlay'
+---| 'replace'
+
+---@class S3maphoreStingerOptions
+---@field mode S3maphoreStingerMode? Over the music, or instead of it. Defaults to 'overlay'.
+---@field cooldown number? Seconds before the same trigger can set off another stinger. Defaults to 10.
+
+---@class S3maphoreStingerControls
+---@field replace fun(eventData: S3maphorePlaybackChangeEventData) Plays a song at once, whatever was about to play.
+
+---@class S3maphoreStingersSave
+---@field places table<string, true>? The places the player has found.
+
+---What the global script is asked for the names of: the player, and the IDs of cells they were in.
+---@class S3maphoreVisitedCellsRequest
+---@field [1] openmw.GObject
+---@field [2] string[]
 
 ---@alias S3maphorePlaylistTier
 ---| 'Special'
 ---| 'Battle'
 ---| 'Explore'
+
+---What playlists compete within: a tier, or the stingers.
+---@alias S3maphorePlaylistKind S3maphorePlaylistTier|'Stinger'
 
 ---@class S3maphorePlaylistExclusions
 ---@field playlists string[]? list of subdirectories to ignore when constructing a playlist. the `music/` prefix is inferred, so this field works the same way as playlist IDs.
@@ -728,6 +846,24 @@ tes3 = tes3
 ---@field [3] integer
 ---@field [4] string[]?
 
+---What a player asks the global script about global variables.
+---@class S3maphoreGlobalVariableRequest
+---@field player openmw.GObject
+---@field listNames boolean? Whether to say which variables there are.
+---@field watch string[]? What to look at besides what was asked for before, in lower case.
+
+---What the global script says about global variables.
+---@class S3maphoreGlobalVariableNews
+---@field missing string[]? What was asked for and there is none of.
+---@field names string[]? Every variable there is.
+---@field values table<string, number>? The ones that changed.
+
+---What a player asked for.
+---@class S3maphoreGlobalVariableWatch
+---@field known table<string, number|false> What the player was told. False for no such variable.
+---@field names string[]
+---@field player openmw.GObject
+
 ---@class S3maphoreStateWatcher
 ---@field update fun(dt: number): S3maphoreStateChangedFlag? Its flag when something changed.
 
@@ -749,10 +885,123 @@ tes3 = tes3
 ---@field battlePriority number Of the songs in `combat`.
 ---@field layers S3maphoreFolderLayer[]? The first that applies wins. Day and night when left out.
 
+---@class S3maphoreMusicFolder
+---@field name string In lower case.
+---@field path string With a slash at the end.
+---@field tracks string[] Every song in it, and in the folders in it.
+---Music for a region: a folder of songs, or the songs of a playlist.
+---@class S3maphoreScore
+---@field folder string? Below music/.
+---@field name string What its playlist is called. The same music has the same name.
+---@field origin string The sound record or folder it comes from.
+---@field tracks string[]?
+
+---The regions that have the same scores.
+---@class S3maphoreScoreGroup
+---@field id string
+---@field origin string
+---@field regionIds string[]
+---@field scores S3maphoreScore[]
+
+---What a score can be the name of, by that name as NameMatch.fold has it.
+---@class S3maphoreMusicNames
+---@field folders table<string, string>
+---@field playlists table<string, S3maphorePlaylist>
+
+---@class S3maphoreCellScores: S3maphorePlaylistSource
+---@field onNotFound fun(names: string[])
+
+---What the player asks the global script for: which of these names are no place.
+---@class S3maphoreCellNamesRequest
+---@field names string[] In lower case.
+---@field player openmw.GObject
+
 ---@class S3maphoreSourcedPlaylist
 ---@field origin string Where it comes from, for a problem to name.
 ---@field owner string What edits of it are saved under, which must not change between two starts.
 ---@field playlist S3maphorePlaylist
+
+---One thing a songbook says in a list.
+---@class S3maphoreSongbookValue
+---@field line integer
+---@field quoted boolean? In quotes, so it is taken as it is.
+---@field text string
+
+---A line of a songbook and what is under it.
+---@class S3maphoreSongbookEntry
+---@field entries S3maphoreSongbookEntry[]
+---@field indent integer? The spaces before it. Nil when it is part of another line.
+---@field inline boolean? The same words as the item it is in, read as a key and a value.
+---@field isItem boolean? On a list, after a dash.
+---@field key string?
+---@field line integer
+---@field list S3maphoreSongbookValue[]? What it says in [square brackets].
+---@field quoted boolean?
+---@field text string? What is after the colon, or the item itself.
+---@field written string? A list in brackets as it stands there.
+
+---@class S3maphoreSongbookRange
+---@field isPercent boolean?
+---@field max number?
+---@field maxOpen boolean? The most is not part of it.
+---@field min number?
+---@field minOpen boolean? The least is not part of it.
+
+---What there is to choose from, by the ways it can be written.
+---@class S3maphoreSongbookOptions
+---@field byLabel table<string, string[]>
+---@field byValue table<string, string[]>
+---@field exact table<string, string[]>
+---@field labels string[]
+---@field values string[]
+
+---A playlist while it is read from a songbook.
+---@class S3maphoreSongbookPlaylist
+---@field details S3maphoreDetails
+---@field fallback PlaylistFallback
+---@field line integer Where it starts.
+---@field playlist S3maphorePlaylist
+---@field silence PlaylistSilenceParams
+---@field songs table<string, S3maphoreDetails> What is said of its songs, by track path.
+
+---Takes note of a mistake. Returns nothing, for a reader to return that.
+---@alias S3maphoreSongbookReport fun(line: integer, reason: string): nil
+
+---@alias S3maphoreSongbookField fun(entry: S3maphoreSongbookEntry, sheet: S3maphoreSongbookPlaylist, report: S3maphoreSongbookReport): boolean?
+---What the objects of a record play, as the player script found it: a playlist, or songs of its own.
+---@class S3maphoreWorldSourceChoice
+---@field isSpeaker boolean Whether how large the object is says how far it is heard.
+---@field playlistId string?
+---@field tracks string[]?
+
+---The same for the global script, with the songs there are right now.
+---@class S3maphoreWorldSource
+---@field isSpeaker boolean
+---@field randomize boolean
+---@field tracks string[] Empty while its playlist is off.
+
+---@class S3maphoreWorldListener
+---@field isListening boolean Whether the score is quiet.
+---@field player openmw.GObject
+
+---@class S3maphoreWorldMusicFailure
+---@field recordId string
+---@field track string The song that was tried last.
+
+---An object that plays music.
+---@class S3maphoreWorldMusician
+---@field failures integer How many songs in a row did not start.
+---@field index integer? The song that was started last.
+---@field isActor boolean
+---@field isHeard boolean Whether anyone is in hearing range.
+---@field object openmw.GObject
+---@field rank number The lowest play.
+---@field recordId string
+---@field scale number
+---@field scan integer The last time the cells were looked through that it was in one.
+---@field sounded boolean? Whether the song was heard since it was started.
+---@field track string? What it plays.
+---@field wait number Seconds until the next song.
 
 ---@class ExteriorCellData
 ---@field ids string[]
@@ -918,6 +1167,7 @@ tes3 = tes3
 ---@class openmw.interfaces.S3maphore
 ---@field skipTrack fun() Skip the currently playing track. The state machine naturally picks the next track or playlist.
 ---@field playSpecialTrack fun(trackPath: string, reason: S3maphoreStateChangeReason?) Play a one-off track, overriding normal playback until the track ends.
+---@field playStinger fun(trigger: string): boolean Set off a trigger. Returns whether a stinger plays: there may be none for it here and now, or it may be too soon.
 ---@field overrideMusicEnabled fun(enabled: boolean?) Toggle music playback. Without an argument, inverts the current state.
 ---@field getEnabled fun(): boolean Whether music playback is currently enabled.
 ---@field setPlaylistActive fun(id: string, state: boolean) Enable or disable a registered playlist by ID for the current runtime session.

@@ -7,4 +7,7 @@
 ---@type S3maphoreStateWatcher[]
 return {
   require 'scripts.s3.music.musicPlaces',
+  require 'scripts.s3.music.globalVariableWatcher',
+  require 'scripts.s3.music.killCountWatcher',
+  require 'scripts.s3.music.nearby.watcher',
 }

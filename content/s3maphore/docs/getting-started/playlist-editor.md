@@ -12,7 +12,7 @@ Press `F6` in game to open the playlist editor, and again to close it. You can p
 
 The three buttons at the top left switch between your playlists, the [add-ons](#add-ons) and the [settings](#settings). The bar across the bottom is the [music player](#the-music-player).
 
-The left side lists the playlists that have music to play. The buttons above the list switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; **Show hidden** at the bottom lists them. A bright name is a playlist you changed, a dark one is disabled, and a red one has no music. Playlists of an add-on that is off are left out too, and can be opened from the [Add-ons](#add-ons) page. A fourth list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
+The left side lists the playlists that have music to play. The buttons above the list switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; **Show hidden** at the bottom lists them. A bright name is a playlist you changed, a dark one is disabled, and a red one has no music. Playlists of an add-on that is off are left out too, and can be opened from the [Add-ons](#add-ons) page. [Stingers](@/s3maphore/docs/getting-started/stingers.md) have a list of their own once there are any. Another list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
 
 Pick a playlist to see it on the right. Under its name is whether it is playing, and why not if it isn't. If another playlist is playing instead, that line names it. Nothing changes until you press **Save**, and leaving unsaved work asks what to do with it.
 
@@ -47,7 +47,7 @@ The **Enabled** button under a playlist's name switches it off, and then says **
 
 A playlist plays when its rules are true. Each rule has a frame, and a group's frame goes around everything in the group. Click a rule to open it, change its values, turn it into its opposite, replace it or remove it.
 
-**+ Rule** adds one from a list, sorted by the question it answers: where you are, when it is, who you are fighting, and how you are doing. **Choose** lists what the game knows, such as its regions, quests and factions, and **Use where I am now** fills in the place you are standing in.
+**+ Rule** adds one from a list, sorted by the question it answers: where you are, when it is, who you are fighting or [talking to](@/s3maphore/docs/getting-started/themes.md), and how you are doing. **Choose** lists what the game knows, such as its regions, quests and factions, and **Use where I am now** fills in the place you are standing in. For a rule about an object near you, **Use what I am looking at** fills in what is in the middle of the screen.
 
 **+ Group** adds a set of rules of its own, so you can say "in a Dwemer ruin, and either at night or while fighting". Click a group to choose whether it needs all of its rules or just one.
 
@@ -80,6 +80,7 @@ What you write under **Details** belongs to the song, so it shows in every playl
 | Shuffle | Plays the songs in a random order. |
 | Repeat | Starts over after the last song. |
 | Play one song only | Plays a single song, and then nothing until you load a saved game. |
+| Stay silent | Plays nothing while this playlist is the one that would play, and keeps other music quiet too. |
 | Silence between songs | How long it stays quiet after a song: as in the settings, not at all, or for a time you set here. *How often* is the chance of that silence; otherwise the settings decide. |
 | Borrow songs from | Other playlists whose songs this one plays now and then. *How often* is the chance of a borrowed song. |
 
@@ -108,6 +109,8 @@ Edits, names and credits, new playlists and the on/off switch are part of your s
 ## Sharing a playlist
 
 **Share** shows a playlist as one text, with its names and credits. Click in it, select everything with `Ctrl+A`, and copy it with `Ctrl+C`. Below it are the music files the playlist needs, which have to be given along with it.
+
+**As a songbook** shows it as the text of a book instead, which puts the playlist inside a mod: see [songbooks](@/s3maphore/docs/getting-started/songbooks.md).
 
 To use one that somebody gave you, press **New playlist** and then **Paste a shared one**. Click in the box, paste with `Ctrl+V`, and press **Open**. Look it over, and press **Save** to keep it. Changes to a playlist you have installed too are made to that one. Any other is a new playlist, and gets a number if you already have one of that name.
 

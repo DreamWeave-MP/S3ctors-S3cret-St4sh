@@ -17,6 +17,7 @@ local ConditionRegistry = {
 
 local ArgumentKinds = {
   count = true,
+  distance = true,
   grids = true,
   hour = true,
   level = true,
@@ -24,8 +25,10 @@ local ArgumentKinds = {
   nameSet = true,
   objects = true,
   patterns = true,
+  people = true,
   ranges = true,
   services = true,
+  share = true,
   stats = true,
   stringList = true,
 }
@@ -67,6 +70,27 @@ add('Where', 'rule', {
   { id = 'localMerchantType', arguments = { 'services' }, closed = true, options = 'Service' },
   { id = 'exteriorGrid', arguments = { 'grids' }, here = 'grid' },
 })
+-- What is around the player, see nearby/.
+add('Where', 'rule', {
+  {
+    id = 'nearObject',
+    arguments = { 'objects', 'distance' },
+    defaults = { distance = 2000 },
+    here = 'object',
+    options = 'NearbyObject',
+  },
+  {
+    id = 'nearObjectMatch',
+    arguments = { 'patterns', 'distance' },
+    defaults = { distance = 2000 },
+  },
+  { id = 'tilesetShare', arguments = { 'objects', 'share' }, defaults = { share = 0.5 } },
+  {
+    id = 'peopleNearby',
+    arguments = { 'people', 'distance' },
+    defaults = { distance = 1000, people = 5 },
+  },
+})
 
 add('Where', 'rule', {
   {
@@ -78,6 +102,7 @@ add('Where', 'rule', {
   },
 })
 add('Where', 'state', { { id = 'atMarkerCenter', valueType = 'boolean' } })
+add('Where', 'state', { { id = 'nearWorldMusic', valueType = 'boolean' } })
 
 add('When', 'rule', { { id = 'timeOfDay', arguments = { 'hour', 'hour' } } })
 add('When', 'state', {
@@ -98,6 +123,10 @@ add('When', 'rule', {
   },
   { id = 'journal', arguments = { 'ranges' }, options = 'Quest' },
 })
+add('When', 'rule', {
+  { id = 'globalVariable', arguments = { 'ranges' }, exact = true, options = 'GlobalVariable' },
+  { id = 'killCount', arguments = { 'ranges' }, options = 'Actor' },
+})
 
 add('Fighting', 'state', { { id = 'isInCombat', valueType = 'boolean' } })
 add('Fighting', 'rule', {
@@ -109,6 +138,14 @@ add('Fighting', 'rule', {
   { id = 'fightingVampires' },
   { id = 'combatTargetLevelDifference', arguments = { 'level' } },
   { id = 'dynamicStatThreshold', arguments = { 'stats' } },
+})
+
+add('Talking', 'state', { { id = 'isTalking', valueType = 'boolean' } })
+add('Talking', 'rule', {
+  { id = 'talkingTo', arguments = { 'nameSet' }, options = 'Person' },
+  { id = 'talkingToFaction', arguments = { 'nameSet' }, options = 'Faction' },
+  { id = 'talkingToClass', arguments = { 'nameSet' }, options = 'Class' },
+  { id = 'talkingToRace', arguments = { 'nameSet' }, options = 'Race' },
 })
 
 add('You', 'state', {

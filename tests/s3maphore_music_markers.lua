@@ -517,6 +517,7 @@ local function testMistakes()
       { id = 's3m_marker_large_asked', name = 'Asked' },
       { id = 'my_marker', name = 'Town', model = 'meshes/EditorMarker.nif' },
       { id = 'a_door', name = 'Divine Marker', model = 'meshes/editormarker.nif' },
+      { id = 's3m_speaker_band', name = 'Town', model = 'meshes/editormarker.nif' },
       { id = 'a_statue', name = 'Town', model = 'meshes/statue.nif' },
       { id = 's3m_marker_large_special', name = 'Special' },
     },
