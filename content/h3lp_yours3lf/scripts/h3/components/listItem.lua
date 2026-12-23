@@ -9,13 +9,14 @@ local inset = require 'scripts.h3.components.inset'
 local row = require 'scripts.h3.components.row'
 local text = require 'scripts.h3.components.text'
 
-local Next, ToString = next, tostring
+local MathMax, Next, ToString = math.max, next, tostring
 
-local UiContent, UtilVector2 = ui.content, util.vector2
+local UiAlignment, UiContent, UiType, UtilVector2 = ui.ALIGNMENT, ui.content, ui.TYPE, util.vector2
 
 local EmptyOptions = {}
 
-local RelativeWidth = UtilVector2(1, 0)
+-- The room the default template leaves on every side.
+local Padding = 2
 
 ---@param options? H3.ListItemOptions
 ---@return openmw.ui.Layout
@@ -33,6 +34,7 @@ local function listItem(options)
   if labelProps.ignorePointerEvents == nil then labelProps.ignorePointerEvents = true end
 
   local children = options.content or options.children
+  local spread = false
   if not children then
     local label = text {
       text = options.label,
@@ -58,13 +60,17 @@ local function listItem(options)
         secondaryProps.ignorePointerEvents = true
       end
 
-      children = {
-        row {
-          props = { relativeSize = RelativeWidth },
-          children[1],
-          text { text = ToString(options.secondary), props = secondaryProps },
-        },
-      }
+      -- The engine gives the children of a Container no width to fill, so a row that spreads its
+      -- texts apart is a Flex and brings the default template's padding itself.
+      spread = not options.template
+      local secondary = text { text = ToString(options.secondary), props = secondaryProps }
+      if spread then
+        local height = MathMax(labelProps.textSize, secondaryProps.textSize) + 2 * Padding
+        local edge = UtilVector2(Padding, height)
+        children = { { props = { size = edge } }, label, secondary, { props = { size = edge } } }
+      else
+        children = { row { label, secondary } }
+      end
     end
   end
 
@@ -85,8 +91,14 @@ local function listItem(options)
     external = { stretch = 1 }
   end
 
+  if spread then
+    props.horizontal = true
+    if props.arrange == nil then props.arrange = UiAlignment.Center end
+  end
+
   return {
-    template = options.template or inset.template,
+    type = spread and UiType.Flex or nil,
+    template = options.template or not spread and inset.template or nil,
     name = options.name,
     props = props,
     external = external,
