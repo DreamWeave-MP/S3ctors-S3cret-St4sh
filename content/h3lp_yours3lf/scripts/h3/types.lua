@@ -840,7 +840,7 @@
 ---@field root fun(): openmw.ui.Layout?
 ---@field row? { rows: H3UI.FocusRows, index: integer, depth: integer } The innermost scrolling row that leads to the focused control.
 
----@class H3UI.SurfaceOptions
+---@class H3UI.FocusSurfaceOptions
 ---@field onCancel? fun(): nil Runs when Cancel reaches the surface and the focused control did not use it.
 
 ---@class H3UI.Surface
@@ -1228,7 +1228,7 @@
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout
 ---@field resolveTheme fun(): H3UI.Theme
 ---@field scroller fun(layout: openmw.ui.Layout): H3.CollectionScroller The handle for reading and moving a mounted scroll container; a scrolling list or grid adds the row functions.
----@field surface fun(options?: H3UI.SurfaceOptions): H3UI.Surface A handle on this scope's mounted Element as a surface focus can move on.
+---@field surface fun(options?: H3UI.FocusSurfaceOptions): H3UI.Surface A handle on this scope's mounted Element as a surface focus can move on.
 ---@field setChildren fun(layout: openmw.ui.Layout, children: openmw.ui.LayoutOrElement[]) Replace a mounted layout's content with fresh children and invalidate the owning scope.
 ---@field setSelected fun(layout: openmw.ui.Layout, selected: boolean) Change retained selection state and invalidate this scope.
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.

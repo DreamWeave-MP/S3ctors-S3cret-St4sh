@@ -164,7 +164,7 @@ local function new(
   end
 
   ---A handle on this scope's mounted Element as a surface focus can move on.
-  ---@param surfaceOptions? H3UI.SurfaceOptions
+  ---@param surfaceOptions? H3UI.FocusSurfaceOptions
   ---@return H3UI.Surface
   function scope.surface(surfaceOptions)
     Assert(focusManager, 'H3 UI focus is not available in this environment')
