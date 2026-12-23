@@ -50,7 +50,7 @@ local SixthHouseEnemies = {
   ['dagoth uthol'] = true,
 }
 
----@type IDPresenceMap
+---@type string[]
 local GenericDagoth = { 'dagoth' }
 
 ---@type IDPresenceMap
