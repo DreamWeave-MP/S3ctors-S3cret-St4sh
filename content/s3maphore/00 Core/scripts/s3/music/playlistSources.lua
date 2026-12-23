@@ -5,4 +5,7 @@
 ---in this order, and a playlist whose name is taken by then is left out.
 
 ---@type S3maphorePlaylistSource[]
-return {}
+return {
+  require 'scripts.s3.music.cellScores',
+  require 'scripts.s3.music.regionScores',
+}

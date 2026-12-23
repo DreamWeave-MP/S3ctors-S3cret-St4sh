@@ -1,5 +1,6 @@
 ---@omw-context global
 
+local CellNames = require 'scripts.s3.music.cellNames'
 local IsHostile = require 'scripts.s3.isHostile'
 local clear = require 'scripts.s3.clear'
 local szudzik = require 'scripts.s3.szudzik'
@@ -785,6 +786,7 @@ return {
     end,
   },
   eventHandlers = {
+    S3maphoreFindCells = CellNames.find,
     S3maphoreUpdatePresence = updatePresenceInfo,
 
     ---@param transitionInfo S3maphorePresenceRequest

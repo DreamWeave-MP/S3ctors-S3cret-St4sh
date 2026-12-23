@@ -718,6 +718,33 @@ tes3 = tes3
 ---@field battlePriority number Of the songs in `combat`.
 ---@field layers S3maphoreFolderLayer[]? The first that applies wins. Day and night when left out.
 
+---Music for a region: a folder of songs, or the songs of a playlist.
+---@class S3maphoreScore
+---@field folder string? Below music/.
+---@field name string What its playlist is called. The same music has the same name.
+---@field origin string The sound record or folder it comes from.
+---@field tracks string[]?
+
+---The regions that have the same scores.
+---@class S3maphoreScoreGroup
+---@field id string
+---@field origin string
+---@field regionIds string[]
+---@field scores S3maphoreScore[]
+
+---What a score can be the name of, by that name as NameMatch.fold has it.
+---@class S3maphoreMusicNames
+---@field folders table<string, string>
+---@field playlists table<string, S3maphorePlaylist>
+
+---@class S3maphoreCellScores: S3maphorePlaylistSource
+---@field onNotFound fun(names: string[])
+
+---What the player asks the global script for: which of these names are no place.
+---@class S3maphoreCellNamesRequest
+---@field names string[] In lower case.
+---@field player openmw.GObject
+
 ---@class S3maphoreSourcedPlaylist
 ---@field origin string Where it comes from, for a problem to name.
 ---@field owner string What edits of it are saved under, which must not change between two starts.
