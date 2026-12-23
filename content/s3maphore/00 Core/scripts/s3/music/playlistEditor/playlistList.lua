@@ -26,6 +26,8 @@ local ButtonPadding = 24
 local ItemPadding = 2
 -- The room for what is said beside a name that has something said beside it.
 local StatusWidth = 74
+-- How dark the name of a playlist is that the player disabled.
+local DisabledAlpha = 0.6
 
 ---@param id string
 ---@return string
@@ -91,10 +93,21 @@ return function(context)
     end
   end
 
+  ---The playlists of the category in order, without those whose add-on is off: the Add-ons page has
+  ---them.
+  ---@return S3maphorePlaylistRow[]
+  local function available()
+    local all, rows = Catalog.sections()[Categories[category]], {}
+    for index = 1, #all do
+      if PlaylistSets.allows(all[index].id) then rows[#rows + 1] = all[index] end
+    end
+    return sorted(rows)
+  end
+
   ---The first playlist that has something to play, or else the first of all.
   ---@return string?
   function list.first()
-    local rows = sorted(Catalog.sections()[Categories[category]])
+    local rows = available()
     for index = 1, #rows do
       if rows[index].status ~= 'NoMusic' then return rows[index].id end
     end
@@ -116,7 +129,7 @@ return function(context)
     local textSize = Widgets.textSize(ui)
     local rowWidth = size.x - Widgets.ScrollBarSpace
 
-    local all, rows, items, heights = sorted(sections[Categories[category]]), {}, {}, {}
+    local all, rows, items, heights = available(), {}, {}, {}
     local silent = 0
     for index = 1, #all do
       local row = all[index]
@@ -131,8 +144,8 @@ return function(context)
 
     for index = 1, #rows do
       local row = rows[index]
-      local label, status = displayName(row.id), row.status
-      if not PlaylistSets.allows(row.id) then status = 'Off' end
+      local label, isOff = displayName(row.id), row.status == 'Off'
+      local status = isOff and '' or row.status
       status = status ~= '' and Text(StrFormat('Status_%s', status)) or ''
       local labelWidth = rowWidth - 2 * ItemPadding - (status ~= '' and StatusWidth or 0)
       local textHeight = Widgets.lineCount(label, labelWidth, textSize) * textSize
@@ -141,6 +154,7 @@ return function(context)
         name = row.id,
         label = label,
         labelProps = {
+          alpha = isOff and DisabledAlpha or nil,
           autoSize = false,
           multiline = true,
           size = UtilVector2(labelWidth, textHeight),

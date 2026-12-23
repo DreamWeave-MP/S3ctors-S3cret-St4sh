@@ -12,7 +12,7 @@ Press `F6` in game to open the playlist editor, and again to close it. S3maphore
 
 The two buttons at the top left switch between your playlists and the [add-ons](#add-ons). The bar across the bottom is the [music player](#the-music-player).
 
-The left side lists the playlists that have music to play. The buttons above the list switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; the button at the bottom shows them. A fourth list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
+The left side lists the playlists that have music to play. The buttons above the list switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; the button at the bottom shows them. Playlists of an add-on that is off are left out too, and can be opened from the [Add-ons](#add-ons) page. A fourth list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
 
 Pick a playlist to see it on the right. Under its name is whether it is playing, and why not if it isn't. If another playlist is playing instead, that line names it. Nothing changes until you press **Save**, and leaving unsaved work asks what to do with it.
 
@@ -40,7 +40,7 @@ A new playlist plays instead of the ones that came with S3maphore wherever it ma
 
 ## On and off
 
-The **Enabled** button under a playlist's name switches it off, and then says **Disabled**. A disabled playlist never plays by itself, but you can still listen to it.
+The **Enabled** button under a playlist's name switches it off, and then says **Disabled**. A disabled playlist is darker in the list and never plays by itself, but you can still listen to it.
 
 ## When it plays
 

@@ -519,7 +519,15 @@ local function testSwitchingOff()
   click 'actions/active'
   click 'actions/save'
   assertEqual(Catalog.entry('Fields').properties.active, false, 'the switch is saved')
-  assert(shows 'Off', 'and the list shows it')
+  local isDark = false
+  walk(function(layout, path)
+    local props = layout.props
+    if path:find('h3ui_scroll_content/Fields', 1, true) and props and props.text == 'Fields' then
+      isDark = props.alpha ~= nil and props.alpha < 1
+    end
+  end)
+  assert(isDark, 'and the list has its name darker')
+  assert(not shows 'Off', 'without a word about it')
   assert(shows 'Won\'t play', 'and so does the line under its name')
   assert(shows 'Saved. Save your game too', 'and what is left to do')
   click 'tabs/tab_2'
@@ -898,6 +906,7 @@ local function testAddons()
   click 'playlist1/open'
   assert(find 'category/tab_1', 'its playlists open in the other view')
   assert(shows 'Great Halls is switched off', 'and say which set keeps them quiet')
+  assert(not find 'h3ui_scroll_content/Halls', 'but are not listed while it is off')
   click 'actions/addon'
   assert(shows 'Needs: A hall', 'which leads back to it')
   click 'actions/switch'
