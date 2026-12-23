@@ -256,6 +256,29 @@ assertError(function() return When.cheese end, 'no condition named "cheese"')
 assertError(function() When.region { ['x'] = false } end, 'must be true')
 assertError(function() When.normalizedHealth('under', 1) end, 'cannot compare')
 
+-- The window can list a name twice: any of its ranges counts.
+local twice = PlaylistConditions.rule('globalVariable', {
+  { max = 1, min = 1, name = 'mood' },
+  { min = 2, name = 'danger' },
+  { max = 5, min = 5, name = 'mood' },
+})
+assert(
+  PlaylistConditions.equals(
+    loadCode('return ' .. PlaylistConditions.source(twice), { When = When })(),
+    When.any {
+      When.globalVariable { danger = { min = 2 }, mood = 1 },
+      When.globalVariable { mood = 5 },
+    }
+  )
+)
+local asked = {}
+environment.Playback.rules.globalVariable = function(ranges)
+  asked[#asked + 1] = ranges
+  return ranges.mood.min == 5
+end
+assert(PlaylistConditions.compile(twice, environment.Playback, loadCode)() == true)
+assert(#asked == 2 and asked[1].mood.max == 1 and asked[1].danger.min == 2)
+
 -- The playlist's own check is asked like any other rule.
 local answer = false
 local around = PlaylistConditions.compile(
