@@ -38,3 +38,31 @@ date = 2026-07-24
 [[releases]]
 version = "0.82"
 date = 2026-08-04
+
+[[releases]]
+version = "0.9"
+date = 2026-12-23
+summary = "The first release of H3UI: windows, settings pages and themes for OpenMW mods, for mouse, keyboard and controller."
+added = [
+  "H3UI, a toolkit for the windows of OpenMW mods, through I.H3UI: over 30 components, and ready-made dialogs, settings pages, item grids, searchable lists and tabbed windows.",
+  "Settings for how it all looks: a Morrowind, a Starwind and a custom palette, and 41 frame materials that take any color. Mods can add palettes of their own.",
+  "Keys and controller buttons for every H3UI window: move the focus, choose, go back, and carry items. They can be changed on a page of their own.",
+  "Settings pages from a description of the settings, which follow changes made elsewhere and can go back to defaults.",
+  "Scrolling by wheel, thumb, track and buttons. Long lists only build the rows that can be seen.",
+  "Items can be dragged from one slot to another.",
+  "A documentation page for every component, module and interface, with examples to run.",
+]
+changed = [
+  "Windows redraw at most once per frame, and only the part that changed.",
+  "S3lf loads its logger when it is first used, and scripts find out where they run without a failed require.",
+  "Text inputs keep capital letters.",
+]
+fixed = [
+  "Random whole numbers are all equally likely.",
+  "A value of false works in ImageAtlas, and as subscribeHandler in ProtectedTable.",
+  "H3 works on OpenMW builds with Luau as well as on those with LuaJIT.",
+]
+breaking = [
+  "H3 needs OpenMW 0.52 or newer.",
+  "The modules in scripts/s3/components are gone. Use the components of I.H3UI instead.",
+]

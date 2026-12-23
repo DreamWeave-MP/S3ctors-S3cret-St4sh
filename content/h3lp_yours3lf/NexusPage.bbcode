@@ -1,0 +1,102 @@
+[center][size=6][b][color=#ffcc66]H3LP YOURS3LF[/color][/b][/size]
+[size=4][i]Sometimes, you just have to h3lp yours3lf.[/i][/size]
+
+[b][i]Brought to You by DreamWeave-MP[/i][/b]
+
+[size=4]The shared toolbox behind DreamWeave's OpenMW mods, and now [b]H3UI[/b]: real windows, for mouse, keyboard and controller, in any colors you like.[/size][/center]
+
+[line]
+
+[heading][center][color=#ffcc66]I JUST NEED IT FOR ANOTHER MOD[/color][/center]
+[/heading]
+
+Then this is quick:
+
+[list]
+[*][b]1.[/b] Get [url=https://openmw.org/downloads]OpenMW[/url] [b]0.52 or newer[/b].[/*]
+[*][b]2.[/b] Install H3lp Yours3lf with your mod manager.[/*]
+[*][b]3.[/b] Enable [font=Courier New]H3lp Yours3lf.esp[/font], above the mods that need it.[/*]
+[/list]
+
+By hand, extract it to a folder of its own and add this to [font=Courier New]openmw.cfg[/font]:
+
+[code]data="/path/to/H3lp Yours3lf"
+content=H3lp Yours3lf.esp[/code]
+
+By itself it changes nothing in your game.
+
+[size=4][color=#ffcc66][b]Make it look the way you want[/b][/color][/size]
+
+Every window made with H3UI follows [b]your[/b] settings, whichever mod it is from. Look for [b]H3UI[/b] in the script settings:
+
+[list]
+[*][b]Theme[/b] — Morrowind, Starwind, or every color picked by you.[/*]
+[*][b]Frames[/b] — 40 materials in any color, from stone and snow to wood, leather and thatch, or Morrowind's own.[/*]
+[*][b]Keys and buttons[/b] — move through any H3UI window without a mouse, and change what does what.[/*]
+[/list]
+
+[url=https://www.nexusmods.com/morrowind/mods/56836][b]S3maphore 1.0[/b][/url] is the first big mod built on it. Press F6 in there to see what it can do.
+
+[heading][center][color=#ffcc66]I MAKE MODS[/color][/center]
+[/heading]
+
+[size=4][color=#ffcc66][b]H3UI[/b][/color][/size]
+
+Say what the window is. H3UI draws it, themes it, scrolls it, and makes it work on a controller:
+
+[code]local ui = require('openmw.interfaces').H3UI
+
+return ui.window {
+    title = 'My Mod',
+    ui.column {
+        gap = 8,
+        ui.text 'Settings',
+        ui.settings { fields = fields },
+        ui.button {
+            label = 'Apply',
+            tone = 'positive',
+            onActivate = apply,
+        },
+    },
+}[/code]
+
+[list]
+[*]Over 30 components: buttons, sliders, selectors, tabs, text fields, meters, tooltips, item slots with dragging, and lists that scroll.[/*]
+[*]Ready-made dialogs, settings pages, item grids, searchable lists and tabbed windows.[/*]
+[*]Describe your settings once, and get a page that saves them, follows changes made elsewhere and resets to defaults.[/*]
+[*]At most one redraw per frame, only of what changed. Long lists only build the rows you can see.[/*]
+[*]Themes of your own, which players can pick for every H3UI window.[/*]
+[/list]
+
+[size=4][color=#ffcc66][b]And everything else you keep rewriting[/b][/color][/size]
+
+[list]
+[*][b]S3lf[/b] — stats, records and the rest of a game object as plain fields.[/*]
+[*][b]ProtectedTable[/b] — settings as a table that keeps itself up to date.[/*]
+[*][b]State machines, signals, debounce, cooldowns, timers and budgets[/b] — so your onUpdate stays cheap.[/*]
+[*][b]Memoize, pools and lazy loading[/b] — do the work once.[/*]
+[*][b]Image atlases, spell helpers, hostility checks, random numbers, logging[/b] — and more.[/*]
+[/list]
+
+Take one module or all of it. Nothing asks you to build your mod around it.
+
+[center][size=4][url=https://dreamweave-mp.github.io/S3ctors-S3cret-St4sh/h3lp_yours3lf/docs/][b]Documentation, with examples you can run[/b][/url][/size][/center]
+
+[size=4][color=#ffcc66][b]Coming from 0.82[/b][/color][/size]
+
+[list]
+[*]OpenMW 0.52 is the oldest version that works now.[/*]
+[*]The modules in [font=Courier New]scripts/s3/components[/font] are gone. Use the components of [font=Courier New]I.H3UI[/font] instead.[/*]
+[/list]
+
+[heading][center][color=#ffcc66]CREDITS[/color][/center]
+[/heading]
+
+[list]
+[*][b]Dave Corley[/b] — H3lp Yours3lf.[/*]
+[*]Where the frame materials come from is listed [url=https://dreamweave-mp.github.io/S3ctors-S3cret-St4sh/h3lp_yours3lf/source/]with previews of every one[/url].[/*]
+[/list]
+
+Disclaimer: LLMs were used during the development of version 0.9.
+
+[center][url=https://www.patreon.com/c/S3kshun8][img width=85]https://c14.patreon.com/fhd_Patreon_Symbol_6fff9723d3.png[/img][/url]    [url=https://ko-fi.com/magicaldave][img width=147]https://storage.ko-fi.com/cdn/brandasset/logo_white_stroke_small.png[/img][/url][/center]
