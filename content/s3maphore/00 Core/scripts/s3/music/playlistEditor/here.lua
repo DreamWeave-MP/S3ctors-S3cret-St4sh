@@ -35,13 +35,15 @@ return function(context)
   local listOffset, bodyOffset = 0, 0
   ---@type string?
   local failure
+  -- Whether to say that the game has to be saved too.
+  local justSaved = false
 
   local here = {}
 
   ---Start with the smallest place again, which can be another one by now.
   ---@return nil
   function here.reset()
-    chosen, failure, bodyOffset = 1, nil, 0
+    chosen, failure, justSaved, bodyOffset = 1, nil, false, 0
   end
 
   ---@return nil
@@ -65,6 +67,7 @@ return function(context)
       local answer = current()
       local isNew = answer.kind == 'spot' and not answer.spot
       failure = MusicHere.pick(session, answer, choice, reach)
+      justSaved = failure == nil
       -- A new spot is the first of what there is to choose from now.
       if isNew and not failure then chosen = 1 end
       redraw()
@@ -141,6 +144,7 @@ return function(context)
   ---@return string? tone
   local function status()
     if failure then return failure, 'negative' end
+    if justSaved then return Text 'NoteSaved', 'muted' end
     local id = MusicHere.playlistFor((current()))
     if not id then return end
     local _, reason = RightNow.describe {
@@ -226,7 +230,7 @@ return function(context)
       ---@param index integer
       ---@return nil
       onSelect = function(index)
-        chosen, failure = index, nil
+        chosen, failure, justSaved = index, nil, false
         redraw()
       end,
     })

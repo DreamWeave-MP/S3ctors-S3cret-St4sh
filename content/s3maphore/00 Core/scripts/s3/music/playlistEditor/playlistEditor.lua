@@ -784,7 +784,7 @@ local function buildPanes(scope, size)
   local headerHeight = HeaderHeight + ReasonLines * Widgets.textSize(scope)
   -- On a screen too small for it all, the page goes over the edge.
   local bodyHeight = MathMax(height - headerHeight - 2 * Gap - 1, SmallestBody)
-  local listWidth = UtilClamp(MathFloor(width * 0.32), 220, 340)
+  local listWidth = UtilClamp(MathFloor(width * 0.335), 220, 340)
   local pageWidth = width - listWidth - 2 * Gap - 1
 
   pane = {}
