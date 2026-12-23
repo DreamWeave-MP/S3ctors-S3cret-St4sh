@@ -10,7 +10,7 @@ set:
 playlists:
   "ms/cell/6thhouse": "MUSE - Sixth House Dungeons"
   "ms/combat/dagoth": "MUSE - Sixth House Enemies"
-  "ms/combat/dagoth ur": "MUSE - Sixth House Enemies"
+  "ms/combat/dagoth ur": "MUSE - Fighting Dagoth Ur"
 
 tracks:
   "music/ms/cell/6thhouse/exploration1.mp3":

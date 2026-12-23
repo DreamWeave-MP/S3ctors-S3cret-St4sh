@@ -8,8 +8,8 @@ set:
       link: "https://www.nexusmods.com/morrowind/mods/57875"
 
 playlists:
-  "ms/cell/temple": "Temple"
-  "ms/combat/temple": "Temple Combat"
+  "ms/cell/temple": "MUSE - Temple"
+  "ms/combat/temple": "MUSE - Temple Enemies"
 
 tracks:
   "music/ms/cell/temple/exploration1.mp3":

@@ -8,5 +8,5 @@ set:
   replaces: [muse-daedric, muse-dwemer, muse-sixth-house, muse-tombs, muse-vampires]
 
 playlists:
-  "s3/dungeon": "Dungeon"
-  "s3/dungeon-combat": "Dungeon-Combat"
+  "s3/dungeon": "Dungeons"
+  "s3/dungeon-combat": "Dungeon Battles"

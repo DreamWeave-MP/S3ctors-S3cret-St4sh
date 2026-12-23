@@ -8,22 +8,22 @@ set:
 
 playlists:
   "shotn/city":
-    title: "City"
+    title: "Songbook of the North - Towns"
     source: "Songbook of the North"
     artist: "Ancestral Warchants"
     composer: "Juan Carlos Hernández Suárez"
   "shotn/wilds":
-    title: "Wilds"
+    title: "Songbook of the North - Wilds"
     source: "Songbook of the North"
     artist: "Ancestral Warchants"
     composer: "Juan Carlos Hernández Suárez"
   "shotn/combat-city":
-    title: "City Combat"
+    title: "Songbook of the North - Town Battles"
     source: "Songbook of the North"
     artist: "Ancestral Warchants"
     composer: "Juan Carlos Hernández Suárez"
   "shotn/combat-wilds":
-    title: "Wilds Combat"
+    title: "Songbook of the North - Wilds Battles"
     source: "Songbook of the North"
     artist: "Ancestral Warchants"
     composer: "Juan Carlos Hernández Suárez"

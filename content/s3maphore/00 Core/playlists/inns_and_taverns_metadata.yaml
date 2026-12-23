@@ -11,9 +11,9 @@ set:
   replaces: [tamriel-rebuilt, project-cyrodiil, muse-cities, muse-empire, muse-hlaalu, muse-redoran, muse-telvanni]
 
 playlists:
-  "ms/cell/taverns": "Inns and Taverns - Vanilla"
-  "ms/cell/tavern": "Inns and Taverns - Vanilla"
-  "ms/cell/special/taverns": "Taverns"
+  "ms/cell/taverns": "Inns and Taverns - CaptainCreepy"
+  "ms/cell/tavern": "Inns and Taverns"
+  "ms/cell/special/taverns": "Inns and Taverns - Skyrim Songs"
 
 tracks:
   "music/ms/cell/special/taverns/a winter's tale (skyrim).mp3":

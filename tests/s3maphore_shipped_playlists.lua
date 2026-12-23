@@ -35,6 +35,8 @@ local listing =
   assert(io.popen(StrFormat('ls \'%s/content/s3maphore\'/*/playlists/*.lua', root), 'r'))
 -- The playlists that are in a set, by lowercase ID.
 local grouped = {}
+-- What every playlist is called, to tell them apart in the list.
+local titled = {}
 local metadata =
   assert(io.popen(StrFormat('ls \'%s/content/s3maphore\'/*/playlists/*.yaml', root), 'r'))
 for path in metadata:lines() do
@@ -43,6 +45,13 @@ for path in metadata:lines() do
   handle:close()
   local names = text:find '^set:' and text:match '\nplaylists:(\n.*)' or ''
   names = names:match '^(.-)\ntracks:' or names
+  for line in names:gmatch '[^\n]+' do
+    local title = line:match 'title: "([^"]+)"' or line:match '^  "[^"]+": "([^"]+)"'
+    if title then
+      assert(not titled[title], StrFormat('two playlists are called %s', title))
+      titled[title] = path
+    end
+  end
   for _, pattern in ipairs { '\n  "([^"\n]+)":', '\n  ([^%s"][^\n:]*):' } do
     for id in names:gmatch(pattern) do
       grouped[id:lower()] = true

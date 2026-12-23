@@ -8,8 +8,8 @@ set:
       link: "https://www.nexusmods.com/morrowind/mods/55730"
 
 playlists:
-  "ms/cell/telvanni": "Telvanni"
-  "ms/combat/telvanni": "Telvanni Combat"
+  "ms/cell/telvanni": "MUSE - Telvanni Settlement"
+  "ms/combat/telvanni": "MUSE - Telvanni Enemies"
 
 tracks:
   "music/ms/cell/telvanni/exploration1.mp3":
