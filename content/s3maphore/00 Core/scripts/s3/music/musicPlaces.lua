@@ -18,13 +18,15 @@ local Text = require 'scripts.s3.music.text'
 
 local Abs, Floor, Huge, Sqrt, StrFormat = math.abs, math.floor, math.huge, math.sqrt, string.format
 
+local GetSimulationTime = core.getSimulationTime
+
 local CellSize = 8192
 -- The cells around the player's are looked through, which is what any marker can count on.
 local FarthestOutdoors = CellSize
 -- How much farther it is out of a place than into it, for one who walks along the edge.
 local Slack = 1.1
 local CenterShare = 0.5
--- In seconds. A watcher is only told of every other frame.
+-- In seconds of the clock: nobody looks between two songs, and the next one is picked right after.
 local PollInterval = 0.1
 
 local MusicPlaces = {}
@@ -35,7 +37,7 @@ local nearby = {}
 ---@type string?
 local nearbyCell
 local isOutdoors = false
-local revision, untilPoll = 0, 0
+local revision, nextPoll = 0, 0
 
 -- What playlists were last picked for.
 ---@type string?
@@ -190,7 +192,7 @@ local function locate()
 
   if place ~= PlaylistState.musicPlace then
     PlaylistState.musicPlace = place
-    PlaylistState.musicPlaceSince = place and core.getSimulationTime() or nil
+    PlaylistState.musicPlaceSince = place and GetSimulationTime() or nil
   end
   PlaylistState.atMarkerCenter = center
 end
@@ -211,15 +213,14 @@ function MusicPlaces.isIn(places)
   return places[PlaylistState.musicPlace] or false
 end
 
----@param dt number
 ---@return S3maphoreStateChangedFlag?
-function MusicPlaces.update(dt)
+function MusicPlaces.update()
   refresh()
 
   if #nearby > 0 then
-    untilPoll = untilPoll - dt
-    if untilPoll <= 0 then
-      untilPoll = PollInterval
+    local now = GetSimulationTime()
+    if now >= nextPoll then
+      nextPoll = now + PollInterval
       locate()
     end
   end

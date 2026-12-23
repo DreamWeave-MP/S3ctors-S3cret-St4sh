@@ -194,7 +194,8 @@ local function testEdges()
   ---@return integer? flag
   local function step(x)
     gameSelf.position = { x = x, y = 0, z = 5000 }
-    return places.update(1)
+    game.clock.real = game.clock.real + 1
+    return places.update()
   end
 
   assertEqual(step(1030), nil, 'outside')
@@ -344,6 +345,35 @@ local function testNoWrongSongFirst()
   assertEqual(game.music.track, 'music/explore.mp3', 'somewhere else at once')
 end
 
+---What was left while it was quiet between two songs does not play the next one.
+---@return nil
+local function testAfterSilence()
+  local game = start {
+    activators = { { id = 's3m_marker_small_a', name = 'A' } },
+    music = { 'music/a/one.mp3' },
+  }
+  goTo(game, outdoors(0, 0), { { recordId = 's3m_marker_small_a', x = 0, y = 0 } }, 0, 0)
+  local silence = require 'scripts.s3.music.silenceManager'
+  local gameSelf = require 'openmw.self' --[[@as table]]
+
+  -- The song can end at any time between two looks at where the player is.
+  for ticks = 1, 14 do
+    gameSelf.position = { x = 0, y = 0, z = 0 }
+    game.tick(40 + ticks)
+    local played = #game.music.played
+
+    silence.time, game.music.track = 1000, nil
+    game.tick(4)
+    gameSelf.position = { x = 5000, y = 0, z = 0 }
+    game.tick(40)
+    assertEqual(#game.music.played, played, 'it is quiet')
+
+    silence.time = 0
+    game.tick(20)
+    assertEqual(game.music.played[played + 1], 'music/explore.mp3', 'then what belongs there plays')
+  end
+end
+
 ---@return nil
 local function testAPlaylist()
   local files = {
@@ -486,6 +516,7 @@ testFarMarkers()
 testIndoors()
 testDoors()
 testNoWrongSongFirst()
+testAfterSilence()
 testAPlaylist()
 testMistakes()
 testWithoutMarkers()
