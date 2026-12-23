@@ -4,12 +4,12 @@
 ---The page that makes a playlist: what to call it, and when and where, or against whom, it plays.
 
 local Choices = require 'scripts.s3.music.playlistEditor.choices'
-local ConditionTree = require 'scripts.s3.music.playlistEditor.conditionTree'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local StingerFields = require 'scripts.s3.music.playlistEditor.stingerFields'
 local StingerTriggers = require 'scripts.s3.music.stingerTriggers'
 local Text = require 'scripts.s3.music.text'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
+local placeAnswers = require 'scripts.s3.music.placeAnswers'
 
 local StrFormat, StrMatch = string.format, string.match
 
@@ -63,31 +63,9 @@ return function(context, created)
       return result
     end
 
-    local here = Choices.here 'place' --[[@as string?]]
-    local town = here and StrMatch(here, '^(.-),')
-    if here and town then
-      add(Text('InPlace', { place = ConditionTree.titled(here) }), rule('cellNameExact', { here }))
-    end
-    if here then
-      -- A town by what its name starts with, which finds the houses in it too.
-      town = town or here
-      add(
-        Text('InTown', { place = ConditionTree.titled(town) }),
-        rule('cellNameMatch', { allowed = { town }, disallowed = {} })
-      )
-    end
-
-    local marker = Choices.here 'marker' --[[@as string?]]
-    if marker then
-      add(
-        Text('NearMarker', { marker = Choices.name('MusicMarker', marker) }),
-        rule('musicMarker', { marker })
-      )
-    end
-
-    local region = Choices.here 'region' --[[@as string?]]
-    if region then
-      add(Text('InRegion', { region = Choices.name('Region', region) }), rule('region', { region }))
+    local around = placeAnswers()
+    for index = 1, #around do
+      add(around[index].label, around[index].rule)
     end
     add(Text 'Outdoors', state('cellIsExterior', 'eq', true))
     add(Text 'Wilderness', state('cellIsWilderness', 'eq', true))

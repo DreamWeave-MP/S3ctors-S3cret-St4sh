@@ -4,7 +4,10 @@
 ---The playlist being edited: the working copy, what is saved, and what stops it being saved.
 ---Nothing here draws anything.
 
+local AskedPlaces = require 'scripts.s3.music.askedPlaces'
 local MetadataExport = require 'scripts.s3.music.metadataExport'
+local MusicMarkers = require 'scripts.s3.music.musicMarkers'
+local MusicSpots = require 'scripts.s3.music.musicSpots'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistExport = require 'scripts.s3.music.playlistExport'
 local PlaylistImport = require 'scripts.s3.music.playlistImport'
@@ -39,6 +42,9 @@ local function new(catalog, registry)
   session.readOnly = nil
   ---@type table<string, string>
   session.invalid = {}
+  -- The spots that came with a playlist someone shared, until it is saved.
+  ---@type S3maphoreMusicSpot[]
+  local pending = {}
 
   ---What the playlist and its songs are called, and who made them.
   ---@type S3maphorePlaylistEditorDetails
@@ -49,7 +55,7 @@ local function new(catalog, registry)
   ---@return nil
   local function forget()
     session.id, session.working, session.saved, session.readOnly = nil, nil, nil, nil
-    session.invalid = {}
+    session.invalid, pending = {}, {}
     session.details, savedDetails = { playlist = {}, songs = {} }, nil
   end
 
@@ -210,6 +216,16 @@ local function new(catalog, registry)
     if not ok then return plainMessage(failure) end
   end
 
+  ---Have a spot called what its playlist is, unless that has other rules too.
+  ---@return nil
+  local function nameSpot()
+    local root, title = session.condition(), session.details.playlist.title
+    local rule = root.kind == 'and' and #root.children == 1 and root.children[1] or root
+    if title and rule.id == 'musicMarker' and #rule.args[1] == 1 then
+      MusicSpots.rename(rule.args[1][1], title)
+    end
+  end
+
   ---@return boolean saved
   ---@return string? problem
   function session.save()
@@ -220,11 +236,20 @@ local function new(catalog, registry)
     if problem then return false, problem end
     if not session.dirty() then return true end
 
+    for index = 1, #pending do
+      MusicSpots.add(pending[index])
+    end
     local ok, failure = PCall(function()
       if not session.saved or not catalog.equals(working, session.saved) then store(id, working) end
       saveDetails(id)
     end)
-    if not ok then return false, plainMessage(failure) end
+    if not ok then
+      for index = 1, #pending do
+        MusicSpots.remove(pending[index].id)
+      end
+      return false, plainMessage(failure)
+    end
+    nameSpot()
 
     session.open(id)
     return true
@@ -327,6 +352,23 @@ local function new(catalog, registry)
     return songs
   end
 
+  ---The spots the open playlist asks for, which have to come along with it.
+  ---@return S3maphoreMusicSpot[]
+  local function askedSpots()
+    local spots, isKnown = {}, {}
+    AskedPlaces.each(session.condition(), function(place)
+      local spot = MusicSpots.get(place)
+      for index = 1, #pending do
+        if pending[index].id == place then spot = pending[index] end
+      end
+      if spot and not isKnown[place] then
+        isKnown[place] = true
+        spots[#spots + 1] = spot
+      end
+    end)
+    return spots
+  end
+
   ---The open playlist as one text, for someone else to paste or keep as a playlist file.
   ---@param isSongbook? boolean As the text of a book in a plugin.
   ---@return string? text
@@ -338,16 +380,15 @@ local function new(catalog, registry)
 
     local id, details, songs = session.id, session.details.playlist, editedSongs()
     ---@cast id -nil
-    local ok, result = PCall(
-      isSongbook and SongbookWriter or PlaylistExport,
-      id,
-      session.working,
-      catalog.source(id),
-      details,
-      songs
-    )
+    local spots, source = askedSpots(), catalog.source(id)
+    if isSongbook then
+      if #spots > 0 then return nil, Text 'ProblemShareSpot' end
+      local ok, book = PCall(SongbookWriter, id, session.working, source, details, songs)
+      if not ok then return nil, plainMessage(book) end
+      return book
+    end
+    local ok, result = PCall(PlaylistExport, id, session.working, source, spots)
     if not ok then return nil, plainMessage(result) end
-    if isSongbook then return result end
     return SharedDetails.add(result, MetadataExport(id, details, songs))
   end
 
@@ -362,6 +403,30 @@ local function new(catalog, registry)
       number = number + 1
     end
     return StrFormat('%s %d', id, number), number
+  end
+
+  ---The spots someone's playlist came with that are not here yet. One with the ID of another place gets
+  ---an ID of its own.
+  ---@param working S3maphorePlaylistEditorWorking Is changed to ask for the new IDs.
+  ---@param values any
+  ---@return S3maphoreMusicSpot[]
+  local function takeSpots(working, values)
+    local spots, places = {}, MusicMarkers.all().places
+    local root = PlaylistConditions.deserialize(working.condition)
+    for index = 1, Type(values) == 'table' and #values or 0 do
+      local spot = MusicSpots.read(values[index])
+      local known = MusicSpots.get(spot.id)
+      if not known or not MusicSpots.isSame(known, spot) then
+        if known or places[spot.id] then
+          local id = MusicSpots.freeId(spot.id)
+          AskedPlaces.rename(root, spot.id, id)
+          spot.id = id
+        end
+        spots[#spots + 1] = spot
+      end
+    end
+    working.condition = PlaylistConditions.serialize(root)
+    return spots
   end
 
   ---Open a playlist someone shared, to be saved. One that is installed here too gets the changes they
@@ -381,6 +446,8 @@ local function new(catalog, registry)
     if PlaylistConditions.usesOwn(PlaylistConditions.deserialize(working.condition)) then
       return Text 'ProblemPasteOwn'
     end
+    local taken, spots = PCall(takeSpots, working, playlist.spots)
+    if not taken then return Text 'ProblemPaste' end
 
     local shared = given and Type(given.playlists) == 'table' and given.playlists[playlist.id]
     local details = registry.readDetails(shared)
@@ -400,6 +467,8 @@ local function new(catalog, registry)
       details.title = details.title or playlist.id
       if number then details.title = StrFormat('%s %d', details.title, number) end
     end
+
+    pending = spots
 
     -- What the player wrote about a song themselves stays.
     local songs = {}

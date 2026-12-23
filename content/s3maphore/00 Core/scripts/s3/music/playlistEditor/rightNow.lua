@@ -7,6 +7,7 @@ local Borrowing = require 'scripts.s3.music.borrowing'
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local ConditionTree = require 'scripts.s3.music.playlistEditor.conditionTree'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local MusicPlaces = require 'scripts.s3.music.musicPlaces'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
 local Player = require 'scripts.s3.music.player'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
@@ -14,7 +15,7 @@ local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local StingerFields = require 'scripts.s3.music.playlistEditor.stingerFields'
 local Text = require 'scripts.s3.music.text'
 
-local MathHuge, TableConcat, pcall = math.huge, table.concat, pcall
+local MathCeil, MathHuge, TableConcat, pcall = math.ceil, math.huge, table.concat, pcall
 
 ---@type S3maphorePlayback
 local Playback = {
@@ -59,6 +60,12 @@ local function missingRule(id, root)
     node = missing
   end
 
+  if node.id == 'musicMarker' and #node.args[1] == 1 then
+    local distance = MusicPlaces.edge(node.args[1][1])
+    if distance and distance < 0 then
+      return Text('WhyFarther', { distance = MathCeil(-distance) })
+    end
+  end
   if node.kind ~= 'or' then
     return Text('WhyRule', { rule = ConditionTree.whyNot(node, Playback.state.cellName) })
   end
@@ -134,6 +141,31 @@ function RightNow.describe(session, never)
     return 'Playing', Text('WhyBorrowing', { playlist = nameOf(current.id) })
   end
   return 'Waiting', Text 'WhyNext'
+end
+
+---What could play at this moment, the most important first: each is there for when those before it are
+---not.
+---@param most integer
+---@return string[] ids
+function RightNow.stack(most)
+  local ids = {}
+
+  ---@param deck S3maphorePlaylist[]?
+  ---@return nil
+  local function add(deck)
+    for index = 1, deck and #deck or 0 do
+      if #ids == most then return end
+      local playlist = deck[index]
+      if playlist.active and Borrowing.canPlay(playlist) and PlaylistSets.allows(playlist.id) then
+        local ok, matches = pcall(playlist.isValidCallback, Playback)
+        if ok and matches then ids[#ids + 1] = playlist.id end
+      end
+    end
+  end
+
+  add(MusicManager.specialPlaylists)
+  add(MusicManager.activePlaydeck)
+  return ids
 end
 
 return RightNow

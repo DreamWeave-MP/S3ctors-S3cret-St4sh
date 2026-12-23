@@ -8,7 +8,6 @@
 local gameSelf = require 'openmw.self'
 
 local LoadProblems = require 'scripts.s3.music.loadProblems'
-local MarkerSizes = require 'scripts.s3.music.markerSizes'
 local Text = require 'scripts.s3.music.text'
 
 local Abs, Floor, Huge, StrFormat, StrGsub, StrLower, StrMatch, TableRemove, error, next, pcall, type =
@@ -145,14 +144,14 @@ function MusicSpots.own() return own end
 ---@return boolean
 function MusicSpots.isOwn(id) return indexOf(own, id) ~= nil end
 
----@param visit fun(spot: S3maphoreMusicSpot)
+---@param visit fun(spot: S3maphoreMusicSpot, isOwn: boolean)
 ---@return nil
 function MusicSpots.each(visit)
   for index = 1, #own do
-    visit(own[index])
+    visit(own[index], true)
   end
   for index = 1, #shared do
-    visit(shared[index])
+    visit(shared[index], false)
   end
 end
 
@@ -240,18 +239,6 @@ end
 ---A number that is another one after a spot came, went or changed.
 ---@return integer
 function MusicSpots.revision() return revision end
-
----What to place in OpenMW-CS for a place that reaches as far.
----@param radius number
----@return string recordId Of the marker to clone.
----@return number scale
-function MusicSpots.asMarker(radius)
-  local size = MarkerSizes[1]
-  for index = 2, #MarkerSizes do
-    if MarkerSizes[index].radius <= radius then size = MarkerSizes[index] end
-  end
-  return size.id, radius / size.radius
-end
 
 ---@return S3maphoreMusicSpot[]? saved
 function MusicSpots.save()

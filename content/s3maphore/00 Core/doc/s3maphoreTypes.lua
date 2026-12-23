@@ -351,6 +351,7 @@ tes3 = tes3
 ---@field browse fun(id?: string) Opens the first playlist of a category, unless there is work to lose.
 ---@field changed fun() The working copy changed; the header may have something new to say.
 ---@field leavePage fun() Leaves the page that covers the playlist's own.
+---@field leaving fun(action: fun()) Does something that leaves the open playlist, once its unsaved changes are dealt with.
 ---@field rebuild fun() Draws the page and the header again.
 ---@field rebuildHeader fun()
 ---@field rebuildList fun()
@@ -359,6 +360,27 @@ tes3 = tes3
 ---@field show fun(id: string) Opens a playlist from another view.
 ---@field startNew fun()
 ---@field startPaste fun()
+
+---@class S3maphorePlaylistEditorHere
+---@field buildBody fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field buildHeader fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field buildList fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field reset fun()
+
+---A place the player is in, and the rule that is true there.
+---@class S3maphorePlaceAnswer
+---@field kind 'spot'|'place'|'town'|'marker'|'region'
+---@field label string
+---@field name string
+---@field rule S3maphoreConditionNode? Nil for a spot that is yet to be made.
+---@field spot string? The ID of the player's own spot.
+
+---Music to pick for a place: the playlist to borrow from, or a folder with its songs.
+---@class S3maphoreMusicChoice
+---@field label string
+---@field folder string?
+---@field lender string?
+---@field tracks string[]?
 
 ---@class S3maphorePlaylistEditorAddon
 ---@field grouped boolean?
@@ -832,11 +854,28 @@ tes3 = tes3
 
 ---A music marker in one of the cells that were looked through.
 ---@class S3maphorePlacedMarker
+---@field isOwn boolean? Whether it is a spot of the player's own.
+---@field isSpot boolean? Whether it is a spot made in the game, and no marker.
 ---@field place string
 ---@field radius number
 ---@field x number
 ---@field y number
 ---@field z number
+
+---A place someone gave music to while standing in it.
+---@class S3maphoreMusicSpot
+---@field id string In lower case. Conditions ask for it as for the name of a music marker.
+---@field name string
+---@field radius number
+---@field space string The ID of the cell indoors, or of the world outdoors.
+---@field x number
+---@field y number
+---@field z number
+
+---A music marker that S3maphore ships.
+---@class S3maphoreMarkerSize
+---@field id string
+---@field radius number At its usual scale.
 
 ---What the player asks the global script for: the player, the cell they came from, the generation of
 ---the request, and every record to look for the objects of when those changed.

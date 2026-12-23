@@ -33,6 +33,7 @@ local CombatState = require 'scripts.s3.music.combatState'
 local GlobalVariableWatcher = require 'scripts.s3.music.globalVariableWatcher'
 local Keys = require 'scripts.s3.music.keys'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
+local MusicHere = require 'scripts.s3.music.musicHere'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
 local MusicSpots = require 'scripts.s3.music.musicSpots'
@@ -747,6 +748,7 @@ local scriptInterface = {
   eventHandlers = {
     S3maphoreCatalogChanged = function()
       if PlaylistLoader or waitingOnPresence then return end
+      MusicHere.tidy()
       playbackEpoch = playbackEpoch + 1
       resolvePlaylist()
       PlaylistEditor.refresh()

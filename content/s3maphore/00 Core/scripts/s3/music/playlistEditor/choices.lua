@@ -9,6 +9,7 @@ local types = require 'openmw.types'
 
 local GlobalVariables = require 'scripts.s3.music.globalVariables'
 local MusicMarkers = require 'scripts.s3.music.musicMarkers'
+local MusicSpots = require 'scripts.s3.music.musicSpots'
 local ObjectRecords = require 'scripts.s3.music.nearby.records'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local Text = require 'scripts.s3.music.text'
@@ -154,6 +155,7 @@ function Choices.name(kind, value)
   local record = read and read()[value] --[[@as any]]
   -- Some of those one can talk to are creatures, a few gods among them.
   if not record and kind == 'Person' then record = types.Creature.records[value] end
+  if not record and kind == 'MusicMarker' then record = MusicSpots.get(value) end
   if not record then return value end
   local name = kind == 'Quest' and record.questName or record.name
   return name and name ~= '' and name or value
@@ -204,10 +206,20 @@ function Choices.list(kind)
 
     add(read())
     if kind == 'Person' then add(types.Creature.records) end
+    if kind == 'MusicMarker' then
+      local places = MusicMarkers.all().places
+      MusicSpots.each(function(spot)
+        if not places[spot.id] then
+          local detail = spot.name ~= spot.id and spot.id or nil
+          result[#result + 1] = { detail = detail, label = spot.name, value = spot.id }
+        end
+      end)
+    end
   end
 
   TableSort(result, byLabel)
-  lists[kind] = result
+  -- The player can make another spot at any time.
+  if kind ~= 'MusicMarker' then lists[kind] = result end
   return result
 end
 
