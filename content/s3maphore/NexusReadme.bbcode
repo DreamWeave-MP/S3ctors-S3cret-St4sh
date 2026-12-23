@@ -1,138 +1,143 @@
 [center][size=6][b][color=#b48cff]S3MAPHORE[/color][/b][/size]
 [size=4][i]Your music. Your rules.[/i][/size]
 
-[b][i]Brought to You by DreamWeave-MP[/i][/b][/center]
+[b][i]Brought to You by DreamWeave-MP[/i][/b]
 
-[center][size=4][b]Modern, contextual music management for OpenMW.[/b][/size]
+[size=5][b]Stand somewhere. Press F6. Pick a song.
+[color=#ffcc66]It plays there from now on.[/color][/b][/size]
 
-No compromises. No bullshit. Your music responds to the world around you.[/center]
+[size=4]S3maphore is the music player OpenMW never had. It knows where you are, what time it is, who you are talking to and what is trying to kill you, and it picks the music to match.
 
-[heading][center][color=#b48cff]REQUIREMENTS[/color][/center]
+No compromises. No bullshit. [b]No code.[/b][/size][/center]
+
+[line]
+
+[heading][center][color=#b48cff]GET IT RUNNING[/color][/center]
 [/heading]
 
 [list]
-[*][b]OpenMW 0.51 or newer[/b] — [url=https://openmw.org/downloads]Download OpenMW[/url][/*]
-[*][b]H3lp Yours3lf[/b] — [url=https://www.nexusmods.com/morrowind/mods/56417]Download H3lp Yours3lf[/url][/*]
+[*][b]1.[/b] Get [url=https://openmw.org/downloads]OpenMW[/url] [b]0.52 or newer[/b]. S3maphore is only for OpenMW.[/*]
+[*][b]2.[/b] Install [url=https://www.nexusmods.com/morrowind/mods/56417]H3lp Yours3lf[/url] [b]0.9 or newer[/b], and enable [font=Courier New]H3lp Yours3lf.esp[/font].[/*]
+[*][b]3.[/b] Install S3maphore. Enable the [font=Courier New]00 Core[/font] folder and [font=Courier New]S3maphore.esp[/font].[/*]
+[*][b]4.[/b] Start the game. If you hear Morrowind's own music, [b]you're done.[/b][/*]
 [/list]
 
-[heading][center][color=#b48cff]START HERE — WHAT ARE YOU TRYING TO DO?[/color][/center]
+[b]Updating from 0.9 or older? Read [color=#ffcc66]UPDATING[/color] below first.[/b] The folders have changed.
+
+[heading][center][color=#b48cff]WHAT DO YOU WANT TO DO?[/color][/center]
 [/heading]
 
-[color=#b48cff][b][size=5]I just want S3maphore to manage normal Morrowind music.[/size][/b][/color]
+[size=4][color=#b48cff][b]Use a music mod I already have[/b][/color][/size]
 
-Install S3maphore, enable [font=Courier New]00 Core[/font], and enable [font=Courier New]S3maphore.esp[/font].
+Install the music mod the way its own page says. S3maphore comes with playlists for more than twenty of them and finds the songs by itself.
 
-[b]You're done.[/b]
+Press [b]F6[/b] and choose [b]Add-ons[/b] to see every one, whether its music was found, and a switch for each.
 
-Vanilla Explore and Battle music should work immediately.
+[size=4][color=#b48cff][b]Give the place I'm standing in its own music[/b][/color][/size]
 
-[color=#b48cff][b][size=5]I installed a music mod that S3maphore supports.[/size][/b][/color]
+Press [b]F6[/b], then [b]Here[/b], then click some music. That's it. That's the feature.
 
-Install the music mod the way its own page says. S3maphore finds its music by itself.
+Pick whether it is for the spot around you, the building, the whole town or the whole region. Change how far it reaches while you listen. Send it to a friend as text.
 
-Press [b]F6[/b] in game and choose [b]Add-ons[/b] to see every music mod S3maphore supports, whether its music was found, and a switch for each. A few are off until you switch them on, because they play in the same places as another one.
+[size=4][color=#b48cff][b]Make a playlist of my own[/b][/color][/size]
 
-[b]You do not need to edit the music mod or S3maphore's Lua files.[/b]
+Press [b]F6[/b], then [b]New playlist[/b]. Name it, say when it plays, and pick its songs from everything you have installed. Region, weather, hour, health, quests, enemies, crowds, kills: choose from a list, in plain words.
 
-[color=#b48cff][b][size=5]I want to add my own music.[/size][/b][/color]
+You can change every playlist that comes with S3maphore the same way, and always go back to the original.
 
-[center][b][color=#ffcc66][size=6]PUT THE AUDIO FILES IN THE PLAYLIST'S MUSIC FOLDER.[/size][/color][/b]
-[b]There is [color=#9900ff]no Lua step[/color].
-There is [color=#9900ff]no filename-registration step[/color].
-There is [color=#9900ff]no [i]S3maphore[/i] configuration file[/color] you need to edit.[/b][/center]
+[size=4][color=#b48cff][b]Just throw some files in a folder[/b][/color][/size]
 
-S3maphore's playlists already contain the rules deciding [i]when[/i] music should play. You supply the music by placing supported audio files in the folder that playlist reads.
+Name the folder after what it is for, and S3maphore does the rest:
 
-The empty [font=Courier New]Music[/font] directories included with S3maphore are intentional drop zones.
+[list]
+[*][font=Courier New]Music/Explore[/font] and [font=Courier New]Music/Battle[/font] — what you think they are.[/*]
+[*][font=Courier New]Music/Regions/West Gash[/font] — plays in that region.[/*]
+[*][font=Courier New]Music/Cells/Balmora, Guild of Mages[/font] — plays in that one place.[/*]
+[*][font=Courier New]Music/Themes/caius cosades[/font] — plays while you talk to him. The ID of a faction, class or race works too.[/*]
+[*][font=Courier New]Music/Stingers/discovery[/font] — a few notes when you find a new place. Also [font=Courier New]levelup[/font], [font=Courier New]queststarted[/font], [font=Courier New]questcompleted[/font], [font=Courier New]combatwon[/font], [font=Courier New]bounty[/font] and [font=Courier New]promotion[/font].[/*]
+[*][font=Courier New]Music/World/a_siltstrider[/font] — every silt strider plays it, out loud, from where it stands. Any object's ID will do.[/*]
+[/list]
 
-The [font=Courier New].gitkeep[/font] files inside them are only placeholders used to preserve empty directories. Ignore them.
+Region and cell folders can have folders called [font=Courier New]Day[/font], [font=Courier New]Night[/font] and [font=Courier New]Combat[/font] inside.
 
-For example:
+[color=#ffcc66][b]Keep your music in a folder of your own, not in S3maphore's.[/b][/color] An update never touches it there:
 
 [code]My Music/
 └── Music/
-    └── ms/
-        └── cell/
-            └── hlaalu/
-                ├── my-hlaalu-track.mp3
-                └── another-track.mp3[/code]
+    └── Regions/
+        └── West Gash/
+            ├── first song.mp3
+            └── Night/
+                └── quiet song.mp3[/code]
 
-Add [font=Courier New]My Music[/font] to OpenMW as a data directory, and those tracks are part of the Hlaalu playlist.
+Add [font=Courier New]My Music[/font] to OpenMW as a data directory, after S3maphore. MP3, Ogg, Opus, FLAC and WAV all work.
 
-[b]Keep your music in a folder of your own like this one, not in S3maphore's.[/b] An update never touches it there.
+[size=4][color=#b48cff][b]Put music in my mod[/b][/color][/size]
 
-See [b][color=#9900ff][size=4]WHERE TO PUT YOUR MUSIC[/size][/color][/b] below for every existing playlist folder.
-
-[color=#b48cff][size=4][b]I want music to play somewhere S3maphore does not already have a playlist for.[/b][/size][/color]
-
-Press [b]F6[/b] in game and make a playlist: give it a name, say when it plays, and pick its songs from everything you have installed. No files to edit, and it is kept in your save.
-
-To make playlists for a mod of your own, there is a Lua interface as well:
-
-[url=https://dreamweave-mp.github.io/S3ctors-S3cret-St4sh/s3maphore/docs/][b][color=#9900ff]Playlist Author Documentation[/color][/b][/url]
-
-[center][color=#d4d4d8][b]If you are only installing S3maphore, installing supported music packs, or adding songs to existing playlists, you do not need to open or edit a .lua file.[/b][/color][/center]
-
-[heading][center][color=#b48cff]INSTALLATION[/color][/center]
-[/heading]
-[center][size=5][b][color=#ffcc66]Enable 00 Core and S3maphore.esp.[/color][/b][/size]
-[b]That is the whole mod, with playlists for more than twenty music mods.[/b][/center]
-
-[size=4][b]Using an OpenMW mod manager[/b][/size]
+All of this works in OpenMW-CS, without a line of code:
 
 [list]
-[*][b]1.[/b] Install [url=https://www.nexusmods.com/morrowind/mods/56417]H3lp Yours3lf[/url].[/*]
-[*][b]2.[/b] Install S3maphore.[/*]
-[*][b]3.[/b] Enable the [font=Courier New]00 Core[/font] data directory.[/*]
-[*][b]4.[/b] Enable [font=Courier New]S3maphore.esp[/font] in OpenMW's content list.[/*]
-[*][b]5.[/b] Launch the game.[/*]
+[*][b]Music markers[/b] — clone one, name it after a folder, drop it in town. The music starts as you walk in. A folder can hold different songs for the middle, the edge, day, night and battle.[/*]
+[*][b]Speakers[/b] — a bard, a band, a gramophone. The songs come from where it stands, and the soundtrack goes quiet for it.[/*]
+[*][b]Songbooks[/b] — write a playlist as the text of a book, and it is part of your plugin.[/*]
+[*][b]Global variables[/b] — let a quest set a number, and the music follows.[/*]
 [/list]
 
-[b]Installation test:[/b] if normal Explore and Battle music plays, S3maphore is installed correctly.
+[center][size=4][url=https://dreamweave-mp.github.io/S3ctors-S3cret-St4sh/s3maphore/docs/][b][color=#9900ff]All guides, step by step[/color][/b][/url][/size][/center]
 
-Two more folders are optional, because they have music in them:
+[heading][center][color=#b48cff]CONTROLS[/color][/center]
+[/heading]
 
 [list]
-[*][font=Courier New]01 Starwind[/font] — for [url=https://www.nexusmods.com/morrowind/mods/48909]Starwind[/url]. [b]Do not install it for Morrowind.[/b][/*]
+[*][b]F6[/b] — open the window: playlists, Here, add-ons, settings, and a music player along the bottom.[/*]
+[*][b]F7[/b] — go back to the song before.[/*]
+[*][b]F8[/b] — skip this song.[/*]
+[*][b]Shift+F8[/b] — all music on or off.[/*]
+[/list]
+
+Change the keys, or pick controller buttons, under [b]Settings[/b] in that window. Edits, playlists and switches are part of your saved game, so [b]save your game to keep them[/b].
+
+[heading][center][color=#b48cff]SUPPORTED MUSIC MODS[/color][/center]
+[/heading]
+
+S3maphore has the playlists. It does [b]not[/b] include the music, so install the music mod itself. A set without its music does nothing and complains about nothing.
+
+[b]On from the start[/b]
+
+[list]
+[*][url=https://www.nexusmods.com/morrowind/mods/47254]Tamriel Rebuilt - Original Soundtrack[/url][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/55779]Project Cyrodiil Music - Anvil and Sutch[/url][/*]
+[*]The MUSE expansions, listed below. MUSE itself is for MWSE, and you do not need it.[/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/51734]Morrow Winds[/url][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/51769]CaptainCreepy Music Pack for MUSE 2[/url][/*]
+[/list]
+
+[b]Off until you switch them on[/b], because they play in places another set already covers
+
+[list]
+[*][url=https://www.nexusmods.com/morrowind/mods/46312]Better Music System Redone[/url][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/53569]Dynamic Music - Daggerfall Guild Themes[/url][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/55294]Inns and Taverns for Dynamic Music[/url][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/46222]Nordic Lands[/url][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/46229]Provincial Music[/url][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/56798]Elder Scrolls Adventures Redguard Music for Cyrodiil[/url][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/51932]Secrets of the Crystal City[/url][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/53597]Vindsvept Solstheim for Dynamic Music[/url][/*]
+[*]General Dungeon — your own music, in [font=Courier New]Music/s3/dungeon[/font] and [font=Courier New]Music/s3/dungeon-combat[/font][/*]
+[/list]
+
+[b]In folders of their own[/b], because they come with music
+
+[list]
+[*][font=Courier New]01 Starwind[/font] — for [url=https://www.nexusmods.com/morrowind/mods/48909]Starwind[/url], with six songs by Rickoff. [b]Do not install it for Morrowind.[/b][/*]
 [*][font=Courier New]02 Songbook of the North[/font] — playlists and music from [url=https://www.nexusmods.com/morrowind/mods/46936]Songbook of the North[/url], for Skyrim.[/*]
 [/list]
 
-[size=4][b]Manual OpenMW installation[/b][/size]
+Mods that add or replace songs in [font=Courier New]Music/Explore[/font], [font=Courier New]Music/Battle[/font] or [font=Courier New]Music/Special[/font] just work. Mods that play music through MWScript are left alone.
 
-[b]Do not flatten S3maphore into Morrowind's [font=Courier New]Data Files[/font] directory.[/b] Extract it to a folder of its own, and add this to [font=Courier New]openmw.cfg[/font]:
-
-[code]data="/path/to/S3maphore/00 Core"
-content=S3maphore.esp[/code]
-
-[size=4][b]Updating from an older version[/b][/size]
-
-Before 1.0, every set of playlists had a numbered folder of its own. They are all in [font=Courier New]00 Core[/font] now. Delete every other S3maphore [font=Courier New]data=[/font] line from [font=Courier New]openmw.cfg[/font]. If you used Starwind Playlists or Songbook of the North, add the folder that replaces it:
-
-[code]data="/path/to/S3maphore/01 Starwind"
-data="/path/to/S3maphore/02 Songbook of the North"[/code]
-
-[color=#ffcc66][b]If you put your own music into S3maphore's folders, move it before you delete the old version.[/b][/color] The best place for it is a folder of your own with a [font=Courier New]Music[/font] folder in it, added to [font=Courier New]openmw.cfg[/font] after S3maphore. An update never touches it there.
-
-[heading][center][color=#b48cff]WHERE TO PUT YOUR MUSIC[/color][/center]
-[/heading]
-
-[center][size=4][b]Adding your own tracks? This is the section you want.[/b][/size]
-
-Choose the existing playlist you want to supply music for and put your audio files in its listed [font=Courier New]Music/...[/font] folder.
-
-[b]For folder-based playlists, every supported audio file in that folder is discovered automatically. Do not add its filename to a Lua file.[/b]
-
-[b]Use the documented folder names [color=#9900ff]exactly[/color]. Do not [color=#9900ff]invent, rename, or reorganize[/color] them.[/b]
-[/center]
+[b]Every folder these playlists read[/b], if you would rather fill them with songs of your own:
 
 [spoiler]
-[b]Always there[/b]
-
-[list]
-[*][font=Courier New]Music/Explore[/font][/*]
-[*][font=Courier New]Music/Battle[/font][/*]
-[/list]
-
 [b]Tamriel Rebuilt[/b]
 
 [list]
@@ -141,348 +146,103 @@ Choose the existing playlist you want to supply music for and put your audio fil
 [*][font=Courier New]Music/ms/region/grey meadows region[/font][/*]
 [*][font=Courier New]Music/ms/region/lan orethan[/font][/*]
 [*][font=Courier New]Music/ms/region/mournhold hills[/font][/*]
+[*][font=Courier New]Music/ms/region/sacred lands region[/font] — only used when another playlist has no songs.[/*]
 [*][font=Courier New]Music/ms/region/seas[/font][/*]
+[*][font=Courier New]Music/ms/region/telvanni isles[/font][/*]
 [*][font=Courier New]Music/ms/region/telvannis[/font][/*]
 [*][font=Courier New]Music/ms/region/velothis upper[/font][/*]
-[*][font=Courier New]Music/ms/region/sacred lands region[/font][/*]
-[*][font=Courier New]Music/ms/region/telvanni isles[/font][/*]
 [*][font=Courier New]Music/ms/cell/imperialcity[/font][/*]
 [*][font=Courier New]Music/ms/cell/mourncity[/font][/*]
 [*][font=Courier New]Music/ms/cell/telcity[/font][/*]
-[*][font=Courier New]Music/ms/interior/tr dwemer[/font][/*]
 [*][font=Courier New]Music/ms/interior/tr cave[/font][/*]
+[*][font=Courier New]Music/ms/interior/tr dwemer[/font][/*]
 [*][font=Courier New]Music/ms/interior/tr tomb[/font][/*]
-[*][font=Courier New]Music/ms/region/alt orethan region[/font] — disabled fallback target.[/*]
-[*][font=Courier New]Music/ms/region/sacred lands region[/font] — fallback only.[/*]
-[*][font=Courier New]Music/ms/region/aanthirin[/font] — Tamriel Rebuilt - Thirr track source.[/*]
 [/list]
 
 [b]Project Cyrodiil[/b]
 
 [list]
-[*][font=Courier New]Music/ms/interior/cyrodiil tombs imperial[/font][/*]
-[*][font=Courier New]Music/ms/interior/cyrodiil tombs colovian[/font][/*]
-[*][font=Courier New]Music/ms/interior/cyrodiil caves[/font][/*]
 [*][font=Courier New]Music/ms/interior/cyrodiil ayleid[/font][/*]
-[*][font=Courier New]Music/ms/cell/cyrodiil sutch[/font][/*]
+[*][font=Courier New]Music/ms/interior/cyrodiil caves[/font][/*]
+[*][font=Courier New]Music/ms/interior/cyrodiil tombs colovian[/font][/*]
+[*][font=Courier New]Music/ms/interior/cyrodiil tombs imperial[/font][/*]
 [*][font=Courier New]Music/ms/cell/cyrodiil anvil[/font][/*]
+[*][font=Courier New]Music/ms/cell/cyrodiil sutch[/font][/*]
 [*][font=Courier New]Music/ms/cell/nine divine temples[/font][/*]
 [*][font=Courier New]Music/ms/region/cyrodiil brennan bluffs[/font][/*]
-[*][font=Courier New]Music/ms/region/cyrodiil strident coast[/font][/*]
 [*][font=Courier New]Music/ms/region/cyrodiil stirk isle[/font][/*]
+[*][font=Courier New]Music/ms/region/cyrodiil strident coast[/font][/*]
+[/list]
+
+[b]MUSE expansions[/b]
+
+[list]
+[*]Almalexia — [font=Courier New]Music/ms/cell/almalexia[/font], [font=Courier New]Music/ms/combat/almalexia[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/51255]Ashlander[/url] — [font=Courier New]Music/ms/cell/ashlander[/font], [font=Courier New]Music/ms/combat/ashlander[/font][/*]
+[*]Cavern of the Incarnate — [font=Courier New]Music/ms/cell/incarnate[/font][/*]
+[*]Caves — [font=Courier New]Music/ms/interior/cave[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/51993]Daedric[/url] — [font=Courier New]Music/ms/cell/daedric[/font], [font=Courier New]Music/ms/combat/daedric[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/51169]Dwemer[/url] — [font=Courier New]Music/ms/cell/dwemer[/font], [font=Courier New]Music/ms/combat/dwemer[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/52814]Empire[/url] — [font=Courier New]Music/ms/cell/empire[/font], [font=Courier New]Music/ms/cell/imperial[/font], [font=Courier New]Music/ms/combat/empire[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/54639]Hlaalu[/url] — [font=Courier New]Music/ms/cell/hlaalu[/font], [font=Courier New]Music/ms/combat/hlaalu[/font][/*]
+[*]Mournhold and Solstheim — [font=Courier New]Music/ms/cell/mournhold[/font], [font=Courier New]Music/ms/cell/solstheim pack[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/55082]Redoran[/url] — [font=Courier New]Music/ms/cell/redoran[/font], [font=Courier New]Music/ms/combat/redoran[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/51082]Sixth House[/url] — [font=Courier New]Music/ms/cell/6thhouse[/font], [font=Courier New]Music/ms/combat/dagoth[/font], [font=Courier New]Music/ms/combat/dagoth ur[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/55730]Telvanni[/url] — [font=Courier New]Music/ms/cell/telvanni[/font], [font=Courier New]Music/ms/combat/telvanni[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/57875]Temple[/url] — [font=Courier New]Music/ms/cell/temple[/font], [font=Courier New]Music/ms/combat/temple[/font][/*]
+[*][url=https://www.nexusmods.com/morrowind/mods/51407]Tomb[/url] — [font=Courier New]Music/ms/cell/tomb[/font], [font=Courier New]Music/ms/combat/tomb[/font][/*]
+[*]Vampire — [font=Courier New]Music/ms/combat/vampire[/font][/*]
+[*]Vivec — [font=Courier New]Music/ms/cell/vivec[/font], [font=Courier New]Music/ms/combat/vivec[/font][/*]
+[*]Regions — [font=Courier New]Music/ms/region/[/font] and one of [font=Courier New]ascadian isles region[/font], [font=Courier New]ashlands pack[/font], [font=Courier New]azura's coast region[/font], [font=Courier New]bitter coast region[/font], [font=Courier New]grazelands region[/font], [font=Courier New]red mountain region[/font], [font=Courier New]sheogorad region[/font], [font=Courier New]west gash region[/font][/*]
 [/list]
 [/spoiler]
 
-If the context you want [b]does not have an existing playlist[/b], putting music into a newly invented folder will not create one. That is the distinction between:
-
-[list]
-[*][b]Adding music to an existing playlist[/b] — put audio files in its folder. No Lua.[/*]
-[*][b]Creating a new playlist[/b] — define new contextual behavior using the playlist-author API.[/*]
-[/list]
-
-[heading][center][color=#b48cff]WHAT S3MAPHORE DOES[/color][/center]
+[heading][center][color=#b48cff]INSTALLING BY HAND[/color][/center]
 [/heading]
 
-S3maphore replaces OpenMW's built-in music handling with contextual playlists.
+[b]Do not copy S3maphore into Morrowind's [font=Courier New]Data Files[/font].[/b] Extract it to a folder of its own, and add this to [font=Courier New]openmw.cfg[/font]:
 
-Music can react to location, region, cell, faction, enemy, weather, time, tileset, magic effects, or damn near anything else OpenMW exposes to Lua.
+[code]data="/path/to/S3maphore/00 Core"
+content=S3maphore.esp[/code]
 
-For normal users, that complexity is already handled by the playlists S3maphore comes with.
-
-You provide music. S3maphore decides when it plays.
-
-For mod authors, the underlying model is:
-
-[list]
-[*][b]Playlist[/b] — a collection of tracks with rules for when it may play.[/*]
-[*][b]Priority[/b] — decides which valid playlist wins.[/*]
-[*][b]Playdeck[/b] — every playlist S3maphore discovers in your OpenMW installation.[/*]
-[/list]
-
-When game state changes, S3maphore checks the playdeck and [b]deals[/b] the highest-priority valid playlist.
-
-Battle music is not magic. It is simply a playlist with a combat condition and high priority.
-
-[heading][center][color=#b48cff]ADD-ONS[/color][/center]
+[heading][center][color=#ffcc66]UPDATING[/color][/center]
 [/heading]
 
-These sets of playlists come with S3maphore. Press [b]F6[/b] in game and choose [b]Add-ons[/b] to see them all and switch them on or off.
+[color=#ffcc66][b]Did you put music of your own into S3maphore's folders? Move it out before you delete the old version.[/b][/color]
 
-[size=4][b]On from the start[/b][/size]
+Before 1.0, every set of playlists had a numbered folder of its own. They are all in [font=Courier New]00 Core[/font] now. Delete every other S3maphore [font=Courier New]data=[/font] line from [font=Courier New]openmw.cfg[/font]. If you used Starwind Playlists or Songbook of the North, add the folder that replaces it:
 
-[list]
-[*]Tamriel Rebuilt — music from [url=https://www.nexusmods.com/morrowind/mods/47254]Tamriel Rebuilt - Original Soundtrack[/url].[/*]
-[*]Project Cyrodiil — music from [url=https://www.nexusmods.com/morrowind/mods/55779]Project Cyrodiil Music - Anvil and Sutch[/url].[/*]
-[*]MUSE — music from the MUSE expansions, [url=https://www.nexusmods.com/morrowind/mods/51734]Morrow Winds[/url] and the [url=https://www.nexusmods.com/morrowind/mods/51769]CaptainCreepy Music Pack[/url]. See below.[/*]
-[/list]
+[code]data="/path/to/S3maphore/01 Starwind"
+data="/path/to/S3maphore/02 Songbook of the North"[/code]
 
-[size=4][b]Off until you switch them on[/b][/size]
+Update H3lp Yours3lf to 0.9 at the same time. S3maphore 1.0 does not run without it.
 
-These play in places that another set already covers.
-
-[list]
-[*]Better Music System Redone — music from [url=https://www.nexusmods.com/morrowind/mods/46312]Better Music System Redone[/url].[/*]
-[*]Daggerfall Guild Themes — music from [url=https://www.nexusmods.com/morrowind/mods/53569]Dynamic Music - Daggerfall Guild Themes[/url].[/*]
-[*]General Dungeon — your own music, in [font=Courier New]Music/s3/dungeon[/font] and [font=Courier New]Music/s3/dungeon-combat[/font].[/*]
-[*]Inns and Taverns — music from [url=https://www.nexusmods.com/morrowind/mods/55294]Inns and Taverns for Dynamic Music[/url].[/*]
-[*]Nordic Lands — music from [url=https://www.nexusmods.com/morrowind/mods/46222]Nordic Lands[/url].[/*]
-[*]Provincial Music — music from [url=https://www.nexusmods.com/morrowind/mods/46229]Provincial Music[/url].[/*]
-[*]Redguard — music from [url=https://www.nexusmods.com/morrowind/mods/56798]Elder Scrolls Adventures Redguard Music for Cyrodiil[/url].[/*]
-[*]Secrets of the Crystal City — music from [url=https://www.nexusmods.com/morrowind/mods/51932]Secrets of the Crystal City[/url].[/*]
-[*]Vindsvept Solstheim — music from [url=https://www.nexusmods.com/morrowind/mods/53597]Vindsvept Solstheim for Dynamic Music[/url].[/*]
-[/list]
-
-[size=4][b]In folders of their own[/b][/size]
-
-[list]
-[*][font=Courier New]01 Starwind[/font] — for [url=https://www.nexusmods.com/morrowind/mods/48909]Starwind[/url] only, with six songs by Rickoff.[/*]
-[*][font=Courier New]02 Songbook of the North[/font] — playlists and music from [url=https://www.nexusmods.com/morrowind/mods/46936]Songbook of the North[/url].[/*]
-[/list]
-
-[heading][center][color=#b48cff]MUSE-STYLE MUSIC PACKS[/color][/center]
+[heading][center][color=#b48cff]IT'S NOT WORKING[/color][/center]
 [/heading]
 
-S3maphore supports music packs and folder conventions originally designed for MUSE. MUSE itself is an MWSE mod and does not run in OpenMW; you [color=#9900ff]do not need MUSE[/color].
-
-S3maphore has the playlists for them. It does [b]not[/b] include the music, so install the music pack itself.
-
-[color=#d4d4d8][b]General rule:[/b] if S3maphore finds no tracks for a playlist, it ignores that playlist. Missing music does not fill your game with errors.[/color]
-
-[size=4][b]MUSE expansions[/b][/size]
-
-S3maphore includes ports and compatibility playlists for several MUSE expansions.
-
-[spoiler]
-[list]
-[*][url=https://www.nexusmods.com/morrowind/mods/51255]MUSE Expansion - Ashlander[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/ashlander[/font][/*]
-[*][font=Courier New]Music/ms/combat/ashlander[/font][/*]
-[/list]
-[/*]
-[*][font=Courier New]Muse Cavern of the Incarnate[/font]
-[list]
-[*][font=Courier New]Music/ms/cell/incarnate[/font][/*]
-[/list]
-[/*]
-[*][url=https://www.nexusmods.com/morrowind/mods/51169]MUSE Expansion - Dwemer[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/dwemer[/font][/*]
-[*][font=Courier New]Music/ms/combat/dwemer[/font][/*]
-[/list]
-[/*]
-[*][url=https://www.nexusmods.com/morrowind/mods/51082]MUSE Expansion - Sixth House[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/6thhouse[/font][/*]
-[*][font=Courier New]Music/ms/combat/dagoth[/font][/*]
-[*][font=Courier New]Music/ms/combat/dagoth ur[/font][/*]
-[/list]
-[/*]
-[*][url=https://www.nexusmods.com/morrowind/mods/51407]MUSE Expansion - Tomb[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/tomb[/font][/*]
-[*][font=Courier New]Music/ms/combat/tomb[/font][/*]
-[/list]
-[/*]
-[*][url=https://www.nexusmods.com/morrowind/mods/51993]MUSE Expansion - Daedric[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/daedric[/font][/*]
-[*][font=Courier New]Music/ms/combat/daedric[/font][/*]
-[/list]
-[/*]
-[*][url=https://www.nexusmods.com/morrowind/mods/52814]MUSE Expansion - Empire[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/empire[/font][/*]
-[*][font=Courier New]Music/ms/cell/imperial[/font][/*]
-[*][font=Courier New]Music/ms/combat/empire[/font][/*]
-[/list]
-[/*]
-[*][url=https://www.nexusmods.com/morrowind/mods/54639]MUSE Expansion - Hlaalu[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/hlaalu[/font][/*]
-[*][font=Courier New]Music/ms/combat/hlaalu[/font][/*]
-[/list]
-[/*]
-[*][url=https://www.nexusmods.com/morrowind/mods/55082]MUSE Expansion - Redoran[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/redoran[/font][/*]
-[*][font=Courier New]Music/ms/combat/redoran[/font][/*]
-[/list]
-[/*]
-[*][url=https://www.nexusmods.com/morrowind/mods/55730]MUSE Expansion - Telvanni[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/telvanni[/font][/*]
-[*][font=Courier New]Music/ms/combat/telvanni[/font][/*]
-[/list]
-[/*]
-[*][url=https://www.nexusmods.com/morrowind/mods/57875]MUSE Expansion - Temple[/url]
-[list]
-[*][font=Courier New]Music/ms/cell/temple[/font][/*]
-[*][font=Courier New]Music/ms/combat/temple[/font][/*]
-[/list]
-[/*]
-[*][font=Courier New]Muse Almalexia[/font]
-[list]
-[*][font=Courier New]Music/ms/cell/almalexia[/font][/*]
-[*][font=Courier New]Music/ms/combat/almalexia[/font][/*]
-[/list]
-[/*]
-[*][font=Courier New]Muse Vivec[/font]
-[list]
-[*][font=Courier New]Music/ms/cell/vivec[/font][/*]
-[/list]
-[/*]
-[*][font=Courier New]Muse Vivec Palace[/font]
-[list]
-[*][font=Courier New]Music/ms/cell/vivec/vivecpalace.mp3[/font][/*]
-[*][font=Courier New]Music/ms/combat/vivec[/font][/*]
-[/list]
-[/*]
-[*][font=Courier New]Muse Mournhold and Solstheim[/font]
-[list]
-[*][font=Courier New]Music/ms/cell/mournhold[/font][/*]
-[*][font=Courier New]Music/ms/cell/solstheim pack[/font][/*]
-[/list]
-[/*]
-[*][font=Courier New]Muse Regions[/font]
-[list]
-[*][font=Courier New]Music/ms/region/ashlands pack[/font][/*]
-[*][font=Courier New]Music/ms/region/ascadian isles region[/font][/*]
-[*][font=Courier New]Music/ms/region/azura's coast region[/font][/*]
-[*][font=Courier New]Music/ms/region/bitter coast region[/font][/*]
-[*][font=Courier New]Music/ms/region/grazelands region[/font][/*]
-[*][font=Courier New]Music/ms/region/red mountain region[/font][/*]
-[*][font=Courier New]Music/ms/region/sheogorad region[/font][/*]
-[*][font=Courier New]Music/ms/region/west gash region[/font][/*]
-[/list]
-[/*]
-[*][font=Courier New]Muse Caves[/font] — [font=Courier New]Music/ms/interior/cave[/font][/*]
-[*][font=Courier New]Muse Vampire[/font] — [font=Courier New]Music/ms/combat/vampire[/font][/*]
-[/list]
-[/spoiler]
-
-[size=4][b]Morrow Winds[/b][/size]
-
-[url=https://www.nexusmods.com/morrowind/mods/51734]Morrow Winds[/url] is a separate music pack supported by the 03 playlists.
-
-Install it separately, and S3maphore finds its music.
-
-[spoiler]
-S3maphore uses Morrow Winds music from:
+[b]No music at all[/b]
 
 [list]
-[*][font=Courier New]Music/MS/cell[/font][/*]
-[*][font=Courier New]Music/MS/interior[/font][/*]
-[*][font=Courier New]Music/MS/region[/font][/*]
-[*][font=Courier New]Music/MS/combat/Dagoth Ur[/font][/*]
-[/list]
-[/spoiler]
-
-[size=4][b]CaptainCreepy Music Pack[/b][/size]
-
-[url=https://www.nexusmods.com/morrowind/mods/51769]CaptainCreepy Music Pack for MUSE 2[/url] is also supported by the 03 playlists.
-
-[spoiler]
-Its core music is read from:
-
-[list]
-[*][font=Courier New]Music/MS/cell[/font][/*]
-[*][font=Courier New]Music/MS/interior/Daedric[/font][/*]
-[*][font=Courier New]Music/MS/region[/font][/*]
+[*]Is H3lp Yours3lf 0.9 or newer installed, with its [font=Courier New].esp[/font] enabled?[/*]
+[*]Are [font=Courier New]00 Core[/font] and [font=Courier New]S3maphore.esp[/font] enabled?[/*]
+[*]Did the folders end up loose in [font=Courier New]Data Files[/font]? They should not.[/*]
 [/list]
 
-The optional [font=Courier New]01 TAVERNS[/font] module is supported by the Inns and Taverns add-on, which you have to switch on.
+[b]One playlist does not play[/b]
 
-The optional [font=Courier New]02 VAMPIRE COMBAT[/font] module uses [font=Courier New]Music/MS/combat/Vampire[/font].[/spoiler]
+Press [b]F6[/b] and open it. The line under its name says why it is quiet right now. If its set is off, switch it on under [b]Add-ons[/b].
 
-[heading][center][color=#b48cff]USAGE[/color][/center]
-[/heading]
+[b]The music does not change right away[/b]
 
-[size=4][b]Controls[/b][/size]
+A new playlist lets the song that plays finish first. Press [b]F8[/b] to skip it, or switch off [b]Finish the song first[/b] under Settings. Battles, conversations and music markers do not wait.
 
-[list]
-[*][b]F6[/b] — open the playlists: change what plays where, make your own, and switch add-ons on or off.[/*]
-[*][b]F8[/b] — skip the current track.[/*]
-[*][b]Shift+F8[/b] — toggle S3maphore music on or off.[/*]
-[/list]
+[b]S3maphore says it could not use a file[/b]
 
-Both keys can be changed under Settings in the playlist window, where you can also pick a controller button for each.
+Everything else still plays. Press [b]F6[/b], choose [b]Add-ons[/b], then [b]Problems[/b]. It names the file and says what is wrong with it.
 
-[size=4][b]Settings[/b][/size]
+[b]Something else[/b]
 
-The settings are in the playlist window (F6), under Settings. There you can:
-
-[list]
-[*]Enable debug messages.[/*]
-[*]Show track and playlist names.[/*]
-[*]Enable or disable combat music.[/*]
-[*]Control silence tracks.[/*]
-[*]Choose whether a new playlist interrupts or finishes the current track.[/*]
-[/list]
-
-[heading][center][color=#b48cff]COMPATIBILITY[/color][/center]
-[/heading]
-
-Music mods that add or replace tracks in [font=Courier New]Music/Explore[/font], [font=Courier New]Music/Battle[/font], or [font=Courier New]Music/Special[/font] work with S3maphore automatically.
-
-Playlist-based music packs are different. Their tracks may live in custom folders, so S3maphore needs matching playlist definitions.
-
-The included compatibility modules provide those definitions for supported MUSE-style packs, [url=https://www.nexusmods.com/morrowind/mods/53568]Dynamic Music[/url] soundbanks, [url=https://www.nexusmods.com/morrowind/mods/51734]Morrow Winds[/url], [url=https://www.nexusmods.com/morrowind/mods/51769]CaptainCreepy Music Pack[/url], and other music mods.
-
-S3maphore compatibility modules replace the playlist/controller logic required by supported Lua- or MWSE-based music systems. Install the music files they provide, but do not expect their original scripting systems to function under OpenMW.
-
-Mods that play music directly through MWScript are separate. S3maphore does not replace or disable that interface.
-
-[heading][center][color=#b48cff]TROUBLESHOOTING[/color][/center]
-[/heading]
-
-[center][size=4][b]If you edited any S3maphore .lua files while trying to add music, restore or reinstall S3maphore before troubleshooting.
-
-Adding music [color=#9900ff]DOES NOT[/color] require Lua changes.[/b][/size][/center]
-
-[size=4][b]No music plays at all[/b][/size]
-
-[list]
-[*][b]1.[/b] Confirm that [font=Courier New]00 Core[/font] is enabled.[/*]
-[*][b]2.[/b] Confirm that [font=Courier New]S3maphore.esp[/font] is enabled in OpenMW's content list.[/*]
-[*][b]3.[/b] Confirm that H3lp Yours3lf is installed.[/*]
-[*][b]4.[/b] Confirm that S3maphore's folders were not flattened into [font=Courier New]Data Files[/font].[/*]
-[/list]
-
-If vanilla Explore and Battle music works, [font=Courier New]00 Core[/font] is installed correctly.
-
-[size=4][b]Vanilla music works, but an optional playlist does not[/b][/size]
-
-Confirm that:
-
-[list]
-[*]It is switched on under [b]Add-ons[/b] in the playlist window. Press F6 to open it.[/*]
-[*]The music pack it expects is installed.[/*]
-[*]The expected tracks exist somewhere in OpenMW's virtual file system.[/*]
-[/list]
-
-If S3maphore finds no tracks for a playlist, that playlist stays inactive.
-
-[size=4][b]S3maphore says it could not use a playlist file[/b][/size]
-
-There is a mistake in that file. Everything else still plays. Press F6 and choose [b]Add-ons[/b], then [b]Problems[/b], to see what is wrong and what to do about it.
-
-[size=4][b]Still nothing? Time to interrogate the log.[/b][/size]
-
-Enable S3maphore debug messages and inspect [font=Courier New]openmw.log[/font].
-
-S3maphore messages begin with:
-
-[code][ S3MAPHORE ][/code]
-
-[heading][center][color=#b48cff]FOR PLAYLIST AUTHORS[/color][/center]
-[/heading]
-
-S3maphore playlists are Lua modules.
-
-Use built-in rules or combine them into entirely new conditions. The public documentation covers playlist creation, priorities, rules, events, metadata, and the S3maphore interface.
-
-[center][url=https://dreamweave-mp.github.io/S3ctors-S3cret-St4sh/s3maphore/docs/][b]Read the S3maphore playlist-author documentation[/b][/url][/center]
+Switch on debug messages under Settings, look in [font=Courier New]openmw.log[/font] for lines with [font=Courier New][ S3MAPHORE ][/font], and post them with your bug report.
 
 [heading][center][color=#b48cff]2025 MORROWIND MODATHON ACHIEVEMENTS[/color][/center]
 [/heading]
@@ -502,6 +262,7 @@ Use built-in rules or combine them into entirely new conditions. The public docu
 [*][b]Dave Corley[/b] — all S3maphore code. Released under GPL-3.0.[/*]
 [*][url=https://www.nexusmods.com/morrowind/mods/53568][b]Dynamic Music[/b][/url] — the original mod and a major inspiration for S3maphore's contextual music system.[/*]
 [*][b]Settyness[/b] — creator of the S3maphore mod image.[/*]
+[*]The makers of all the music. Each set names them under [b]Add-ons[/b].[/*]
 [/list]
 
 Please enjoy the mod, hack away as you please, and respect the freedoms of your fellow modders and players.
@@ -510,5 +271,4 @@ Disclaimer: LLMs were used during the development of version 0.9 and onward.
 
 [center][i]Let the music roll <3[/i][/center]
 
-[center][url=https://www.patreon.com/c/S3kshun8][img width=85]https://c14.patreon.com/fhd_Patreon_Symbol_6fff9723d3.png[/img][/url]    [img width=160]https://dreamweave-mp.github.io/S3ctors-S3cret-St4sh/img/S3maphoreIcon.png[/img]    [url=https://ko-fi.com/magicaldave][img width=147]https://storage.ko-fi.com/cdn/brandasset/logo_white_stroke_small.png[/img][/url][/center]
-
+[center][url=https://www.patreon.com/c/S3kshun8][img width=85]https://c14.patreon.com/fhd_Patreon_Symbol_6fff9723d3.png[/img][/url]    [img width=160]https://dreamweave-mp.github.io/S3ctors-S3cret-St4sh/img/S3maphoreIcon.png[/img]    [url=https://ko-fi.com/magicaldave][img width=147]https://storage.ko-fi.com/cdn/brandasset/logo_white_stroke_small.png[/img][/url][/center]
