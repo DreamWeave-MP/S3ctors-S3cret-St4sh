@@ -9,7 +9,8 @@ local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistExport = require 'scripts.s3.music.playlistExport'
 local Text = require 'scripts.s3.music.text'
 
-local MathHuge, Next, PCall, ToNumber, ToString = math.huge, next, pcall, tonumber, tostring
+local MathHuge, Next, PCall, StrLower, TableInsert, ToNumber, ToString =
+  math.huge, next, pcall, string.lower, table.insert, tonumber, tostring
 
 -- Ahead of every playlist that comes with S3maphore: whoever makes one wants to hear it.
 local NewPriorities = { Explore = 300, Battle = 150, Special = 40 }
@@ -49,6 +50,16 @@ local function new(catalog, registry)
     session.details, savedDetails = { playlist = {}, songs = {} }, nil
   end
 
+  ---Why a playlist cannot be edited.
+  ---@param id string
+  ---@return string
+  local function whyReadOnly(id)
+    local info = catalog.info(id)
+    return catalog.documentDiagnostic()
+      or info and info.diagnostic
+      or Text(info and info.transient and 'ReadOnlyAdded' or 'ReadOnlyGone')
+  end
+
   ---@param id string
   ---@return nil
   function session.open(id)
@@ -63,10 +74,7 @@ local function new(catalog, registry)
       return
     end
 
-    local info = catalog.info(id)
-    session.readOnly = catalog.documentDiagnostic()
-      or info and info.diagnostic
-      or Text(info and info.transient and 'ReadOnlyAdded' or 'ReadOnlyGone')
+    session.readOnly = whyReadOnly(id)
   end
 
   ---Why a new playlist cannot have this ID, or nil when it can.
@@ -159,6 +167,40 @@ local function new(catalog, registry)
     return problem
   end
 
+  ---@param id string
+  ---@param working S3maphorePlaylistEditorWorking
+  ---@return nil
+  local function store(id, working)
+    local entry = catalog.delta(id, working)
+    if entry then
+      catalog.commit(id, entry)
+    elseif catalog.entry(id) then
+      catalog.delete(id)
+    end
+  end
+
+  ---Add a song to another playlist, and save that one. The open playlist stays as it is.
+  ---@param path string
+  ---@param id string
+  ---@return string? problem
+  function session.copySong(path, id)
+    local isOpen = id == session.id
+    if not isOpen and not catalog.canEdit(id) then return whyReadOnly(id) end
+
+    local target = isOpen and session.working or catalog.draft(id)
+    local tracks = target.properties.tracks
+    for index = 1, #tracks do
+      if StrLower(tracks[index]) == StrLower(path) then
+        local name = registry.getDetails('playlists', id).title or id
+        return Text('ProblemSongThere', { playlist = name })
+      end
+    end
+
+    TableInsert(tracks, path)
+    local ok, failure = PCall(store, id, target)
+    if not ok then return plainMessage(failure) end
+  end
+
   ---@return boolean saved
   ---@return string? problem
   function session.save()
@@ -170,14 +212,7 @@ local function new(catalog, registry)
     if not session.dirty() then return true end
 
     local ok, failure = PCall(function()
-      if not session.saved or not catalog.equals(working, session.saved) then
-        local entry = catalog.delta(id, working)
-        if entry then
-          catalog.commit(id, entry)
-        elseif catalog.entry(id) then
-          catalog.delete(id)
-        end
-      end
+      if not session.saved or not catalog.equals(working, session.saved) then store(id, working) end
       saveDetails(id)
     end)
     if not ok then return false, plainMessage(failure) end

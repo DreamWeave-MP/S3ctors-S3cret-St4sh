@@ -3,6 +3,7 @@
 
 ---The "Songs" tab: the playlist's files in order, and a browser for the installed music.
 
+local openmwUi = require 'openmw.ui'
 local util = require 'openmw.util'
 local vfs = require 'openmw.vfs'
 
@@ -13,8 +14,15 @@ local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 local addDetailFields = require 'scripts.s3.music.playlistEditor.detailFields'
 local Registry = require('scripts.s3.music.musicManager').playlistMetadata
 
-local MathMin, StrFormat, StrLower, StrSub, TableInsert, TableRemove, TableSort =
-  math.min, string.format, string.lower, string.sub, table.insert, table.remove, table.sort
+local MathMin, StrFormat, StrLower, StrSub, TableConcat, TableInsert, TableRemove, TableSort =
+  math.min,
+  string.format,
+  string.lower,
+  string.sub,
+  table.concat,
+  table.insert,
+  table.remove,
+  table.sort
 
 local UtilVector2 = util.vector2
 
@@ -26,6 +34,19 @@ local DetailFields = { 'title', 'artist', 'composer', 'album', 'year' }
 local PickModes = { Text 'PickAdds', Text 'PickPlays' }
 local ListenMode = 2
 local ClearWidth, PickWidth, RowHeight, SearchHeight = 28, 130, 20, 24
+-- What a button is wider than its label.
+local ButtonPadding = 24
+-- The buttons above the songs, in order. Those after the third go below where they do not all fit.
+local ButtonLabels = {
+  Text 'AddSongs',
+  Text 'Listen',
+  Text 'CopyTo',
+  Text 'MoveUp',
+  Text 'MoveDown',
+  Text 'Details',
+  Text 'Remove',
+}
+local FirstButtons = 3
 
 ---@type string[]?
 local musicFiles
@@ -105,6 +126,8 @@ return function(context)
   local markPlaying
   -- The song the buttons are for, by its place in the playlist. None is 0.
   local picked = 0
+  -- Whether the next playlist the player picks gets that song.
+  local isCopying = false
   -- The list of songs on screen, which its own callbacks must not hold either.
   ---@type H3.CollectionScroller?
   local songRows
@@ -119,7 +142,26 @@ return function(context)
   ---@return nil
   function page.reset()
     browsing, browserOffset, offset, query, pickMode = false, 0, 0, '', 1
-    openSong, picked = nil, 0
+    openSong, picked, isCopying = nil, 0, false
+  end
+
+  ---@return string? path
+  ---@return string? name
+  function page.copying()
+    local path = isCopying and session.working and session.working.properties.tracks[picked]
+    if not path then return end
+    return path, session.song(path).title or Registry.getTrackDisplayName(path)
+  end
+
+  ---@return nil
+  function page.stopCopying() isCopying = false end
+
+  ---@return nil
+  local function toggleCopying()
+    isCopying = not isCopying
+    local path, name = page.copying()
+    if path then openmwUi.showMessage(Text('SongCopied', { song = name })) end
+    context.rebuild()
   end
 
   ---Show which song plays now.
@@ -132,6 +174,7 @@ return function(context)
   ---@return nil
   local function browse(open)
     browsing, browserOffset, query, pickMode = open, 0, '', 1
+    isCopying = false
     context.rebuild()
   end
 
@@ -142,13 +185,15 @@ return function(context)
   ---@param path? string
   ---@return nil
   local function openDetails(path)
-    openSong, detailsOffset = path, 0
+    openSong, detailsOffset, isCopying = path, 0, false
     context.rebuild()
   end
 
   ---@return boolean
   function page.cancel()
-    if openSong then
+    if isCopying then
+      toggleCopying()
+    elseif openSong then
       openDetails()
     elseif browsing then
       browse(false)
@@ -354,13 +399,14 @@ return function(context)
     return true
   end
 
-  ---One row of buttons, for the song that is picked in the list below it.
+  ---The buttons for the song that is picked, and the list to pick it from.
   ---@param ui H3UI.Scope
   ---@param size openmw.util.Vector2
   ---@return openmw.ui.LayoutOrElement[]
   local function buildTracks(ui, size)
     local tracks = session.working.properties.tracks
     picked = MathMin(picked, #tracks)
+    isCopying = page.copying() ~= nil
 
     ---@type fun()
     local redrawButtons
@@ -402,6 +448,13 @@ return function(context)
           onActivate = listenToPicked,
         }),
         Widgets.action(scope, {
+          name = 'copyTo',
+          label = Text 'CopyTo',
+          enabled = path ~= nil,
+          tone = isCopying and 'link' or nil,
+          onActivate = toggleCopying,
+        }),
+        Widgets.action(scope, {
           name = 'up',
           label = Text 'MoveUp',
           enabled = path ~= nil and picked > 1,
@@ -428,21 +481,50 @@ return function(context)
       }
     end
 
-    local row
+    local count = #ButtonLabels
+    local isWide = Widgets.fits(
+      ui,
+      TableConcat(ButtonLabels),
+      size.x - count * ButtonPadding - (count - 1) * Widgets.Gap
+    )
+    local perRow = isWide and count or FirstButtons
+    local buttonsHeight = isWide and Widgets.LineHeight or 2 * Widgets.LineHeight + Widgets.Gap
+
+    ---@param scope H3UI.Scope
+    ---@return openmw.ui.Layout[][]
+    local function buttonRows(scope)
+      local all, result = buttons(scope), { {} }
+      for index = 1, #all do
+        if index == perRow + 1 then result[2] = {} end
+        TableInsert(result[#result], all[index])
+      end
+      return result
+    end
+
+    ---@type openmw.ui.Layout[]
+    local rows = {}
     local buttonsElement, buttonsUi = ui.isolate(
       ---@param scope H3UI.Scope
       ---@return openmw.ui.Layout
       function(scope)
-        row = Widgets.line(scope, {
-          name = 'song',
-          width = size.x,
-          centered = true,
-          children = buttons(scope),
-        })
-        return row
+        local children = buttonRows(scope)
+        for index = 1, #children do
+          rows[index] = Widgets.line(scope, {
+            name = index == 1 and 'song' or 'songMore',
+            width = size.x,
+            centered = true,
+            children = children[index],
+          })
+        end
+        return scope.column { name = 'buttons', gap = Widgets.Gap, children = rows }
       end
     )
-    function redrawButtons() buttonsUi.setChildren(row, buttons(buttonsUi)) end
+    function redrawButtons()
+      local children = buttonRows(buttonsUi)
+      for index = 1, #children do
+        buttonsUi.setChildren(rows[index], children[index])
+      end
+    end
 
     if #tracks == 0 then return { buttonsElement } end
 
@@ -490,7 +572,7 @@ return function(context)
           onScroll = function(value) offset = value end,
           props = {
             gap = Widgets.ListGap,
-            size = UtilVector2(size.x, size.y - Widgets.LineHeight - Widgets.Gap),
+            size = UtilVector2(size.x, size.y - buttonsHeight - Widgets.Gap),
           },
         }
         return list

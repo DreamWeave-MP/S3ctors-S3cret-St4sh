@@ -216,6 +216,14 @@ function context.rebuild()
   rebuildHeader()
 end
 
+---The song that waits for the player to pick a playlist to copy it to.
+---@return string? path
+---@return string? name
+local function songToCopy()
+  if mode or view == AddonsView or tab ~= SongsTab then return end
+  return pages[SongsTab].copying()
+end
+
 -- What the header last showed, so that typing redraws it only when it has something new to say.
 local shownCount, shownDirty, shownProblem, shownReason, shownState
 
@@ -333,6 +341,18 @@ end
 ---@param id string
 ---@return nil
 function context.select(id)
+  local song, name = songToCopy()
+  if song then
+    local problem = session.copySong(song, id)
+    if not problem then
+      pages[SongsTab].stopCopying()
+      rebuildAll()
+    end
+    ui.showMessage(
+      problem or Text('SongCopiedTo', { playlist = playlistList.displayName(id), song = name })
+    )
+    return
+  end
   if id == session.id and not mode then return end
   leaving(function() openPlaylist(id) end)
 end
@@ -340,7 +360,7 @@ end
 ---@param id? string
 ---@return nil
 function context.browse(id)
-  if id and mode ~= 'new' and not session.dirty() then openPlaylist(id) end
+  if id and mode ~= 'new' and not songToCopy() and not session.dirty() then openPlaylist(id) end
   context.rebuildList()
 end
 
@@ -935,6 +955,7 @@ local function close()
 
   unmount()
   Player.stop()
+  pages[SongsTab].stopCopying()
   mode, exported, failure = nil, nil, nil
   core.sendGlobalEvent 'S3maphorePlaylistEditorClosed'
   Interfaces.UI.removeMode(Interfaces.UI.MODE.Interface)

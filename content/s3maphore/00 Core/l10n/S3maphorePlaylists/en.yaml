@@ -126,6 +126,10 @@ CreateAndPick: "Create"
 
 # Songs
 AddSongs: "Add songs"
+CopyTo: "Copy to"
+SongCopied: "Copied \"{song}\". Now pick a playlist."
+SongCopiedTo: "Added \"{song}\" to \"{playlist}\"."
+ProblemSongThere: "\"{playlist}\" already has this song."
 NoMusicInstalled: "No music files are installed."
 MoveUp: "Up"
 MoveDown: "Down"

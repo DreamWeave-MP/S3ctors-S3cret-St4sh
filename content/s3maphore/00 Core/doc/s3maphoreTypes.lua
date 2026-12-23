@@ -72,6 +72,7 @@ tes3 = tes3
 ---@field clearInvalid fun()
 ---@field problem fun(): string?
 ---@field save fun(): boolean, string?
+---@field copySong fun(path: string, id: string): string? Adds a song to a playlist and saves that one.
 ---@field canRevert fun(): boolean
 ---@field revertDeletes fun(): boolean
 ---@field revert fun(): string?
@@ -240,10 +241,12 @@ tes3 = tes3
 ---@class S3maphorePlaylistEditorPage
 ---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
 ---@field cancel fun(): boolean Closes what is open on the page. False when nothing is.
+---@field copying (fun(): string?, string?)? The song that waits for a playlist to be copied to, and its name.
 ---@field follow fun()? Shows which song plays now.
 ---@field intent (fun(intent: 'use'|'remove'): boolean)? Does what the button is for. False when there is nothing to do it to.
 ---@field reset fun() Forgets where the player was, for another playlist.
 ---@field start fun()? Opens the page on what there is to do first.
+---@field stopCopying fun()?
 
 ---@class S3maphorePlaylistEditorStripState
 ---@field names integer? The revision of the metadata.

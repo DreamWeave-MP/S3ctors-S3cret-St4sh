@@ -101,7 +101,7 @@ local function color(r, g, b, a)
   return value
 end
 
-local uiModes, screen = {}, vector(1920, 1080)
+local messages, uiModes, screen = {}, {}, vector(1920, 1080)
 local Music = { 'music/explore/one.mp3', 'music/explore/two.mp3', 'music/battle/three.mp3' }
 
 local Interfaces = {
@@ -172,6 +172,7 @@ local modules = {
       __index = function() return { name = 'Windows', size = screen } end,
     }),
     screenSize = function() return screen end,
+    showMessage = function(text) messages[#messages + 1] = text end,
     texture = function(value) return value end,
   },
   ['openmw.types'] = { NPC = { classes = { records = {} } } },
@@ -549,6 +550,42 @@ local function testTracks()
   assert(shows '2. three', 'and Cancel goes back to the list')
 end
 
+---A song goes to the next playlist that is picked, and to nothing else that is clicked on the way.
+---@return nil
+local function testCopyingASong()
+  local fight = 'h3ui_scroll_content/Fight'
+  click 'h3ui_scroll_content/track_2'
+  click 'song/copyTo'
+  assertEqual(messages[#messages], 'Copied "three". Now pick a playlist.', 'it says what')
+
+  click 'category/tab_2'
+  assert(shows '2. three', 'another category leaves the playlist open')
+  click 'views/tab_2'
+  click 'views/tab_1'
+  assert(not Catalog.entry 'Fight', 'and neither that nor another view copies anything')
+
+  click(fight)
+  local tracks = Catalog.draft('Fight').properties.tracks
+  assertEqual(table.concat(tracks, ' '), table.concat(Music, ' '), 'the song is added at the end')
+  assertEqual(messages[#messages], 'Added "three" to "Fight".', 'and says where')
+  assert(shows '2. three', 'the open playlist stays open, with what is not saved')
+  local saved = Catalog.draft('Fields').properties.tracks
+  assertEqual(saved[2], Music[2], 'nor is that saved along with it')
+
+  click 'song/copyTo'
+  click(fight)
+  assertEqual(messages[#messages], '"Fight" already has this song.', 'it says why not')
+  assertEqual(#Catalog.draft('Fight').properties.tracks, 3, 'a song is not added twice')
+  press 'cancel'
+  click(fight)
+  assert(find 'Dialog/cancel', 'after Cancel a playlist is opened as ever')
+  click 'Dialog/cancel'
+
+  Catalog.delete 'Fight'
+  Editor.refresh()
+  click 'category/tab_1'
+end
+
 local function testProperties()
   click 'tabs/tab_3'
   click 'priorityTier/open'
@@ -701,12 +738,12 @@ local function testRedrawsAreSmall()
   click 'h3ui_scroll_content/track_1'
   made, redrawn = drawn(function() click 'song/down' end)
   assertEqual(made, 0, 'a song that moves builds no Element')
-  assertEqual(redrawn, 'header song tracks', 'it redraws the buttons and the list')
+  assertEqual(redrawn, 'buttons header tracks', 'it redraws the buttons and the list')
 
   local up = assert(find 'song/up')
   made, redrawn = drawn(function() up.events.focusGain(nil, up) end)
   assertEqual(made, 0, 'a button under the pointer builds nothing')
-  assertEqual(redrawn, 'song', 'and redraws the buttons alone')
+  assertEqual(redrawn, 'buttons', 'and redraws the buttons alone')
   up.events.focusLoss(nil, up)
 
   click 'actions/revert'
@@ -1064,6 +1101,7 @@ testListValues()
 testLeavingAsks()
 testSwitchingOff()
 testTracks()
+testCopyingASong()
 testProperties()
 testReverting()
 testInterruptModes()

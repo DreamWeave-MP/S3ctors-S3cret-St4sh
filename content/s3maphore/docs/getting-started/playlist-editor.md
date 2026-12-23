@@ -60,6 +60,7 @@ Pick a song, and the buttons above the list are for that one:
 | Button | What it does |
 | --- | --- |
 | Listen | Plays it now, or stops it. Picking the song a second time plays it too. |
+| Copy to | Adds it to another playlist: press it, then click that playlist on the left. That playlist is saved at once. |
 | Up, Down | Changes the order, which matters when the playlist does not shuffle. |
 | Details | What the song is called, who made it, and its album and year. |
 | Remove | Takes it out of the playlist. |
