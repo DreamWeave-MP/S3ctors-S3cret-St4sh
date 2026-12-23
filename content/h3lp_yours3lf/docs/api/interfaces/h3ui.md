@@ -868,6 +868,24 @@ Documents contain portable declarative data only. Lua functions, runtime-only fi
 
 This is the debugging and tooling boundary: normal game code uses the fast runtime constructors, while documentation tools and editors can preserve the same component and recipe language as data. The document format is versioned deliberately; unsupported versions fail instead of being guessed at.
 
+## Resolved layouts
+
+`H3UI.exportLayout(layout)` writes down what a finished layout hands the engine: every widget, image, colour and position, as plain data. `H3UI.encodeLayout(document)` turns that into JSON. The same layout always gives the same bytes.
+
+```lua
+local layout = H3UI.text 'Ready'
+local json = H3UI.encodeLayout(H3UI.exportLayout(layout))
+```
+
+It is meant for programs that draw or compare H3UI outside the game. [The Resolved Layout Format](@/h3lp_yours3lf/docs/concepts/resolved-layout.md) describes the data.
+
+An export raises, naming the node, when the layout holds something the engine would not read there. That includes a texture made with `ui.texture`, because the engine does not say what a texture was made from. Make it with H3UI instead:
+
+| Function | Result |
+| --- | --- |
+| `H3UI.texture(options)` | The texture `ui.texture(options)` would give, remembered so that it can be exported. |
+| `H3UI.textureRegion(resource)` | The `path`, `offset` and `size` it was made from, or `nil` for a texture H3UI did not make. |
+
 ## Diagnostics
 
 `H3UI.explain(spec)` accepts a root spec or versioned H3UI document and returns the resolved layout, a portable copy of the document, and selector traces:

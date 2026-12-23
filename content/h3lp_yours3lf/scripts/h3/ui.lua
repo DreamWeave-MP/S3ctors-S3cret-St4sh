@@ -127,6 +127,11 @@ function H3UI.exportLayout(layout)
   })
 end
 
+---The JSON of an exported layout. The same layout always gives the same bytes.
+---@param document H3UI.LayoutDocument
+---@return string
+function H3UI.encodeLayout(document) return require 'scripts.h3.layout.encode'(document) end
+
 ---@param spec H3UI.Spec|H3UI.Document
 ---@return table
 function H3UI.explain(spec) return DefaultScope.explain(spec) end

@@ -690,6 +690,7 @@
 ---@field UNSET table Explicit style-removal sentinel.
 ---@field deserialize fun(document: H3UI.Document): H3UI.Spec
 ---@field document fun(root: H3UI.Spec): H3UI.Document
+---@field encodeLayout fun(document: H3UI.LayoutDocument): string The JSON of an exported layout; the same layout always gives the same bytes.
 ---@field explain fun(spec: H3UI.Spec|H3UI.Document): table
 ---@field exportLayout fun(layout: openmw.ui.LayoutOrElement): H3UI.LayoutDocument Writes down what a layout hands the engine, as plain data in the resolved layout format.
 ---@field nineSlice fun(options: H3UI.NineSliceOptions): openmw.ui.Layout
