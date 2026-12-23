@@ -1,19 +1,19 @@
 ---@omw-context menu|player
 
-local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local appearance = require 'scripts.h3.ui.appearance'
 local chrome = require 'scripts.h3.ui.chrome'
 local image = require 'scripts.h3.components.image'
+local textures = require 'scripts.h3.ui.textures'
 
 local Assert, Next, Type = assert, next, type
 
-local UiTexture, UtilVector2 = ui.texture, util.vector2
+local UtilVector2 = util.vector2
 
 local FullHeight, FullWidth = UtilVector2(0, 1), UtilVector2(1, 0)
 
-local WhiteTexture = UiTexture { path = 'white' }
+local WhiteTexture = textures.create { path = 'white' }
 
 ---@param options? H3.DividerOptions
 ---@return openmw.ui.Layout

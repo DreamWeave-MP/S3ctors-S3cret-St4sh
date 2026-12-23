@@ -21,8 +21,11 @@ local SupportPackage = { root = 'tests', folders = { 'support' } }
 -- What S3maphore says, for the stand-in for core.l10n, which cannot read a file in stock Luau.
 local MessagesPath = 'content/s3maphore/00 Core/l10n/S3maphorePlaylists/en.yaml'
 
+-- The suite that compares layouts with the ones kept in tests/golden brings those along.
+local GoldenSuite, GoldenFolder = 'h3ui_layout_golden.lua', 'tests/golden'
+
 local SuitePackages = {
-  h3ui = { H3Package },
+  h3ui = { H3Package, SupportPackage },
   s3maphore = { H3Package, S3maphorePackage, SupportPackage },
 }
 
@@ -132,7 +135,7 @@ local function moduleFiles(suiteName)
   files = {}
   for index = 1, #packages do
     local entry = packages[index]
-    files.hasMessages = files.hasMessages or entry == SupportPackage
+    files.hasMessages = files.hasMessages or entry == S3maphorePackage
     for folder = 1, #entry.folders do
       addModules(files, entry.root, entry.folders[folder])
     end
@@ -154,6 +157,11 @@ local function bundle(suitePath)
   local chunks = { prelude }
   local sourceLines = {}
   local line = lineCount(prelude)
+
+  local function add(text)
+    chunks[#chunks + 1] = text
+    line = line + lineCount(text)
+  end
 
   local function append(header, path, displayPath, footer)
     local contents = readFile(path)
@@ -182,6 +190,21 @@ local function bundle(suitePath)
       StrFormat('./%s', MessagesPath),
       ']====] end\n'
     )
+  end
+  if suiteName == GoldenSuite then
+    add 'modules["support.goldenFiles"] = function() return {\n'
+    local listing = commandOutput(
+      StrFormat(
+        'cd %s && find %s -type f -name \'*.json\' | LC_ALL=C sort',
+        shellQuote(root),
+        shellQuote(GoldenFolder)
+      )
+    )
+    for path in listing:gmatch '[^\n]+' do
+      local text = readFile(StrFormat('%s/%s', root, path)):sub(1, -2)
+      add(StrFormat('[%q] = [====[%s]====],\n', path, text))
+    end
+    add '} end\n'
   end
   append('local function suite(...)', suitePath, suitePath)
 

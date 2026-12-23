@@ -5,7 +5,10 @@ local StrFormat, TableConcat = string.format, table.concat
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_parity_capture%.lua$' or '.'
 
-package.path = StrFormat('%s/content/h3lp_yours3lf/?.lua;%s', root, package.path)
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
+
+local util = require 'support.openmw.util'
 
 local FrameSeconds = 0.1
 
@@ -16,7 +19,6 @@ local statusTexts = {}
 local statusShown = 0
 local now = 0
 local hudVisible = true
-local mouseDown = false
 local tagPaused = false
 local messageOpen = false
 -- The mode the engine has on top, the modes it has yet to report, and the modes that never open.
@@ -34,66 +36,21 @@ local function windowsText(options)
   return StrFormat(' %s', TableConcat(options.windows, ','))
 end
 
-package.preload['openmw.core'] = function()
-  return {
-    API_REVISION = 160,
-    contentFiles = { list = contentList },
-    getGMST = function(name)
-      assert(name == 'fMessageTimePerChar')
-      return 0.1
-    end,
-    getRealTime = function() return now end,
-    isWorldPaused = function() return tagPaused or messageOpen end,
-    sendGlobalEvent = function(name)
-      record(name)
-      tagPaused = name == 'H3UIParityPause'
-    end,
-  }
-end
-package.preload['openmw.input'] = function()
-  return {
-    isMouseButtonPressed = function(button)
-      assert(button == 1)
-      return mouseDown
-    end,
-  }
-end
-package.preload['openmw.debug'] = function()
-  return {
-    takeScreenshot = function()
-      record(statusShown == 0 and 'screenshot' or 'screenshot over the status line')
-      shotTimes[#shotTimes + 1] = now
-    end,
-  }
-end
-package.preload['openmw.util'] = function()
-  return { vector2 = function(x, y) return { x = x, y = y } end }
-end
-package.preload['openmw.ui'] = function()
-  local windowsLayer = { size = { x = 1280, y = 720 } }
-  return {
-    TYPE = { Container = 'Container', Text = 'Text' },
-    content = function(children) return children end,
-    create = function(layout)
-      if layout.name == 'H3UIParityStatus' then
-        assert(layout.layer == 'Notification')
-        statusShown = statusShown + 1
-        statusTexts[#statusTexts + 1] = layout.content[1].content[1].props.text
-        return { destroy = function() statusShown = statusShown - 1 end }
-      end
-
-      record(StrFormat('create %s', layout.name))
-      return { destroy = function() record(StrFormat('destroy %s', layout.name)) end }
-    end,
-    layers = setmetatable({ windowsLayer }, {
-      __index = { indexOf = function(name) return name == 'Windows' and 1 or nil end },
-    }),
-    screenSize = function() return { x = 1280, y = 720 } end,
-    showMessage = function(text) record(StrFormat('message %s', text)) end,
-  }
-end
-package.preload['openmw.interfaces'] = function()
-  return {
+local standIn = require 'support.openmw.init' {
+  core = {
+    gmst = { fMessageTimePerChar = 0.1 },
+    members = {
+      API_REVISION = 160,
+      contentFiles = { list = contentList },
+      getRealTime = function() return now end,
+      isWorldPaused = function() return tagPaused or messageOpen end,
+      sendGlobalEvent = function(name)
+        record(name)
+        tagPaused = name == 'H3UIParityPause'
+      end,
+    },
+  },
+  interfaces = {
     MWUI = { templates = { boxSolid = {}, padding = {}, textNormal = {} } },
     UI = {
       getMode = function() return engineMode end,
@@ -111,8 +68,32 @@ package.preload['openmw.interfaces'] = function()
         messageOpen = true
       end,
     },
-  }
+  },
+  packages = {
+    ['openmw.debug'] = {
+      takeScreenshot = function()
+        record(statusShown == 0 and 'screenshot' or 'screenshot over the status line')
+        shotTimes[#shotTimes + 1] = now
+      end,
+    },
+  },
+  ui = { screenSize = util.vector2(1280, 720) },
+}
+
+local ui = require 'openmw.ui'
+ui.showMessage = function(text) record(StrFormat('message %s', text)) end
+ui.create = function(layout)
+  if layout.name == 'H3UIParityStatus' then
+    assert(layout.layer == 'Notification')
+    statusShown = statusShown + 1
+    statusTexts[#statusTexts + 1] = layout.content[1].content[1].props.text
+    return { destroy = function() statusShown = statusShown - 1 end }
+  end
+
+  record(StrFormat('create %s', layout.name))
+  return { destroy = function() record(StrFormat('destroy %s', layout.name)) end }
 end
+
 package.preload['scripts.s3.fixtures.trace'] = function()
   return { emit = function(fields) traces[#traces + 1] = fields end }
 end
@@ -208,9 +189,9 @@ local function waitsWithoutCapturing()
 end
 
 local function click()
-  mouseDown = true
+  standIn.pressed.mouse[1] = true
   frames(1)
-  mouseDown = false
+  standIn.pressed.mouse[1] = false
   frames(1)
 end
 

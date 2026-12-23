@@ -11,10 +11,11 @@ require 'scripts.h3.ui'
 local appearance = require 'scripts.h3.ui.appearance'
 local appearanceChoices = require 'scripts.h3.ui.appearanceChoices'
 local selector = require 'scripts.h3.components.selector'
+local textures = require 'scripts.h3.ui.textures'
 
 local StrFormat, TableInsert, TableRemove, Type = string.format, table.insert, table.remove, type
 
-local ColorRGB, L10nFactory, RegisterRenderer, ScreenSize, Templates, UiAlignment, UiContent, UiCreate, UiTexture, UiType, UtilClamp, UtilVector2 =
+local ColorRGB, L10nFactory, RegisterRenderer, ScreenSize, Templates, UiAlignment, UiContent, UiCreate, UiType, UtilClamp, UtilVector2 =
   util.color.rgb,
   core.l10n,
   I.Settings.registerRenderer,
@@ -23,13 +24,12 @@ local ColorRGB, L10nFactory, RegisterRenderer, ScreenSize, Templates, UiAlignmen
   ui.ALIGNMENT,
   ui.content,
   ui.create,
-  ui.texture,
   ui.TYPE,
   util.clamp,
   util.vector2
 
 local MarkTexture, WhiteTexture =
-  UiTexture { path = 'textures/menu_map_smark.dds' }, UiTexture { path = 'white' }
+  textures.create { path = 'textures/menu_map_smark.dds' }, textures.create { path = 'white' }
 
 local ScreenPositionLayer = 'Modal'
 

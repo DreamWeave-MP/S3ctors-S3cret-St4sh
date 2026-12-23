@@ -1,11 +1,14 @@
 ---@omw-context none
 
+local StrFormat = string.format
+
 local StrFind, StrFormat = string.find, string.format
 
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_settings_registration%.lua$' or '.'
 
-package.path = StrFormat('%s/content/h3lp_yours3lf/?.lua;%s', root, package.path)
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
 local function assertEqual(actual, expected, message)
   if actual ~= expected then
@@ -13,23 +16,18 @@ local function assertEqual(actual, expected, message)
   end
 end
 
-package.preload['openmw.async'] = function()
-  return { callback = function(_, fn) return fn end }
-end
-
-package.preload['openmw.core'] = function()
-  return {
-    l10n = function(context)
-      return function(key) return StrFormat('%s:%s', context, key) end
-    end,
-  }
-end
-
 -- The engine's settings interface, as far as a registration goes: a section can be registered
 -- once, and a menu script's groups must outlive a save.
 local engineGroups, enginePages = {}, {}
-package.preload['openmw.interfaces'] = function()
-  return {
+-- The screen, as the interface's layers report it.
+local screen = { x = 1920, y = 1080 }
+local standIn = require 'support.openmw.init' {
+  core = {
+    l10n = function(context)
+      return function(key) return StrFormat('%s:%s', context, key) end
+    end,
+  },
+  interfaces = {
     Settings = {
       registerGroup = function(options)
         if not options.permanentStorage then
@@ -44,36 +42,12 @@ package.preload['openmw.interfaces'] = function()
       end,
       registerPage = function(options) enginePages[#enginePages + 1] = options end,
     },
-  }
-end
-
-package.preload['openmw.util'] = function()
-  return { vector2 = function(x, y) return { x = x, y = y } end }
-end
-
-local created, destroyed, listed = {}, 0, {}
--- The screen, as the interface's layers report it.
-local screen = { x = 1920, y = 1080 }
-package.preload['openmw.ui'] = function()
-  return {
+  },
+  ui = {
     layers = { { name = 'HUD', size = { x = 1, y = 1 } }, { name = 'Windows', size = screen } },
-    create = function(layout)
-      local element = { layout = layout }
-      element.destroy = function() destroyed = destroyed + 1 end
-      element.update = function() element.updated = (element.updated or 0) + 1 end
-      created[#created + 1] = element
-      return element
-    end,
-    registerSettingsPage = function(options) listed[#listed + 1] = options end,
-    removeSettingsPage = function(options)
-      for index = 1, #listed do
-        if listed[index] == options then return table.remove(listed, index) end
-      end
-      error 'removed a page that was not listed'
-    end,
-  }
-end
-
+  },
+}
+local created, listed = standIn.ui.created, standIn.ui.pages
 local theme = {}
 package.preload['scripts.h3.ui.appearance'] = function()
   return { current = function() return theme end }
@@ -238,7 +212,7 @@ local function testAGameStartReplacesEveryPage()
 
   pages.onStateChanged()
 
-  assertEqual(destroyed, 1, 'the old element is destroyed')
+  assertEqual(#created - #standIn.ui.elements, 1, 'the old element is destroyed')
   assertEqual(#listed, 1, 'one page is still listed')
   assert(listed[1] ~= before, 'and it is a new one')
   assertEqual(listed[1].element, created[2], 'drawn by a new element')
@@ -258,7 +232,7 @@ local function testAScreenThatChangesSizeResizesEveryPage()
   assertEqual(#created, made, 'no element is made: the window may be showing the one it has')
   assertEqual(#listed, shown, 'and no page leaves the list')
   assert(element.layout ~= before, 'the page is laid out again')
-  assertEqual(element.updated, 1, 'and drawn again')
+  assertEqual(standIn.ui.updates[element], 1, 'and drawn again')
   local spec = element.layout.page
   assertEqual(spec.size.x, 1024 - 370, 'as wide as the window leaves it now')
   assertEqual(spec.size.y, 576 - 150, 'and as tall')

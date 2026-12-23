@@ -6,11 +6,13 @@ local util = require 'openmw.util'
 
 local Runtime = require 'scripts.h3.runtime'
 local chromeAssets = require 'scripts.h3.ui.themes.chromeAssets'
+local textures = require 'scripts.h3.ui.textures'
 
 local Assert, Next, SetMetatable, StrFormat, StrGmatch, TableConcat, TableSort, ToString, Type =
   assert, next, setmetatable, string.format, string.gmatch, table.concat, table.sort, tostring, type
 
-local UiContent, UiTexture, UiType, UtilVector2 = ui.content, ui.texture, ui.TYPE, util.vector2
+local CreateTexture, UiContent, UiType, UtilVector2 =
+  textures.create, ui.content, ui.TYPE, util.vector2
 local UserdataType, UserdataTypeName = Runtime.userdataType, Runtime.userdataTypeName
 
 local TextureCache = {}
@@ -99,7 +101,7 @@ local function texture(value)
 
       local result = TextureCache[key]
       if not result then
-        result = UiTexture { path = path, offset = offset, size = size }
+        result = CreateTexture { path = path, offset = offset, size = size }
         TextureCache[key] = result
       end
 
@@ -111,7 +113,7 @@ local function texture(value)
     local result = TextureCache[value]
 
     if not result then
-      result = UiTexture { path = value }
+      result = CreateTexture { path = value }
       TextureCache[value] = result
     end
 

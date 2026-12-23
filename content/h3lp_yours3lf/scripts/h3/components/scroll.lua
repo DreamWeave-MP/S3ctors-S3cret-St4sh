@@ -9,16 +9,17 @@ local util = require 'openmw.util'
 local appearance = require 'scripts.h3.ui.appearance'
 local chrome = require 'scripts.h3.ui.chrome'
 local eventHandlers = require 'scripts.h3.components.eventHandlers'
+local textures = require 'scripts.h3.ui.textures'
 
 local Assert, MathFloor, MathMax, MathMin, Next, SetMetatable, Type =
   assert, math.floor, math.max, math.min, next, setmetatable, type
 
-local ColorRGB, UiContent, UiTexture, UiType, UtilClamp, UtilVector2 =
-  util.color.rgb, ui.content, ui.texture, ui.TYPE, util.clamp, util.vector2
+local ColorRGB, UiContent, UiType, UtilClamp, UtilVector2 =
+  util.color.rgb, ui.content, ui.TYPE, util.clamp, util.vector2
 
 local EmptyOptions, EmptyContent = {}, {}
 
-local WhiteTexture = UiTexture { path = 'white' }
+local WhiteTexture = textures.create { path = 'white' }
 
 local ThumbColor = ColorRGB(0.65, 0.52, 0.25)
 

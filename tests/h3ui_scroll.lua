@@ -1,49 +1,18 @@
 ---@omw-context none
 
+local StrFormat = string.format
+
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_scroll%.lua$' or '.'
 
-package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-local GetMetatable, MathFloor, NewProxy, PCall, StrFind, StrFormat, ToString, Type =
-  getmetatable, math.floor, newproxy, pcall, string.find, string.format, tostring, type
+local MathFloor, PCall, StrFind, ToString = math.floor, pcall, string.find, tostring
 
-package.preload['openmw.async'] = function()
-  return { callback = function(_, fn) return fn end }
-end
+require 'support.openmw.init'()
 
-package.preload['openmw.ui'] = function()
-  local function content(value)
-    local proxy = NewProxy(true)
-    local metatable = GetMetatable(proxy)
-    metatable.__index = function(_, key)
-      if key == 'add' then
-        return function(_, child) value[#value + 1] = child end
-      end
-      if Type(key) == 'number' then return value[key] end
-    end
-    metatable.__len = function() return #value end
-    return proxy
-  end
-
-  return {
-    content = content,
-    texture = function(options) return options end,
-    TYPE = { Flex = 'Flex', Image = 'Image', Widget = 'Widget' },
-  }
-end
-
-package.preload['openmw.util'] = function()
-  return {
-    clamp = function(value, low, high)
-      if value < low then return low end
-      if value > high then return high end
-      return value
-    end,
-    color = { rgb = function(r, g, b) return { r = r, g = g, b = b } end },
-    vector2 = function(x, y) return { x = x, y = y } end,
-  }
-end
+local ui = require 'openmw.ui'
 
 package.preload['scripts.h3.ui.appearance'] = function()
   return {
@@ -56,7 +25,7 @@ package.preload['scripts.h3.ui.chrome'] = function()
   return {
     frame = function(options)
       return {
-        type = 'Widget',
+        type = ui.TYPE.Widget,
         name = options.name,
         props = options.props,
         events = options.events,
@@ -375,7 +344,7 @@ local function testScrollingListMeasuresItself()
   )
 
   local plain = list { items = rows }
-  assertEqual(plain.type, 'Flex', 'a list without scroll is still a Flex')
+  assertEqual(plain.type, ui.TYPE.Flex, 'a list without scroll is still a Flex')
   assertEqual(scrollBody.contentTarget(plain), plain, 'a plain list holds its own children')
 end
 
@@ -554,7 +523,11 @@ local function testWindowedGridBuildsRows()
   }
   assertEqual(scrollBody.controller(given).maxOffset(), 3 * 40 - 60, 'a given grid counts its rows')
 
-  assertEqual(grid({ columns = 2, items = static }).type, 'Flex', 'a grid without scroll is a Flex')
+  assertEqual(
+    grid({ columns = 2, items = static }).type,
+    ui.TYPE.Flex,
+    'a grid without scroll is a Flex'
+  )
 end
 
 local function testWheelPassesHoverToTheRowUnderThePointer()

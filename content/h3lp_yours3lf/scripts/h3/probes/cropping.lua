@@ -7,10 +7,12 @@ local openmwDebug = require 'openmw.debug'
 local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
+local textures = require 'scripts.h3.ui.textures'
+
 local Print, StrFormat, StrRep = print, string.format, string.rep
 
-local ColorRgb, InsertKey, UiContent, UiCreate, UiTexture, UiType, Vector2 =
-  util.color.rgb, input.KEY.Insert, ui.content, ui.create, ui.texture, ui.TYPE, util.vector2
+local ColorRgb, InsertKey, UiContent, UiCreate, UiType, Vector2 =
+  util.color.rgb, input.KEY.Insert, ui.content, ui.create, ui.TYPE, util.vector2
 
 local Prefix = '[H3UI crop probe]'
 local InterfaceMode = 'Interface'
@@ -23,7 +25,7 @@ local RowCount = 5
 local RowHeight = ChildSize / RowCount
 local ScreenshotDelayFrames = 10
 
-local White = UiTexture { path = 'white' }
+local White = textures.create { path = 'white' }
 local Black, Frame, TextColor = ColorRgb(0, 0, 0), ColorRgb(1, 1, 1), ColorRgb(1, 1, 1)
 local Red, Yellow, Green, Blue, Magenta =
   ColorRgb(1, 0, 0),

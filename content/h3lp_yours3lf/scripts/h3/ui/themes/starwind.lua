@@ -1,11 +1,11 @@
 ---@omw-context menu|player
 
-local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local chromeAssets = require 'scripts.h3.ui.themes.chromeAssets'
+local textures = require 'scripts.h3.ui.textures'
 
-local ColorRGB, UiTexture = util.color.rgb, ui.texture
+local ColorRGB = util.color.rgb
 
 ---@param red number
 ---@param green number
@@ -80,7 +80,7 @@ return {
       thick = 4,
     },
     texture = {
-      white = UiTexture { path = 'white' },
+      white = textures.create { path = 'white' },
     },
   },
   chrome = {

@@ -5,17 +5,16 @@ local StrFormat, TableConcat = string.format, table.concat
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_parity_autostart%.lua$' or '.'
 
-package.path = StrFormat('%s/content/h3lp_yours3lf/?.lua;%s', root, package.path)
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
 local now = 100
 local runs = {}
 
-package.preload['openmw.core'] = function()
-  return { getRealTime = function() return now end }
-end
-package.preload['openmw.interfaces'] = function()
-  return { H3UIParity = { run = function(options) runs[#runs + 1] = options end } }
-end
+require 'support.openmw.init' {
+  core = { members = { getRealTime = function() return now end } },
+  interfaces = { H3UIParity = { run = function(options) runs[#runs + 1] = options end } },
+}
 
 local manifest = require 'scripts.h3.parity.manifest'
 local onFrame = require('scripts.h3.parity.autostart').engineHandlers.onFrame

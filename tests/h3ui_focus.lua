@@ -1,88 +1,16 @@
 ---@omw-context none
 
+local StrFormat = string.format
+
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_focus%.lua$' or '.'
 
-package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-local GetMetatable, NewProxy, PCall, StrFind, StrFormat, ToString, Type =
-  getmetatable, newproxy, pcall, string.find, string.format, tostring, type
+local PCall, StrFind, ToString = pcall, string.find, tostring
 
-package.preload['openmw.async'] = function()
-  return { callback = function(_, fn) return fn end }
-end
-
-package.preload['openmw.input'] = function()
-  return { isMouseButtonPressed = function() return false end }
-end
-
-package.preload['openmw.ui'] = function()
-  -- Content as the engine gives it: by position, by a child's name, and with add and indexOf.
-  local function content(value)
-    local function find(key)
-      for index = 1, #value do
-        local child = value[index]
-        if child == key or (Type(child) == 'table' and child.name == key) then return index end
-      end
-    end
-
-    local methods = {
-      add = function(_, child) value[#value + 1] = child end,
-      indexOf = function(_, key) return find(key) end,
-    }
-
-    local proxy = NewProxy(true)
-    local metatable = GetMetatable(proxy)
-    metatable.__index = function(_, key)
-      if Type(key) == 'number' then return value[key] end
-      if methods[key] then return methods[key] end
-      local index = find(key)
-      return index and value[index] or nil
-    end
-    metatable.__newindex = function(_, key, child)
-      local index = Type(key) == 'number' and key or find(key)
-      if child == nil then
-        if index then table.remove(value, index) end
-      elseif index then
-        value[index] = child
-      else
-        value[#value + 1] = child
-      end
-    end
-    metatable.__len = function() return #value end
-    return proxy
-  end
-
-  return {
-    content = content,
-    layers = { indexOf = function() return 1 end },
-    screenSize = function() return { x = 1920, y = 1080 } end,
-    texture = function(options) return options end,
-    ALIGNMENT = { Start = 'Start', Center = 'Center', End = 'End' },
-    TYPE = {
-      Flex = 'Flex',
-      Image = 'Image',
-      Text = 'Text',
-      TextEdit = 'TextEdit',
-      Widget = 'Widget',
-    },
-  }
-end
-
-package.preload['openmw.util'] = function()
-  return {
-    clamp = function(value, low, high)
-      if value < low then return low end
-      if value > high then return high end
-      return value
-    end,
-    color = {
-      rgb = function(r, g, b) return { r = r, g = g, b = b } end,
-      rgba = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end,
-    },
-    vector2 = function(x, y) return { x = x, y = y } end,
-  }
-end
+require 'support.openmw.init'()
 
 package.preload['scripts.h3.ui.appearance'] = function()
   return {
@@ -95,7 +23,7 @@ end
 local function plainFrame(options)
   local ui = require 'openmw.ui'
   return {
-    type = 'Widget',
+    type = ui.TYPE.Widget,
     name = options.name,
     props = options.props,
     external = options.external,
@@ -110,7 +38,7 @@ package.preload['scripts.h3.ui.surface'] = function() return { build = plainFram
 package.preload['scripts.h3.ui.chrome'] = function()
   return {
     frame = plainFrame,
-    texture = function(value) return { art = value } end,
+    texture = function(value) return { path = value } end,
   }
 end
 
@@ -251,13 +179,6 @@ local function order(world, root)
   return names(layouts)
 end
 
--- Something that is not a table and answers .layout, as an Element does.
-local function element(layout)
-  local proxy = NewProxy(true)
-  GetMetatable(proxy).__index = { layout = layout }
-  return proxy
-end
-
 local function testOrderFollowsDeclaration()
   local world = newWorld()
   local root = world.column {
@@ -268,7 +189,7 @@ local function testOrderFollowsDeclaration()
     world.column({ world.button 'inside hidden' }, { props = { visible = false } }),
     world.button('disabled', { disabled = true }),
     world.button('opted out', { focusable = false }),
-    element(world.column { world.button 'nested' }),
+    ui.create(world.column { world.button 'nested' }),
     world.button 'd',
   }
 

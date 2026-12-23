@@ -1,61 +1,34 @@
 ---@omw-context none
 
+local StrFormat = string.format
+
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_crop_probe%.lua$' or '.'
 
-package.path = root .. '/content/h3lp_yours3lf/?.lua;' .. package.path
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
-local StrFind, StrFormat, ToString = string.find, string.format, tostring
+local StrFind, ToString = string.find, tostring
 
-local InsertKey, OtherKey = 73, 4
-
-local log, messages, modes = {}, {}, {}
-local created, destroyed, screenshots = 0, 0, 0
-local canTakeScreenshot = true
+local log, modes = {}, {}
+local screenshots = 0
 
 local RealPrint = print
 print = function(line) log[#log + 1] = ToString(line) end
 
-package.preload['openmw.async'] = function()
-  return { callback = function(_, callback) return callback end }
-end
-
-package.preload['openmw.debug'] = function()
-  if not canTakeScreenshot then return {} end
-  return { takeScreenshot = function() screenshots = screenshots + 1 end }
-end
-
-package.preload['openmw.input'] = function() return { KEY = { Insert = InsertKey } } end
-
-package.preload['openmw.interfaces'] = function()
-  return {
+local debug = { takeScreenshot = function() screenshots = screenshots + 1 end }
+local standIn = require 'support.openmw.init' {
+  interfaces = {
     UI = {
       setMode = function(mode, options) modes[#modes + 1] = { 'set', mode, options } end,
       removeMode = function(mode) modes[#modes + 1] = { 'remove', mode } end,
     },
-  }
-end
-
-package.preload['openmw.ui'] = function()
-  return {
-    content = function(value) return value end,
-    create = function(layout)
-      created = created + 1
-      return { layout = layout, destroy = function() destroyed = destroyed + 1 end }
-    end,
-    screenSize = function() return { x = 1920, y = 1080 } end,
-    showMessage = function(text) messages[#messages + 1] = text end,
-    texture = function(value) return value end,
-    TYPE = { Flex = 'Flex', Image = 'Image', Text = 'Text', Widget = 'Widget' },
-  }
-end
-
-package.preload['openmw.util'] = function()
-  return {
-    color = { rgb = function(red, green, blue) return { red, green, blue } end },
-    vector2 = function(x, y) return { x = x, y = y } end,
-  }
-end
+  },
+  packages = { ['openmw.debug'] = debug },
+}
+local created, messages = standIn.ui.created, standIn.ui.messages
+local input = require 'openmw.input'
+local ui = require 'openmw.ui'
 
 local function assertEqual(actual, expected, message)
   if actual ~= expected then
@@ -73,7 +46,6 @@ end
 
 local function loadProbe()
   package.loaded['scripts.h3.probes.cropping'] = nil
-  package.loaded['openmw.debug'] = nil
   return require 'scripts.h3.probes.cropping'
 end
 
@@ -85,9 +57,9 @@ local function frames(probe, count)
   end
 end
 
-local function findRoot(layouts)
-  for index = 1, #layouts do
-    if layouts[index].layer == 'Windows' then return layouts[index] end
+local function findRoot()
+  for index = 1, #created do
+    if created[index].layout.layer == 'Windows' then return created[index].layout end
   end
 end
 
@@ -107,39 +79,31 @@ end
 local function move(layout, x, y) layout.events.mouseMove { offset = { x = x, y = y } } end
 
 local function testProbe()
-  local layouts = {}
-  local uiMock = require 'openmw.ui'
-  local create = uiMock.create
-  uiMock.create = function(layout)
-    layouts[#layouts + 1] = layout
-    return create(layout)
-  end
-
   local probe = loadProbe()
   assertEqual(probe.interfaceName, 'H3UICropProbe', 'interface name')
   assertEqual(probe.interface.isVisible(), false, 'hidden at load')
-  assertEqual(created, 0, 'nothing built at load')
+  assertEqual(#created, 0, 'nothing built at load')
 
-  press(probe, OtherKey)
+  press(probe, input.KEY.A)
   assertEqual(probe.interface.isVisible(), false, 'another key does nothing')
 
-  press(probe, InsertKey)
+  press(probe, input.KEY.Insert)
   assertEqual(probe.interface.isVisible(), true, 'Insert opens the probe')
-  assertEqual(created, 2, 'root and nested element built')
+  assertEqual(#created, 2, 'root and nested element built')
   assertEqual(modes[1][1], 'set', 'interface mode set')
   assertEqual(modes[1][2], 'Interface', 'interface mode name')
   assertEqual(#modes[1][3].windows, 0, 'no vanilla windows')
   assertEqual(logged 'opened: screen 1920x1080', 1, 'conditions logged')
 
-  local rootLayout = findRoot(layouts)
+  local rootLayout = findRoot()
   assert(rootLayout, 'root is on the Windows layer')
 
   local names = { 'Image', 'Text', 'Flex', 'Element' }
-  local types = { 'Image', 'Text', 'Flex', 'Widget' }
+  local types = { ui.TYPE.Image, ui.TYPE.Text, ui.TYPE.Flex, ui.TYPE.Widget }
   for index = 1, #names do
     local name = names[index]
     local frame = viewport(rootLayout, name)
-    assertEqual(frame.type, 'Widget', StrFormat('%s: viewport is a Widget', name))
+    assertEqual(frame.type, ui.TYPE.Widget, StrFormat('%s: viewport is a Widget', name))
     assertEqual(frame.props.size.x, 120, StrFormat('%s: viewport width', name))
     assertEqual(frame.props.size.y, 120, StrFormat('%s: viewport height', name))
 
@@ -193,40 +157,38 @@ local function testProbe()
   move(nested, 0, 0)
   assertEqual(logged 'Element: pointer event OUTSIDE the frame at (-40, -40)', 1, 'element outside')
 
-  press(probe, InsertKey)
+  press(probe, input.KEY.Insert)
   assertEqual(probe.interface.isVisible(), false, 'Insert closes the probe')
-  assertEqual(destroyed, 2, 'root and nested element destroyed')
+  assertEqual(#created - #standIn.ui.elements, 2, 'root and nested element destroyed')
   assertEqual(modes[2][1], 'remove', 'interface mode removed')
   assertEqual(logged 'summary Image: pointer events inside=3 outside=3', 1, 'image summary')
   assertEqual(logged 'summary Text: pointer events inside=0 outside=0', 1, 'text summary')
   assertEqual(logged 'summary Flex: pointer events inside=1 outside=1', 1, 'flex summary')
   assertEqual(logged 'summary Element: pointer events inside=0 outside=1', 1, 'element summary')
 
-  press(probe, InsertKey)
-  assertEqual(created, 4, 'opens again')
+  press(probe, input.KEY.Insert)
+  assertEqual(#created, 4, 'opens again')
   probe.eventHandlers.UiModeChanged { oldMode = 'Interface', newMode = nil }
   assertEqual(probe.interface.isVisible(), false, 'leaving interface mode closes the probe')
-  assertEqual(destroyed, 4, 'closed probe is destroyed')
+  assertEqual(#created - #standIn.ui.elements, 4, 'closed probe is destroyed')
   assertEqual(#modes, 3, 'mode is not removed twice')
   assertEqual(logged 'summary Image: pointer events inside=0 outside=0', 1, 'counts start over')
 
   frames(probe, 20)
   assertEqual(screenshots, 1, 'no screenshot after closing')
-
-  uiMock.create = create
 end
 
 local function testWithoutScreenshots()
-  canTakeScreenshot = false
+  debug.takeScreenshot = nil
   local shown = #messages
   local probe = loadProbe()
 
-  press(probe, InsertKey)
+  press(probe, input.KEY.Insert)
   frames(probe, 10)
   assertEqual(screenshots, 1, 'no Lua screenshot on a build without one')
   assertEqual(#messages, shown + 1, 'asks for a screenshot by hand')
   assertEqual(logged 'cannot take a screenshot from Lua', 1, 'limit logged')
-  press(probe, InsertKey)
+  press(probe, input.KEY.Insert)
 end
 
 testProbe()

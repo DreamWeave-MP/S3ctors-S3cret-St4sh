@@ -5,20 +5,8 @@ local StrFormat = string.format
 local source = debug.getinfo(1, 'S').source
 local root = source:match '^@(.+)/tests/h3ui_settings_page%.lua$' or '.'
 
-package.path = StrFormat('%s/content/h3lp_yours3lf/?.lua;%s', root, package.path)
-
-package.preload['openmw.async'] = function()
-  return { callback = function(_, fn) return fn end }
-end
-
-package.preload['openmw.core'] = function()
-  return {
-    -- A name as its context and key, so a test can tell which context resolved it.
-    l10n = function(context)
-      return function(key) return StrFormat('%s:%s', context, key) end
-    end,
-  }
-end
+package.path =
+  StrFormat('%s/content/h3lp_yours3lf/?.lua;%s/tests/?.lua;%s', root, root, package.path)
 
 local sections = {}
 local writes = {}
@@ -70,13 +58,15 @@ local function settle()
   end
 end
 
-package.preload['openmw.storage'] = function() return { playerSection = storageSection } end
-
-package.preload['openmw.ui'] = function() return { ALIGNMENT = { Center = 'Center' } } end
-
-package.preload['openmw.util'] = function()
-  return { vector2 = function(x, y) return { x = x, y = y } end }
-end
+require 'support.openmw.init' {
+  core = {
+    -- A name as its context and key, so a test can tell which context resolved it.
+    l10n = function(context)
+      return function(key) return StrFormat('%s:%s', context, key) end
+    end,
+  },
+  packages = { ['openmw.storage'] = { playerSection = storageSection } },
+}
 
 local settingsPage = require 'scripts.h3.ui.recipes.settingsPage'
 local settingsRecipe = require 'scripts.h3.ui.recipes.settings'

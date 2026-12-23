@@ -17,6 +17,7 @@ local inset = require 'scripts.h3.components.inset'
 local metrics = require 'scripts.h3.parity.vanillaMetrics'
 local nearestOf = require 'scripts.h3.parity.target'
 local surface = require 'scripts.h3.ui.surface'
+local textures = require 'scripts.h3.ui.textures'
 
 -- The components a reconstruction is built from. A capture builds from the bare components, which
 -- draw one state and never change. The component test harness passes a scope instead, and the
@@ -657,7 +658,7 @@ local function rule(left, top, width)
   return {
     type = UiType.Image,
     props = {
-      resource = ui.texture { path = 'white' },
+      resource = textures.create { path = 'white' },
       color = appearance.token 'color.chromeBorder',
       position = UtilVector2(left, top + Engine.lineHeight / 2 - 1),
       size = UtilVector2(width, 2),
@@ -1184,7 +1185,7 @@ local function spellWindow()
           icons[#icons + 1] = {
             type = UiType.Image,
             props = {
-              resource = ui.texture { path = core.magic.effects.records[effect.id].icon },
+              resource = textures.create { path = core.magic.effects.records[effect.id].icon },
               position = UtilVector2(#icons * 16, 2),
               size = UtilVector2(16, 16),
             },

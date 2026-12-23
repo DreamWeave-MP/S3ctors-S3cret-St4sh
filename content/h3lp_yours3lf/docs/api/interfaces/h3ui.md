@@ -866,7 +866,25 @@ local document = H3UI.document(root)
 
 Documents contain portable declarative data only. Lua functions, runtime-only fields such as `events`, `template`, `userData`, and `invalidate` (including those inside nested recipe descriptors), and engine objects without a portable representation are omitted. Non-finite numbers are rejected because they cannot cross a normal serialization boundary. H3 token references, `UNSET`, vectors, and colors are encoded into ordinary tables so the document can cross a serialization boundary. `H3UI.deserialize(document)` restores the root spec; `H3UI.resolve(document)` compiles either a document or a root spec into the current OpenMW layout. For mounted interactive documents, prefer `ui.resolve(document)` on the element-bound scope so semantic redraws use that scope. Omitted runtime behavior is intentionally not recoverable from the document; attach callbacks in application code when compiling or rebuilding an interactive surface.
 
-This is the debugging and tooling boundary: normal game code uses the fast runtime constructors, while documentation tools and editors can preserve the same component and recipe language as data. The document format is versioned deliberately; unsupported versions fail instead of being guessed at.
+This is the debugging and tooling boundary: normal game code uses the fast runtime constructors, while documentation tools and editors can preserve the same component and recipe language as data. The document format is versioned deliberately; unsupported versions fail instead of being guessed at. [Versions](@/h3lp_yours3lf/docs/concepts/resolved-layout.md#versions) says what changes the number.
+
+## Resolved layouts
+
+`H3UI.exportLayout(layout)` writes down what a finished layout hands the engine: every widget, image, colour and position, as plain data. `H3UI.encodeLayout(document)` turns that into JSON. The same layout always gives the same bytes.
+
+```lua
+local layout = H3UI.text 'Ready'
+local json = H3UI.encodeLayout(H3UI.exportLayout(layout))
+```
+
+It is meant for programs that draw or compare H3UI outside the game. [The Resolved Layout Format](@/h3lp_yours3lf/docs/concepts/resolved-layout.md) describes the data, and when its version changes.
+
+An export raises, naming the node, when the layout holds something the engine would not read there. That includes a texture made with `ui.texture`, because the engine does not say what a texture was made from. Make it with H3UI instead:
+
+| Function | Result |
+| --- | --- |
+| `H3UI.texture(options)` | The texture `ui.texture(options)` would give, remembered so that it can be exported. |
+| `H3UI.textureRegion(resource)` | The `path`, `offset` and `size` it was made from, or `nil` for a texture H3UI did not make. |
 
 ## Diagnostics
 
