@@ -365,7 +365,7 @@ local function buildNew(scope, size)
   local function trimmed() return StrMatch(newName, '^%s*(.-)%s*$') end
 
   local field, problem = Widgets.textField(scope, {
-    name = 'name',
+    name = 'playlistName',
     value = newName,
     width = NameFieldWidth,
     problem = failure,
@@ -380,7 +380,7 @@ local function buildNew(scope, size)
 
   return {
     scope.text { text = 'Name' },
-    Widgets.line(scope, { name = 'name', width = size.x, children = { field, problem } }),
+    Widgets.line(scope, { name = 'nameLine', width = size.x, children = { field, problem } }),
     scope.text { text = 'Plays during' },
     scope.selector {
       name = 'category',

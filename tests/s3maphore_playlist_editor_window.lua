@@ -398,9 +398,11 @@ local function testListValues()
   assert(shows 'Never matches until', 'an empty list of values warns')
   local fields
   walk(function(layout, path)
-    if layout.name == 'add' and path:find '/c%d' then fields = path:match '/(c[^/]+)/add$' end
+    if layout.name == 'addValue' and path:find '/c%d' then
+      fields = path:match '/(c[^/]+)/addValue$'
+    end
   end)
-  click(StrFormat('%s/add', fields))
+  click(StrFormat('%s/addValue', fields))
   typeIn(StrFormat('%s_1/value', fields), 'dwemer')
   assert(not shows 'Never matches until', 'typing one takes the warning away')
   assert(shows 'dwemer', 'and shows in the summary')
@@ -440,7 +442,7 @@ local function testTracks()
   assert(shows '1. music/explore/two.mp3', 'Up moves one')
   click 'track_1/remove'
   assert(not shows 'two.mp3', 'Remove takes one out')
-  click 'summary/add'
+  click 'summary/addTracks'
   click 'h3ui_scroll_content/music/battle/three.mp3'
   assert(shows 'Added', 'the browser marks what is in')
   press 'cancel'
@@ -465,9 +467,9 @@ end
 
 local function testMakingAPlaylist()
   click 'new/new'
-  typeIn('name', 'Halls')
+  typeIn('playlistName', 'Halls')
   assert(shows 'already has this name', 'names are taken once')
-  typeIn('name', 'Caverns')
+  typeIn('playlistName', 'Caverns')
   click 'actions/create'
   assert(shows 'Export', 'a new playlist is not opaque')
   click 'actions/save'

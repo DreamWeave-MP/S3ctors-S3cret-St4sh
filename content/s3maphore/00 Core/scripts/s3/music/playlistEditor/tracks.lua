@@ -212,7 +212,7 @@ return function(context)
         width = size.x,
         children = {
           Widgets.action(ui, {
-            name = 'add',
+            name = 'addTracks',
             label = 'Add tracks',
             onActivate = function() browse(true) end,
           }),

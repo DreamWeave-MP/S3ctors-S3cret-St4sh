@@ -262,7 +262,7 @@ return function(context)
         add(fieldName, row.depth + 1, {
           Widgets.clipped(ui, field.label, LabelWidth),
           Widgets.action(ui, {
-            name = 'add',
+            name = 'addValue',
             label = 'Add value',
             onActivate = function()
               items[#items + 1] = ''
