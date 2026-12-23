@@ -722,7 +722,6 @@ tes3 = tes3
 ---@field replaces? string[] The IDs of sets it plays instead of when both are on.
 
 ---@class S3maphorePlaylistSetsSave
----@field announced table<string, boolean> sets the player was told are off with their music installed
 ---@field switches table<string, boolean> what the player chose, by set ID
 
 ---@class S3maphoreLoadProblem

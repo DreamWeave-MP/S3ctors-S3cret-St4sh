@@ -495,8 +495,6 @@ LoadingStopped: "S3maphore stopped here, and read no more playlist files."
 # On screen
 AnnounceProblems: "S3maphore could not use everything in {file}{count, plural, one {} other { and other playlist files}}. Press {key} to see why."
 AnnounceProblemsWithoutKey: "S3maphore could not use everything in {file}{count, plural, one {} other { and other playlist files}}. To see why, pick a key for the playlist window in S3maphore's settings."
-AnnounceUnusedSets: "You have music for {sets}, which S3maphore leaves switched off. Press {key} to switch it on under Add-ons."
-AnnounceUnusedSetsWithoutKey: "You have music for {sets}, which S3maphore leaves switched off. To switch it on, pick a key for the playlist window in S3maphore's settings."
 AnnounceStalled: "S3maphore has waited {seconds} seconds, and cannot play music. Please report this with your openmw.log."
 
 # Controller buttons without a letter

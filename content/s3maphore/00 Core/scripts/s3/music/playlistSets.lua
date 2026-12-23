@@ -16,9 +16,6 @@ local PlaylistSets = {}
 -- What the player chose, by set. A set they never touched is as its file has it.
 ---@type table<string, boolean>
 local switches = {}
--- The sets the player was told about: off, with their music installed.
----@type table<string, boolean>
-local announced = {}
 
 -- The answer for each playlist, until a switch changes.
 ---@type table<string, boolean>
@@ -151,25 +148,6 @@ function PlaylistSets.rivals(setId)
   return under, over
 end
 
----The sets that are off with their music installed, each only the first time it is asked for.
----@return S3maphorePlaylistSet[]
-function PlaylistSets.takeUnused()
-  local sets, bySet, unused = PlaylistSets.all(), PlaylistSets.playlists(), {}
-  for index = 1, #sets do
-    local set = sets[index]
-    if
-      not announced[set.id]
-      and switches[set.id] == nil
-      and not PlaylistSets.isOn(set.id)
-      and PlaylistSets.countSongs(bySet[set.id]) > 0
-    then
-      announced[set.id] = true
-      unused[#unused + 1] = set
-    end
-  end
-  return unused
-end
-
 ---@param values any
 ---@return table<string, boolean>
 local function booleans(values)
@@ -183,15 +161,13 @@ local function booleans(values)
 end
 
 ---@return S3maphorePlaylistSetsSave
-function PlaylistSets.save()
-  return { announced = booleans(announced), switches = booleans(switches) }
-end
+function PlaylistSets.save() return { switches = booleans(switches) } end
 
 ---@param data? S3maphorePlaylistSetsSave
 ---@return nil
 function PlaylistSets.load(data)
   data = type(data) == 'table' and data or {}
-  announced, switches, allowed = booleans(data.announced), booleans(data.switches), {}
+  switches, allowed = booleans(data.switches), {}
 end
 
 return PlaylistSets

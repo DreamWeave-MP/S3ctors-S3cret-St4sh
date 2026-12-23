@@ -1,8 +1,8 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
-local error, floor, pairs, next, print, Remove, StrFormat, TableConcat, TableSort, type =
-  error, math.floor, pairs, next, print, table.remove, string.format, table.concat, table.sort, type
+local error, floor, pairs, next, print, Remove, StrFormat, TableSort, type =
+  error, math.floor, pairs, next, print, table.remove, string.format, table.sort, type
 
 local ModInfo = require 'scripts.s3.music.modInfo'
 
@@ -297,31 +297,19 @@ local function validatePlaylistReferences()
   if dirty then musicUtil.debugLog 'Fallback reference cleanup completed.' end
 end
 
----A message that ends with what to press for more, or that there is nothing to press yet.
----@param message string
----@param values table<string, any>
+---Tell the player that a playlist file has a mistake in it, and what to press for more.
 ---@return nil
-local function announce(message, values)
-  values.key = Keys.label(Keys.Open)
-  ui.showMessage(Text(values.key and message or StrFormat('%sWithoutKey', message), values))
-end
-
----Tell the player what loading the playlists turned up.
----@return nil
-local function announceLoading()
+local function announceProblems()
   local problems = LoadProblems.all()
-  if #problems > 0 then
-    announce('AnnounceProblems', { count = #problems, file = problems[1].file })
-  end
+  if #problems == 0 then return end
 
-  local unused = PlaylistSets.takeUnused()
-  if #unused == 0 then return end
-
-  local titles = {}
-  for index = 1, #unused do
-    titles[index] = unused[index].title
-  end
-  announce('AnnounceUnusedSets', { sets = TableConcat(titles, Text 'ListSeparator') })
+  local key = Keys.label(Keys.Open)
+  ui.showMessage(
+    Text(
+      key and 'AnnounceProblems' or 'AnnounceProblemsWithoutKey',
+      { count = #problems, file = problems[1].file, key = key }
+    )
+  )
 end
 
 StateMachine:state('init_player', function()
@@ -389,7 +377,7 @@ StateMachine:state('init_player', function()
   updateCellMetadata()
 
   validatePlaylistReferences()
-  announceLoading()
+  announceProblems()
 
   musicUtil.debugLog 'Coroutine load complete, initializing cell presence'
   StateMachine:transition 'idle'

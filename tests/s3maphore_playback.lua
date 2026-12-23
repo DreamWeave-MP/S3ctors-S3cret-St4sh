@@ -252,13 +252,12 @@ local function bootWithSet(saved)
   return game
 end
 
----A set that is off stays silent, says so once, and is remembered.
+---A set that is off stays silent, and is remembered.
 ---@return nil
 local function testSetSwitches()
   local game = bootWithSet()
   assertEqual(listen(game, 1), 'music/explore.mp3 music/explore.mp3', 'a set that is off')
-  assertEqual(#game.messages, 1, 'a set that is off with its music installed is announced')
-  assert(game.messages[1]:find('extras', 1, true), 'the message names the set')
+  assertEqual(#game.messages, 0, 'which it does not go on about')
 
   local Sets = require 'scripts.s3.music.playlistSets'
   Sets.switch('extras', true)
@@ -271,7 +270,6 @@ local function testSetSwitches()
   local saved = game.script.engineHandlers.onSave()
   game = bootWithSet(saved)
   assertEqual(game.music.played[1], 'music/extra.mp3', 'the switch is in the save')
-  assertEqual(#game.messages, 0, 'nothing left to announce')
 
   require('scripts.s3.music.playlistSets').switch('extras', false)
   game.tick(20)
