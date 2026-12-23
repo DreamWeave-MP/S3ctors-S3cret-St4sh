@@ -48,7 +48,7 @@ Music/
       drinking song.ogg
 ```
 
-This works for people, creatures, activators, statics, lights, containers and items, and it needs no plugin at all. It is by ID, not by the name you see in game. The songs are shuffled.
+This works for people, creatures, activators, statics, lights, containers and items, and it needs no plugin at all. It is by ID, not by the name you see in game. The songs are shuffled. They are heard as far as those of a speaker at scale 1, however large the object is.
 
 A speaker can have a folder like this too. Its name is not looked at then.
 
@@ -60,12 +60,13 @@ While you are near, a playlist called **Music in the World** wins. It has no son
 - The same goes for any playlist that is more important, and for songs you listen to in the playlist window.
 - Turn off **Music in the World** in the playlist window (`F6`) to turn all of this off.
 
-For a playlist of your own there is the rule *Something nearby plays music*, or `When.nearWorldMusic()` in a file.
+For a playlist of your own there is the rule *Something nearby plays music*, or `When.nearWorldMusic()` in a file. If such a playlist wins, its own songs play and the object is silent, unless you turn on **Stay silent** for it.
 
 At most two objects play at once, those nearest to you.
 
 ## Good to know
 
+- **Restart the game after adding songs.** OpenMW looks for new files only when it starts.
 - **The Voice slider sets the volume**, not the Music slider. S3maphore cannot change how loud a song is, so make your files about as loud as each other.
 - **Walls do not muffle it.** Only distance counts. In a house with several floors, use a smaller scale.
 - **A song starts from the beginning** each time you come back, after a fight and after loading. The next one in the list is up then.
