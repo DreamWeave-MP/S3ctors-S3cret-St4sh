@@ -64,9 +64,12 @@ local WorldMusic = {}
 ---@type table<string, S3maphoreWorldSourceChoice>?
 local choices
 
--- What the global script was told last: the playlists as they were then, and whether the score was quiet.
+-- What the global script was told last: the playlists as they were then, which of those that are played
+-- were on, and whether the score was quiet.
 ---@type integer?
 local revision
+---@type table<string, boolean>
+local wasOn = {}
 local isListening = false
 
 ---@type table<string, true>
@@ -191,6 +194,24 @@ local function addFolders(songs, found)
   end
 end
 
+---@param playlistId string
+---@return boolean
+local function isOn(playlistId)
+  local playlist = MusicManager.registeredPlaylists[playlistId]
+  return playlist ~= nil and playlist.active == true and PlaylistSets.allows(playlistId)
+end
+
+---Whether the global script knows the playlists as they are. Scripts switch them on and off without a
+---new revision.
+---@return boolean
+local function isUpToDate()
+  if revision ~= Catalog.revision() then return false end
+  for playlistId, was in next, wasOn do
+    if isOn(playlistId) ~= was then return false end
+  end
+  return true
+end
+
 ---Tell the global script what plays what, with the playlists as they are now.
 ---@return nil
 local function sendSources()
@@ -202,9 +223,11 @@ local function sendSources()
   do
     local tracks, randomize = choice.tracks, true
     if choice.playlistId then
-      local playlist = MusicManager.registeredPlaylists[choice.playlistId]
-      local isOn = playlist and playlist.active and PlaylistSets.allows(playlist.id)
-      tracks, randomize = isOn and playlist.tracks or None, isOn and playlist.randomize == true
+      local playlist, isPlayed =
+        MusicManager.registeredPlaylists[choice.playlistId], isOn(choice.playlistId)
+      wasOn[choice.playlistId] = isPlayed
+      tracks = isPlayed and playlist.tracks or None
+      randomize = isPlayed and playlist.randomize == true
     end
     sources[recordId] = {
       isSpeaker = choice.isSpeaker,
@@ -252,7 +275,7 @@ end
 function WorldMusic.update()
   if not choices then return end
 
-  if revision ~= Catalog.revision() then
+  if not isUpToDate() then
     revision = Catalog.revision()
     sendSources()
   end

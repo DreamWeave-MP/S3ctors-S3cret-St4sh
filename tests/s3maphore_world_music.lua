@@ -170,6 +170,16 @@ local function testSources()
   sources = game.toldGlobal 'S3maphoreWorldMusicSources'
   assertEqual(#sources.s3m_speaker_playlist.tracks, 0, 'a playlist that is off plays nowhere')
 
+  draft.properties.active = true
+  catalog.commit('Mod/Tavern Songs', catalog.delta('Mod/Tavern Songs', draft))
+  game.tick(1)
+  game.receive('S3maphoreSetPlaylistActive', { playlist = 'Mod/Tavern Songs', state = false })
+  sources = game.toldGlobal 'S3maphoreWorldMusicSources'
+  assertEqual(#sources.s3m_speaker_playlist.tracks, 0, 'nor one that a script switches off')
+  game.receive('S3maphoreSetPlaylistActive', { playlist = 'Mod/Tavern Songs', state = true })
+  sources = game.toldGlobal 'S3maphoreWorldMusicSources'
+  assertEqual(#sources.s3m_speaker_playlist.tracks, 1, 'until it is on again')
+
   local count = #game.globalEvents
   game.tick(100)
   assertEqual(#game.globalEvents, count, 'nothing is sent while nothing changes')
