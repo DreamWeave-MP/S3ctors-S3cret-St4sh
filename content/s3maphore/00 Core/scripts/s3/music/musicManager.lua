@@ -388,14 +388,31 @@ local function OMWPlaylistTimeOfDay()
   return MusicManager.TIME_MAP[dayPortion]
 end
 
-function MusicManager.updateBanner()
-  local playlistMetadata, trackMetadata = MusicManager.getCurrentTrackInfo()
-  local playlistName = playlistMetadata and playlistMetadata.title
+-- What was last started, special tracks included, which are never the current playlist.
+---@type S3maphoreNowPlaying
+local NowPlaying = {}
 
-  if playlistName and trackMetadata and MusicSettings.BannerEnabled then
+---@param eventData S3maphorePlaybackChangeEventData
+---@return nil
+function MusicManager.setNowPlaying(eventData)
+  NowPlaying.playlistId = eventData.playlistId
+  NowPlaying.trackName = eventData.trackName
+  NowPlaying.reason = eventData.reason
+end
+
+---@return S3maphoreNowPlaying
+function MusicManager.getNowPlaying() return NowPlaying end
+
+function MusicManager.updateBanner()
+  local track = NowPlaying.trackName
+
+  if track and MusicSettings.BannerEnabled then
     MusicBanner.layout.props.visible = true
-    MusicBanner.layout.content[1].props.text =
-      StrFormat('%s\n\n%s', playlistName, trackMetadata.title)
+    MusicBanner.layout.content[1].props.text = StrFormat(
+      '%s\n\n%s',
+      MetadataRegistry.getPlaylistDisplayName(NowPlaying.playlistId),
+      MetadataRegistry.getTrackDisplayName(track)
+    )
   else
     MusicBanner.layout.props.visible = false
   end

@@ -135,12 +135,13 @@ The registry also provides iterators for tooling and UI:
 | Method | Result |
 | --- | --- |
 | `getPlaylistDisplayName(id)` | Metadata title, or the original ID when no metadata exists. |
+| `getTrackDisplayName(path)` | Metadata title, or the file name without its extension. |
 | `getPlaylistMetadata(id)` | Playlist metadata table, or `nil`. |
 | `getTrackMetadata(path)` | Track metadata table, or `nil`. |
 | `iterPlaylists()` | Iterator over normalized playlist IDs and metadata. |
 | `iterTracks()` | Iterator over normalized VFS paths and metadata. |
 | `loadYamlFile(path)` | Loads or reloads one metadata file. Advanced, loader-facing operation; malformed input raises an error. Ordinary integrations should let S3maphore discover metadata automatically. |
 
-`I.S3maphore.getCurrentTrackInfo()` returns the metadata for the current playlist and track as two values. The track banner appears only when both metadata entries are available and track information is enabled; it does not fall back to the playlist ID or track path. See [I.S3maphore](@/s3maphore/docs/api/interface.md) for the interface method and [Events](@/s3maphore/docs/api/events.md) for track-change notifications.
+`I.S3maphore.getCurrentTrackInfo()` returns the metadata for the current playlist and track as two values. The track banner appears whenever track information is enabled. A playlist or track without metadata is shown by its ID or file name. See [I.S3maphore](@/s3maphore/docs/api/interface.md) for the interface method and [Events](@/s3maphore/docs/api/events.md) for track-change notifications.
 
 Metadata is not a localization file. The registry stores the values supplied by YAML and does not choose translations for them. If a music pack needs localized display text, it must provide that behavior separately rather than assuming metadata keys are passed through OpenMW's l10n system.

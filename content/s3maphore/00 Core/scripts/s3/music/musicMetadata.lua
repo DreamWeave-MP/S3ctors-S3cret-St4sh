@@ -6,7 +6,7 @@ local normalizePath = require 'scripts.s3.normalizePath'
 
 local musicUtil = require 'scripts.s3.music.util'
 
-local error, next, StrFormat, type = error, next, string.format, type
+local error, next, StrFormat, StrMatch, type = error, next, string.format, string.match, type
 
 ---@type table<string, S3maphoreTrackMetadata>
 --- Keys are lowercased VFS paths.
@@ -116,6 +116,16 @@ local function getPlaylistDisplayName(playlistId)
 end
 
 --- Iterate over all registered playlists.
+--- Return a human-readable name for a track: its title, or its file name without the extension.
+---@param vfsPath string
+---@return string
+local function getTrackDisplayName(vfsPath)
+  local metadata = Tracks[normalizePath(vfsPath)]
+  if metadata then return metadata.title end
+  local fileName = StrMatch(vfsPath, '([^/\\]+)$') or vfsPath
+  return StrMatch(fileName, '^(.+)%.%w+$') or fileName
+end
+
 --- Each iteration yields (lowercased playlistId, metadata).
 ---@return fun(state: table<string, S3maphorePlaylistMetadata>, key: string?): string, S3maphorePlaylistMetadata iter
 ---@return table<string, S3maphorePlaylistMetadata> state
@@ -134,6 +144,7 @@ local MetadataRegistry = {
   getPlaylistDisplayName = getPlaylistDisplayName,
   getPlaylistMetadata = getPlaylistMetadata,
   getTrackMetadata = getTrackMetadata,
+  getTrackDisplayName = getTrackDisplayName,
   iterPlaylists = iterPlaylists,
   iterTracks = iterTracks,
   loadYamlFile = loadYamlFile,

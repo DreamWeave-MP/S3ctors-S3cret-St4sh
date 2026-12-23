@@ -420,6 +420,7 @@ MusicManager.addTrackChangedHandler(
 
     PlaybackParams.fadeOut = eventData.fadeOut or MusicSettings.FadeOutDuration
     StreamMusic(eventData.trackName, PlaybackParams)
+    MusicManager.setNowPlaying(eventData)
     MusicManager.updateBanner()
   end
 )

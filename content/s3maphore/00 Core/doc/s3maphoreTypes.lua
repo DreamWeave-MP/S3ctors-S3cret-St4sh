@@ -381,6 +381,11 @@ tes3 = tes3
 ---@field playlists string[]? list of subdirectories to ignore when constructing a playlist. the `music/` prefix is inferred, so this field works the same way as playlist IDs.
 ---@field tracks string[]? explicit list of tracks to ignore when constructing a playlist. the `music/` prefix is inferred, so this field works the same way as playlist IDs.
 
+---@class S3maphoreNowPlaying
+---@field playlistId string?
+---@field reason S3maphoreStateChangeReason?
+---@field trackName string? VFS path of the track that was last started.
+
 ---@class S3maphorePlaybackChangeEventData
 ---@field fadeOut number?
 ---@field cellId string? Cell in which a normal track change was requested.
@@ -488,6 +493,7 @@ tes3 = tes3
 
 ---@class S3maphoreMusicMetadataRegistry
 ---@field getPlaylistDisplayName fun(id: string): string
+---@field getTrackDisplayName fun(path: string): string
 ---@field getPlaylistMetadata fun(id: string): S3maphorePlaylistMetadata?
 ---@field getTrackMetadata fun(trackPath: string): S3maphoreTrackMetadata?
 ---@field loadYamlFile fun(path: string)
