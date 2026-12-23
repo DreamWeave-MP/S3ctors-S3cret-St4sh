@@ -12,37 +12,45 @@ Press `F6` in game to open the playlist editor, and again to close it. S3maphore
 
 The two buttons at the very top switch between your playlists and the [add-ons](#add-ons).
 
-The left side lists every playlist S3maphore knows. The buttons at the top switch between exploration, battle and special playlists, and the box below them searches by name. A fourth, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
+The left side lists the playlists that have music to play. The buttons at the top switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; the button at the bottom shows them. A fourth list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
 
-Pick a playlist to edit it on the right. Nothing changes until you press **Save**, and leaving unsaved work asks what to do with it.
+Pick a playlist to see it on the right. The line under its name says whether it will play, and when. Nothing changes until you press **Save**, and leaving unsaved work asks what to do with it.
+
+## Making a playlist
+
+**New playlist** asks what to call it, when it plays, and where, or against whom. It offers the place and region you are standing in. **Create, and pick songs** then lists the files in your `Music` folders: pick the ones you want, press **Done**, and **Save**.
+
+A new playlist plays instead of the ones that came with S3maphore wherever it matches. If nothing limits where it plays, saving it asks whether you meant that.
 
 ## On and off
 
 The **Playlist** button at the top switches a playlist on or off. A playlist that is off never plays.
 
-## Conditions
+## When it plays
 
-A playlist plays when its conditions match. Each condition has a frame, and a group's frame goes around everything in the group. Click a condition to open it, change its values, replace it, negate it or remove it.
+A playlist plays when its rules are true. Each rule has a frame, and a group's frame goes around everything in the group. Click a rule to open it, change its values, turn it into its opposite, replace it or remove it.
 
-**+ Condition** adds one from a searchable list. **+ Group** adds a set of conditions of its own, so you can say "in a Dwemer ruin, and either at night or in combat". Click a group to choose whether all or any of its conditions have to match.
+**+ Rule** adds one from a list, sorted by the question it answers: where you are, when it is, who you are fighting, and how you are doing. **Choose** lists what the game knows, such as its regions, quests and factions, and **Use where I am now** fills in the place you are standing in.
 
-Most playlists that come with a mod decide when to play with their own Lua code. The editor cannot show that code as conditions. You can replace it with conditions, and **Use the playlist's own condition** or **Revert** brings it back.
+**+ Group** adds a set of rules of its own, so you can say "in a Dwemer ruin, and either at night or while fighting". Click a group to choose whether it needs all of its rules or just one.
 
-## Tracks
+*This playlist's own check* stands for code in the playlist's file, which cannot be shown here. You can add rules around it, or remove it. **Go back to its own rules** undoes changes to the rules alone.
 
-**Add tracks** lists the files in your `Music` folders. Pick a file to add it, and pick it again to take it out. **Up** and **Down** change the order, which matters when the playlist does not shuffle. A track in red is not installed.
+## Songs
 
-## Properties
+**Add songs** lists the files in your `Music` folders. Pick a file to add it, and pick it again to take it out. **Up** and **Down** change the order, which matters when the playlist does not shuffle. A song in red is not installed.
 
-| Property | What it does |
+## Options
+
+| Option | What it does |
 | --- | --- |
-| Priority | The kind of playlist this is, such as *Region* or *Cell match*. When several playlists match, the one with the lowest number plays. An installed playlist can only use the kinds of its own category: see [priority](@/s3maphore/docs/playlist-authoring/priority.md). |
-| Fine-tuning | Moves the playlist ahead of others with the same priority (`-1`, `-10`) or behind them (`+1`, `+10`). |
-| Interruption | Whether other music can cut this playlist's track short. Rest the pointer on the mode to read what it does. |
-| Fade out | How many seconds a track takes to fade when it is cut short. Empty uses the setting. |
-| Shuffle tracks | Plays the tracks in a random order. |
-| Repeat when all have played | Starts over after the last track. |
-| Play one song, then turn off | Plays a single track, and then nothing until you load a saved game. |
+| Importance | What kind of playlist this is, such as *Region* or *City*. When several playlists match, the one with the lowest number plays. An installed playlist can only use the kinds of its own list: see [priority](@/s3maphore/docs/playlist-authoring/priority.md). |
+| Fine-tuning | Moves the playlist ahead of others of the same kind (`-1`, `-10`) or behind them (`+1`, `+10`). |
+| When another could play | Whether other music can cut its song short. Rest the pointer on the value to read what it does. |
+| Fade out | How many seconds a song takes to fade when it is cut short. Empty uses the setting. |
+| Shuffle | Plays the songs in a random order. |
+| Repeat when all have played | Starts over after the last song. |
+| Play one song, then turn off | Plays a single song, and then nothing until you load a saved game. |
 
 ## Add-ons
 
@@ -54,11 +62,15 @@ If S3maphore could not use a playlist file, **Problems** is at the top of that l
 
 Edits, new playlists and the on/off switch are part of your saved game. Save the game to keep them. Another character's saves are not affected, and playlist files are never changed.
 
-**Revert** throws away every edit to an installed playlist. A playlist made in the editor has no file to go back to, so there the button says **Delete**.
+**Undo all edits** throws away every edit to an installed playlist. A playlist made in the window has no file to go back to, so there the button says **Delete**.
 
 ## Sharing a playlist
 
-**Export** shows a playlist as Lua. Select the text, copy it into a `.lua` file in a `Playlists` folder, and it works like [one written by hand](@/s3maphore/docs/getting-started/first-playlist.md). A playlist that still uses its own Lua code cannot be exported.
+**Share** shows a playlist as a file. Select the text and copy it into a file that ends in `.lua`, in a `Playlists` folder. Below it are the music files it needs, which have to be given along with it. Whoever gets it can change it in their own playlist window. A playlist with a check of its own in code cannot be shared this way; give them its file instead.
+
+## Another language
+
+What the window says is in `l10n/S3maphorePlaylists/en.yaml`. Copy that file to one named after your language, such as `de.yaml`, and translate what is between the quotes. Anything you leave out stays in English.
 
 ## Without a mouse
 

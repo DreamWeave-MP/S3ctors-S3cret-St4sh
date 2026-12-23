@@ -12,37 +12,32 @@ Welcome! You do not need to be a Lua expert to make a S3maphore playlist. Think 
 
 1. **Which folder contains the music?** Your lowercase `id` answers this automatically.
 2. **How important is this music?** `priority` decides which valid playlist wins.
-3. **When should it play?** `isValidCallback` answers a small yes-or-no question.
+3. **When should it play?** Its `condition` says so.
 
 Create a Lua file under your `Playlists/` directory. The file returns an array because one file may register several playlists. For your first playlist, you can copy this exactly:
 
 ```lua
-local BalmoraCells = {
-    ['balmora'] = true,
-    ['balmora, eight plates'] = true,
-}
-
 return {
     {
         id = 'my-mod/balmora',
         priority = PlaylistPriority.CellExact,
         randomize = true,
-        isValidCallback = function()
-            return Playback.rules.cellNameExact(BalmoraCells)
-        end,
+        condition = When.cellNameExact { 'balmora', 'balmora, eight plates' },
     },
 }
 ```
 
 That is a complete playlist. Put your audio files in `music/my-mod/balmora/` and S3maphore finds them automatically because the folder is derived from the lowercase `id`. You can add as many tracks as you like without editing this Lua file. Keep playlist IDs lowercase from the beginning: IDs are also folder names, lookup keys, and persistent activation-state keys.
 
-The callback uses the `Playback` binding supplied by the [PlaylistEnvironment](@/s3maphore/docs/api/playlist-environment.md). `Playback.rules.cellNameExact(BalmoraCells)` asks whether the player is in one of the cells listed above. If the answer is true, this playlist is eligible; if not, S3maphore moves on to the next playlist.
+`When.cellNameExact` asks whether the player is in one of the places listed. If so, this playlist can play; if not, S3maphore moves on to the next one. [Say When a Playlist Plays](@/s3maphore/docs/playlist-authoring/when.md) shows the other rules, and how to put several together.
+
+You do not have to write any of this by hand. Make a playlist in [the playlist window](@/s3maphore/docs/getting-started/playlist-editor.md), and **Share** writes the file for you.
 
 The `tracks` field is optional. Use it only when you want to list exact VFS files instead of letting the playlist ID select a folder. If you do provide `tracks`, every path must point to a real installed audio file.
 
 ## Next steps
 
-- Add more cells or replace the cell rule with another built-in rule.
+- Add more places, or replace the rule with another one.
 - Put a second track in `music/my-mod/balmora/` and watch it join the playlist automatically.
 - Move the playlist priority to match the kind of music it provides.
 - Add `fallback` behavior when the playlist should borrow tracks from another group.

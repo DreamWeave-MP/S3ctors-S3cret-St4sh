@@ -8,7 +8,7 @@ api_docs = true
 kind = "guide"
 +++
 
-Every playlist must provide an `isValidCallback` function. S3maphore invokes it as `isValidCallback(playback)`. In a `Playlists/` file, use the injected `Playback` binding and declare the callback without a parameter. For programmatic registration, use the callback argument because that script does not have the playlist environment. Return `true` when the playlist applies to the current context and `false` or `nil` otherwise.
+Most playlists are best served by a [`condition`](@/s3maphore/docs/playlist-authoring/when.md), which players can read and change in the playlist window. An `isValidCallback` function is for what a condition cannot ask. S3maphore invokes it as `isValidCallback(playback)`. In a `Playlists/` file, use the injected `Playback` binding and declare the callback without a parameter. For programmatic registration, use the callback argument because that script does not have the playlist environment. Return `true` when the playlist applies to the current context and `false` or `nil` otherwise.
 
 ```lua
 local Cells = {

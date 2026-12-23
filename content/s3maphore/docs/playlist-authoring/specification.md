@@ -8,7 +8,7 @@ api_docs = true
 kind = "api"
 +++
 
-Every playlist requires a string `id`, a numeric `priority`, and an `isValidCallback`. The remaining fields are optional and describe how the playlist behaves.
+Every playlist requires a string `id`, a numeric `priority`, and either a `condition` or an `isValidCallback`. The remaining fields are optional and describe how the playlist behaves.
 
 ## Basic fields
 
@@ -21,7 +21,8 @@ Every playlist requires a string `id`, a numeric `priority`, and an `isValidCall
 | `randomize` | `boolean?` | Whether tracks are played in random order. Otherwise they play in the order they are listed. |
 | `cycleTracks` | `boolean?` | Whether the playlist repeats after its tracks finish. |
 | `playOneTrack` | `boolean?` | Deactivates the playlist after one track. |
-| `isValidCallback` | `fun(playback) → boolean?` | Required validity test for the current state. File-based playlists normally omit the parameter and use the injected `Playback`; programmatic registrations use `playback`. |
+| `condition` | `S3maphoreConditionNode?` | When the playlist plays, [declared with `When`](@/s3maphore/docs/playlist-authoring/when.md). |
+| `isValidCallback` | `fun(playback) → boolean?` | A function that decides instead of a `condition`. File-based playlists normally omit the parameter and use the injected `Playback`; programmatic registrations use `playback`. |
 | `fadeOut` | `number?` | Fade duration between tracks. |
 | `interruptMode` | `InterruptMode?` | Controls whether another playlist may interrupt this one. |
 | `fallback` | `PlaylistFallback?` | Adds fallback playlists or tracks. |
@@ -48,7 +49,7 @@ silenceBetweenTracks = {
 | --- | --- | --- |
 | `playlistChance` | `number?` | Chance of selecting a fallback playlist instead of the current playlist. Defaults to `0.5`. |
 | `playlists` | `string[]?` | Registered playlist IDs from which to select fallback tracks. |
-| `tracks` | `string[]?` | Relative track paths to add under `music/`, such as `explore/extra.mp3`. |
+| `tracks` | `string[]?` | More tracks for this playlist. The leading `music/` may be left out. |
 
 Fallback playlist resolution supports nested chains up to depth 10. An inactive or empty fallback returns control to the original playlist.
 
@@ -73,9 +74,7 @@ return {
         id = 'my-mod/explore',
         priority = PlaylistPriority.Explore,
         randomize = true,
-        isValidCallback = function()
-            return not Playback.state.isInCombat
-        end,
+        condition = When.isInCombat(false),
     },
 }
 ```
