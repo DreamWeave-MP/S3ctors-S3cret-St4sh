@@ -678,6 +678,37 @@ tes3 = tes3
 ---@field byType table<string, number>
 ---@field byContentFile table<string, number>
 ---@field staticContentFiles string[]
+---@field placements S3maphorePlacement[] The objects of watched records.
+
+---Where an object of a watched record is.
+---@class S3maphorePlacement
+---@field id string
+---@field recordId string
+---@field scale number
+---@field x number
+---@field y number
+---@field z number
+
+---What the player asks the global script for: the player, the cell they came from, the generation of
+---the request, and every record to look for the objects of when those changed.
+---@class S3maphorePresenceRequest
+---@field [1] openmw.GObject
+---@field [2] string?
+---@field [3] integer
+---@field [4] string[]?
+
+---@class S3maphoreStateWatcher
+---@field update fun(dt: number): S3maphoreStateChangedFlag? Its flag when something changed.
+
+---Playlists that do not come from a file in Playlists/.
+---@class S3maphorePlaylistSource
+---@field name string What is said to be loading.
+---@field playlists fun(): S3maphoreSourcedPlaylist[]
+
+---@class S3maphoreSourcedPlaylist
+---@field origin string Where it comes from, for a problem to name.
+---@field owner string What edits of it are saved under, which must not change between two starts.
+---@field playlist S3maphorePlaylist
 
 ---@class ExteriorCellData
 ---@field ids string[]
@@ -689,6 +720,7 @@ tes3 = tes3
 ---@field byType table<string, number>
 ---@field byContentFile table<string, number>
 ---@field staticContentFiles string[]
+---@field placements S3maphorePlacement[] The objects of watched records, in every cell that is looked through.
 ---@field currentExteriorCellObjects CellObjectPresence? Object projection for the current exterior cell
 ---@field nearestRegion string?
 ---@field cellHasHostileActors boolean
