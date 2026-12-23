@@ -1,6 +1,8 @@
 ---@omw-context menu|player
 ---@module 'scripts.h3.ui'
 
+local ui = require 'openmw.ui'
+
 local MorrowindSpec = require 'scripts.h3.ui.themes.morrowind'
 local StarwindSpec = require 'scripts.h3.ui.themes.starwind'
 
@@ -21,6 +23,8 @@ local themeModule = require 'scripts.h3.ui.theme'
 local token = require 'scripts.h3.ui.token'
 
 local Error, Next, StrFormat = error, next, string.format
+
+local UiLayers = ui.layers
 
 local Registry = newRegistry(componentDefinitions)
 local PublicComponents = Registry.publicComponents()
@@ -103,6 +107,25 @@ function H3UI.deserialize(document) return specModule.deserialize(document) end
 ---@param spec H3UI.Spec|H3UI.Document
 ---@return openmw.ui.Layout
 function H3UI.resolve(spec) return DefaultScope.resolve(spec) end
+
+---Write down what a layout hands the engine, as plain data in the resolved layout format.
+---@param layout openmw.ui.LayoutOrElement
+---@return H3UI.LayoutDocument
+function H3UI.exportLayout(layout)
+  local screen = UiLayers[UiLayers.indexOf 'Windows'].size
+
+  return require 'scripts.h3.layout.export'(layout, appearance.currentThemeId(), {
+    screen = { screen.x, screen.y },
+    textSize = {
+      header = appearance.token 'textSize.header',
+      normal = appearance.token 'textSize.normal',
+    },
+    transparency = {
+      chrome = appearance.token 'transparency.chrome',
+      menu = appearance.token 'transparency.menu',
+    },
+  })
+end
 
 ---@param spec H3UI.Spec|H3UI.Document
 ---@return table

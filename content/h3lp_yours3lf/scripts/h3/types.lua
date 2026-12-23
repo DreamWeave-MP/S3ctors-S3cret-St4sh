@@ -691,6 +691,7 @@
 ---@field deserialize fun(document: H3UI.Document): H3UI.Spec
 ---@field document fun(root: H3UI.Spec): H3UI.Document
 ---@field explain fun(spec: H3UI.Spec|H3UI.Document): table
+---@field exportLayout fun(layout: openmw.ui.LayoutOrElement): H3UI.LayoutDocument Writes down what a layout hands the engine, as plain data in the resolved layout format.
 ---@field nineSlice fun(options: H3UI.NineSliceOptions): openmw.ui.Layout
 ---@field registerTheme fun(spec: H3UI.ThemeRegistration)
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout
@@ -699,7 +700,7 @@
 ---@field scope fun(options?: H3UI.ScopeOptions): H3UI.Scope
 ---@field slots fun(component: string): string[]
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.
----@field texture fun(options: openmw.ui.TextureResourceOptions): openmw.ui.TextureResource Makes a texture, and remembers what it was made from.
+---@field texture fun(options: openmw.ui.TextureResourceOptions): openmw.ui.TextureResource Makes a texture that `exportLayout` can write down.
 ---@field textureRegion fun(resource: openmw.ui.TextureResource): H3UI.TextureRegion? What a texture `texture` made was made from; nil for any other.
 
 ---@class H3UI.ActivationBinding
@@ -1105,6 +1106,36 @@
 ---@field variant? string
 
 ---@class H3UI.ItemSlotOptions: H3.ItemSlotOptions, H3UI.ComponentOptions
+
+---@class H3UI.LayoutConditions
+---@field screen number[] The size the windows were laid out on, in the interface's own pixels.
+---@field textSize { header: number, normal: number }
+---@field transparency { chrome: number, menu: number }
+
+---@class H3UI.LayoutDocument
+---@field conditions H3UI.LayoutConditions
+---@field h3ui_layout integer Format version.
+---@field root H3UI.LayoutNode
+---@field textures H3UI.LayoutTexture[]
+---@field theme string
+
+---@class H3UI.LayoutNode
+---@field content? H3UI.LayoutNode[]
+---@field element? boolean True for the root of a nested Element.
+---@field external? table<string, any>
+---@field interactive? string[] The events it listens for, sorted.
+---@field layer? string Only on the root.
+---@field name? string
+---@field props? table<string, any>
+---@field template? H3UI.LayoutNode[]
+---@field type string
+
+---@class H3UI.LayoutTexture
+---@field offset number[]
+---@field path string
+---@field size number[]
+
+---@alias H3UI.LayoutValueKind 'alignment'|'boolean'|'color'|'number'|'string'|'texture'|'vector2'|'vector4'
 
 ---@class H3UI.ListItemOptions: H3.ListItemOptions, H3UI.ComponentOptions
 
