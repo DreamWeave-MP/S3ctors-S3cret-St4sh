@@ -5,4 +5,6 @@
 ---changed. Each has a flag of its own in enum/stateChangedFlags.
 
 ---@type S3maphoreStateWatcher[]
-return {}
+return {
+  require 'scripts.s3.music.musicPlaces',
+}

@@ -165,6 +165,66 @@ local function testBorrowing()
   assertEqual(#listen(game, 1) > 0, true, 'nor does one that is missing')
 end
 
+---A playlist that borrows every time needs no songs of its own.
+---@return nil
+local function testBorrowingEverySong()
+  local only = [=[priority = 500, tracks = {},
+    fallback = { playlistChance = %s, playlists = { %s } }]=]
+  local quiet = [=[priority = PlaylistPriority.Never, interruptMode = INTERRUPT.Me,
+    tracks = { %q, %q }]=]
+  local files = {
+    ['playlists/a.lua'] = Explore,
+    ['playlists/b.lua'] = playlist(
+      'Lender',
+      StrFormat(quiet, 'music/lent.mp3', 'music/lent too.mp3')
+    ),
+    ['playlists/c.lua'] = playlist('Gone', StrFormat(quiet, 'music/gone.mp3', 'music/gone.mp3')),
+    ['playlists/d.lua'] = playlist('Borrower', StrFormat(only, '1', [=['Gone', 'Circle']=])),
+    ['playlists/e.lua'] = playlist(
+      'Circle',
+      [=[priority = 600, tracks = {},
+        fallback = { playlistChance = 1, playlists = { 'Borrower', 'Lender' } }]=]
+    ),
+  }
+  local missing = { ['music/gone.mp3'] = true }
+  local game = boot { plays = true, missing = missing, playlists = files }
+  game.start()
+  assertEqual(
+    listen(game, 3),
+    'music/lent.mp3 music/lent too.mp3 music/lent.mp3 music/lent too.mp3',
+    'every song is of the one that has some, however the others borrow from each other'
+  )
+  assertEqual(
+    require('scripts.s3.music.musicManager').chosenPlaylist.id,
+    'Borrower',
+    'which it plays for the playlist that won'
+  )
+
+  -- Going back plays a borrowed song for the borrower, which then has to borrow another.
+  require('scripts.s3.music.player').previous()
+  game.tick(5)
+  assertEqual(game.music.track, 'music/lent.mp3', 'going back to a borrowed song')
+  game.endTrack()
+  assert(game.music.track:find('music/lent', 1, true), 'and on from it')
+
+  require('scripts.s3.music.musicManager').registeredPlaylists.Lender.active = false
+  game.endTrack()
+  assertEqual(game.music.track, nil, 'nothing is left to borrow')
+  game.script.eventHandlers.S3maphoreStateChanged(1)
+  game.tick(10)
+  assertEqual(game.music.track, 'music/explore.mp3', 'so the next playlist plays')
+
+  files['playlists/d.lua'] = playlist('Borrower', StrFormat(only, '0.9', [=['Lender']=]))
+  files['playlists/e.lua'] = nil
+  game = boot { plays = true, playlists = files }
+  game.start()
+  assertEqual(
+    game.music.track,
+    'music/explore.mp3',
+    'one that only borrows now and then is silent without songs'
+  )
+end
+
 ---A playlist that borrows is still the one that plays.
 ---@return nil
 local function testBorrowedSongIsLeftAlone()
@@ -612,6 +672,7 @@ testWithoutRepeating()
 testShuffleNeverRepeats()
 testSkipGoesOverSilence()
 testBorrowing()
+testBorrowingEverySong()
 testBorrowedSongIsLeftAlone()
 testMissingLenderIsReported()
 testPlaylistsWithoutAFile()

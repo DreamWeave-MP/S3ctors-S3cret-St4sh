@@ -25,6 +25,7 @@ local Quests = gameSelf.type.quests(gameSelf)
 local MyLevel = gameSelf.type.stats.level(gameSelf)
 local NearbyActors = nearby.actors
 
+local MusicPlaces = require 'scripts.s3.music.musicPlaces'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local clear = require 'scripts.s3.clear'
 
@@ -883,6 +884,16 @@ function PlaylistRules.exteriorGrid(gridRules)
 
   return false
 end
+
+--- Returns whether the player is near a music marker with one of these names. When several reach the
+--- player, only the one of the smallest marker counts.
+---
+--- Example usage:
+---
+--- playlistRules.musicMarker { balmora = true }
+---@param places IDPresenceMap
+---@return boolean
+function PlaylistRules.musicMarker(places) return MusicPlaces.isIn(places) end
 
 local S3maphoreJournalCache = {}
 
