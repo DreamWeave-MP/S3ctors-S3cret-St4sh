@@ -273,6 +273,15 @@ local function testLaterPlaylist()
   })
   game.frames(60)
   assertEqual(problems()[1].file, 'typo', 'which has no file to name')
+
+  Catalog.commit('again', {
+    kind = 'user',
+    properties = { priority = 300, tracks = { 'music/typo.mp3' } },
+    condition = Conditions.serialize(When.globalVariable { MyMod_Moood = 4 }),
+  })
+  game.frames(60)
+  assertEqual(#problems(), 2, 'the same mistake in a later playlist')
+  assertEqual(problems()[2].file, 'again', 'which is named as well')
 end
 
 ---@return nil

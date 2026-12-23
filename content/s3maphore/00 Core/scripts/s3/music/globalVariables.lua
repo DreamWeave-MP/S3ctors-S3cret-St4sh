@@ -16,6 +16,11 @@ local GlobalVariables = {}
 ---@type table<string, true>
 local watched = {}
 
+---Those there are none of, and whether somebody asked for one since that was last looked into.
+---@type table<string, true>
+GlobalVariables.missing = {}
+GlobalVariables.missingAsked = false
+
 ---@type string[]?
 local names
 local namesRequested = false
@@ -31,6 +36,8 @@ function GlobalVariables.watch(variableNames)
     if not watched[name] then
       watched[name], request = true, request or {}
       request[#request + 1] = name
+    elseif GlobalVariables.missing[name] then
+      GlobalVariables.missingAsked = true
     end
   end
 
@@ -47,9 +54,18 @@ GlobalVariables.values = setmetatable({}, {
     if type(name) ~= 'string' then return end
     local lowerName = StrLower(name)
     if lowerName ~= name then return values[lowerName] end
-    GlobalVariables.watch { name }
+    if not watched[name] then GlobalVariables.watch { name } end
   end,
 })
+
+---@param variableNames string[]
+---@return nil
+function GlobalVariables.addMissing(variableNames)
+  for index = 1, #variableNames do
+    GlobalVariables.missing[variableNames[index]] = true
+  end
+  GlobalVariables.missingAsked = true
+end
 
 ---Every variable there is. Nil until the global script has said so, which the first call asks for.
 ---@return string[]?
