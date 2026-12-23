@@ -41,7 +41,7 @@ The plugin installs `I.H3UI` in menu and player contexts. Local and global scrip
 {% end %}
 
 {% usage_note(title="Construction is not mounting") %}
-H3UI does not create or own the caller's root element, choose a layer, or persist application state. Mount the returned root layout yourself. For interactive mounted UI, give a scope an `element` resolver as shown under [Mounting interactive UI](#mounting-interactive-ui); H3 then redraws its own semantic mutations. Element-backed scopes coalesce all H3-owned invalidations produced while processing a frame into at most one `Element:update()` per mounted root on the following H3UI frame flush. Most components and recipes only return layouts. A recipe that creates a nested Element for an isolated update domain requires a child scope created with `scope.child()`; that child scope owns and destroys the nested Element. The immortal `I.H3UI` facade and a root `I.H3UI.scope()` cannot be used for those recipes. Use `ui.setChildren()` for localized structural replacement, and rebuild the root only when genuinely necessary.
+H3UI does not create or own the caller's root element, choose a layer, or persist application state; the one exception is a [described settings page](#settings-a-mod-describes-once), which stores the settings it shows. Mount the returned root layout yourself. For interactive mounted UI, give a scope an `element` resolver as shown under [Mounting interactive UI](#mounting-interactive-ui); H3 then redraws its own semantic mutations. Element-backed scopes coalesce all H3-owned invalidations produced while processing a frame into at most one `Element:update()` per mounted root on the following H3UI frame flush. Most components and recipes only return layouts. A recipe that creates a nested Element for an isolated update domain requires a child scope created with `scope.child()`; that child scope owns and destroys the nested Element. The immortal `I.H3UI` facade and a root `I.H3UI.scope()` cannot be used for those recipes. Use `ui.setChildren()` for localized structural replacement, and rebuild the root only when genuinely necessary.
 {% end %}
 
 ## The normal constructor surface
@@ -378,6 +378,97 @@ element = openmwUi.create {
 
 The closure captures the local before the element exists, and keeps returning whatever it currently holds if the application ever destroys and recreates the element. Ownership stays split: the application owns `ui.create`, the layer, the root element lifetime, destruction, and application state. H3 manages the layouts it constructs, their semantic mutations, and redrawing those layouts. A recipe-created nested Element is the exception: its explicit child scope owns that update-domain Element and destroys it with the scope. H3 queues element-backed invalidations and flushes them once after input processing each frame; repeated invalidations from hover, press, release, sliders, recipe mutations, or several scopes resolving to the same root are deduplicated to one `Element:update()` for that root. An invalidation raised while that update is being flushed is deferred to the next frame rather than recursively redrawing. Passing `invalidate` to `I.H3UI.scope` instead remains available as an escape hatch when redraw needs custom handling; custom invalidators are caller-owned and are not coalesced by H3.
 
+## Settings a mod describes once
+
+A mod writes each settings group once, as data. From that one description H3UI registers the group with the engine's settings interface, which owns the defaults and keeps the values, and draws a page for it that is stored, themed and usable without a pointer.
+
+```lua
+---@omw-context menu
+local I = require 'openmw.interfaces'
+
+I.H3UI.registerSettingsPage {
+    key = 'MyMod',
+    l10n = 'MyMod',
+    name = 'page_name',
+    searchHints = 'my mod volume',
+    groups = {
+        {
+            key = 'SettingsMyMod',
+            l10n = 'MyMod',
+            name = 'group_name',
+            fields = {
+                { key = 'enabled', kind = 'toggle', name = 'enabled_name', default = true },
+                {
+                    key = 'volume',
+                    kind = 'slider',
+                    name = 'volume_name',
+                    description = 'volume_about',
+                    default = 0.5,
+                    min = 0,
+                    max = 1,
+                    enabledBy = 'enabled',
+                },
+            },
+        },
+    },
+}
+```
+
+Any script reads the values as it always has: `storage.playerSection('SettingsMyMod'):get('volume')`.
+
+`registerSettingsPage` is for menu scripts, the only ones that can add a page to the options window. Call it once every script has loaded; a script that loads before H3lp Yours3lf, as a replacement for one of the engine's own scripts does, can wait for its first `onFrame`.
+
+### A group
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `key` | string | The storage section. The engine expects it to begin with `Settings`. |
+| `l10n` | string | Localisation context of every name and description in the group. |
+| `name` | string | Localisation key of the group's name. |
+| `description` | string? | Localisation key of a sentence about the group. |
+| `fields` | table | The group's fields, in the order they are shown. |
+| `scope` | string? | `'player'`, the default and the only scope supported. |
+| `permanentStorage` | boolean? | Whether values outlive a save. Defaults to true, which a menu script's group must be. |
+
+### A field
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `key` | string | The key the value is stored under. |
+| `kind` | string | `'toggle'`, `'slider'`, `'numberInput'`, `'selector'` or `'textInput'`. |
+| `name` | string | Localisation key of the field's name. |
+| `description` | string? | Localisation key of text shown under the field, as wide as the page and wrapped. |
+| `default` | boolean, number or string | Required, and of the kind's type. |
+| `min`, `max` | number? | Limits of a number. A slider needs both. |
+| `step` | number? | How far one step moves a number. |
+| `integer` | boolean? | Whether a number is whole. |
+| `options` | string[]? | What a selector offers: localisation keys, stored as written. |
+| `enabledBy` | string? | A toggle of the same group that must be on for the field to be changed. |
+| `minFrom`, `maxFrom` | table? | A limit that follows another number of the group: `{ key = 'other', offset = 1 }`. |
+
+A description is checked when it is registered. An unknown kind, a missing default, a default outside its limits or not among a selector's options, a key used twice and a dependency on a field that does not exist each raise an error that names the group and the field. `H3UI.describeSettings(group)` runs the same check by itself and returns the checked group.
+
+### What the page does
+
+- A change is written when it is made; there is no Apply button. A number or a line of text is written when its editing ends, not on every key.
+- A value the section already holds is not written again.
+- A stored value that is no longer valid, as after an update narrows a range, is shown as the nearest valid one and left alone in storage until the player changes the field.
+- A change made anywhere else, by another script or the engine's own page, redraws the row it belongs to and the fields that lean on it.
+- A field whose `enabledBy` toggle is off shows its value as text and is passed over by focus.
+- Every field has a button that puts it back to its default, and every group one for all of its fields.
+
+### The engine's own page
+
+The groups are registered with `I.Settings` under the page's `key`, so the engine refuses a section that was registered before and a group has one set of defaults. The engine draws no page of its own for them unless the registration says `enginePage = true`, in which case both pages show the same values and stay in step.
+
+### Limits
+
+- Only player sections can be described. A global section is refused.
+- A registered page takes navigation intents only while the pointer rests on one of its controls, as the input page does.
+- A page is as large as the options window is when it first opens: four fifths of the screen, less the window's own list and borders. Pass `size` to choose another. A page is laid out again when the game's own window changes size. The engine does not tell a script what size the options window has, so a page does not follow an options window the player has resized; the window scrolls a page it has become too small for.
+- A field's name wraps in the room its control leaves, and a description wraps across the page. A script cannot measure text, so the height of each is reckoned from its length, with room to spare.
+- The engine's own page, where asked for, does not know `enabledBy`, `minFrom` or `maxFrom`: it shows a field's own limits.
+
 ## Advanced dynamic construction
 
 String-based construction exists for code that genuinely chooses a component or recipe dynamically:
@@ -444,6 +535,25 @@ ui.settings {
     },
 }
 ```
+
+A field may also give `description`, text shown on a line of its own under the field, with `descriptionProps` as its properties; `labelExternal`, the external properties of the label; and `actions`, layouts placed after the control. A field of kind `custom` shows the `layout` it is given in place of a control.
+
+### `settingsPage`
+
+Shows described settings groups and stores what the player changes. Where `settings` lays fields out and leaves their values to you, `settingsPage` reads every value from the group's storage section and writes each change back at once. See [Settings a mod describes once](#settings-a-mod-describes-once).
+
+```lua
+ui.settingsPage {
+    groups = { MusicSettings },
+    size = util.vector2(900, 640),
+}
+```
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `groups` | table | Settings groups, written as below or already checked by `H3UI.describeSettings`. Required. |
+| `size` | Vector2? | Size of the page in pixels. Defaults to 900 by 640. The page scrolls when its rows are taller. |
+| `events`, `controlEvents` | table? | Events for the page's frame, and for every control beside its own. |
 
 ### `itemGrid`
 

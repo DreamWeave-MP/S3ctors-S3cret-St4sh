@@ -5,6 +5,7 @@ local itemGrid = require 'scripts.h3.ui.recipes.itemGrid'
 local searchableList = require 'scripts.h3.ui.recipes.searchableList'
 local section = require 'scripts.h3.ui.recipes.section'
 local settings = require 'scripts.h3.ui.recipes.settings'
+local settingsPage = require 'scripts.h3.ui.recipes.settingsPage'
 local tabbedWindow = require 'scripts.h3.ui.recipes.tabbedWindow'
 
 return {
@@ -14,5 +15,6 @@ return {
   searchableList = searchableList,
   section = section,
   settings = settings,
+  settingsPage = settingsPage,
   tabbedWindow = tabbedWindow,
 }

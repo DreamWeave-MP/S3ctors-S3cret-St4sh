@@ -72,7 +72,7 @@
 
 ---@alias H3UI.SearchableListItem string|number|H3UI.ListItemOptions|openmw.ui.Layout
 
----@alias H3UI.SettingsField H3UI.SettingsToggleField|H3UI.SettingsSliderField|H3UI.SettingsNumberInputField|H3UI.SettingsSelectorField|H3UI.SettingsTextInputField
+---@alias H3UI.SettingsField H3UI.SettingsToggleField|H3UI.SettingsSliderField|H3UI.SettingsNumberInputField|H3UI.SettingsSelectorField|H3UI.SettingsTextInputField|H3UI.SettingsCustomField
 
 ---@alias H3UI.Spec table Plain declarative component or recipe spec.
 
@@ -694,6 +694,8 @@
 ---@field nineSlice fun(options: H3UI.NineSliceOptions): openmw.ui.Layout
 ---@field registerTheme fun(spec: H3UI.ThemeRegistration)
 ---@field resolve fun(spec: H3UI.Spec|H3UI.Document): openmw.ui.Layout
+---@field describeSettings fun(description: H3UI.SettingsGroupOptions): H3UI.SettingsGroupDescription Checks a settings group written as data; a mistake raises, naming the field.
+---@field registerSettingsPage fun(options: H3UI.SettingsPageRegistration) Registers a mod's settings groups with the engine and adds an H3UI page for them. Menu scripts only.
 ---@field scope fun(options?: H3UI.ScopeOptions): H3UI.Scope
 ---@field slots fun(component: string): string[]
 ---@field spec fun(): H3UI.SpecScope Returns the same constructor vocabulary backed by portable specs instead of OpenMW layouts.
@@ -943,6 +945,7 @@
 ---@field scroll fun(options: H3UI.ScrollOptions): openmw.ui.Layout
 ---@field selector fun(options?: H3UI.SelectorOptions): openmw.ui.Layout
 ---@field settings fun(spec?: H3UI.SettingsOptions): openmw.ui.Layout
+---@field settingsPage fun(spec: H3UI.SettingsPageOptions): openmw.ui.Layout
 ---@field slider fun(options?: H3UI.SliderOptions): openmw.ui.Layout
 ---@field spacer fun(options?: H3UI.SpacerOptions|number, height?: number): openmw.ui.Layout
 ---@field tabbedWindow fun(spec?: H3UI.TabbedWindowOptions): openmw.ui.Layout
@@ -1340,7 +1343,107 @@
 ---@field y? number
 ---@field z? number
 
+---@class H3UI.SettingsLimitSource A limit taken from another number field of the same group.
+---@field key string The field whose value is the limit.
+---@field offset? number Added to that value. Defaults to 0.
+
+---@class H3UI.SettingsFieldOptions One stored setting, as a mod describes it.
+---@field key string The key the value is stored under in the group's section.
+---@field kind 'toggle'|'slider'|'numberInput'|'selector'|'textInput'
+---@field name string Localisation key of the field's name.
+---@field description? string Localisation key of a sentence about the field.
+---@field default boolean|number|string
+---@field min? number Lowest value of a number field. A slider needs it.
+---@field max? number Highest value of a number field. A slider needs it.
+---@field step? number
+---@field integer? boolean Whether a number field holds whole numbers only.
+---@field options? string[] What a selector offers: localisation keys, stored as written.
+---@field enabledBy? string A toggle of the group that must be on for this field to be changed.
+---@field minFrom? H3UI.SettingsLimitSource A lower limit that follows another field.
+---@field maxFrom? H3UI.SettingsLimitSource An upper limit that follows another field.
+
+---@class H3UI.SettingsGroupOptions One storage section of settings, as a mod describes it.
+---@field key string The storage section. The engine expects it to begin with `Settings`.
+---@field scope? 'player' Where the section is stored. Only `player` is supported.
+---@field l10n string The localisation context of every name and description.
+---@field name string Localisation key of the group's name.
+---@field description? string
+---@field permanentStorage? boolean Whether values outlive a save. Defaults to true.
+---@field fields H3UI.SettingsFieldOptions[]
+
+---@class H3UI.SettingsFieldDescription: H3UI.SettingsFieldOptions A checked field.
+---@field min number
+---@field max number
+---@field integer boolean
+
+---@class H3UI.SettingsGroupDescription A checked group, as `describeSettings` returns it.
+---@field key string
+---@field scope 'player'
+---@field l10n string
+---@field name string
+---@field description? string
+---@field permanentStorage boolean
+---@field fields H3UI.SettingsFieldDescription[]
+---@field byKey table<string, H3UI.SettingsFieldDescription>
+---@field dependents table<string, string[]> The fields to draw again when the keyed field changes.
+
+---@class H3UI.SettingsPageRegistration A mod's settings, registered as one H3UI page.
+---@field key string The page's key: the engine page its groups belong to.
+---@field l10n string The localisation context of the page's name and description.
+---@field name string Localisation key of the page's name.
+---@field description? string
+---@field searchHints? string Words the options window's search finds the page by.
+---@field groups (H3UI.SettingsGroupOptions|H3UI.SettingsGroupDescription)[]
+---@field size? openmw.util.Vector2 The page's size in pixels. Defaults to the room the options window has as it first opens.
+---@field enginePage? boolean Whether the engine also draws a page of its own for the groups. Defaults to false.
+
+---@class H3UI.RegisteredSettingsPage
+---@field key string
+---@field name string
+---@field searchHints? string
+---@field groups H3UI.SettingsGroupDescription[]
+---@field size? openmw.util.Vector2
+---@field events table
+---@field ui H3UI.Scope
+---@field element openmw.ui.Element
+---@field options openmw.ui.SettingsPageOptions
+---@field surface H3UI.Surface
+
+---@class H3UI.SettingsPageOptions
+---@field events? table Events of the page's own frame.
+---@field controlEvents? table Events every control of the page takes as well as its own.
+---@field groups (H3UI.SettingsGroupOptions|H3UI.SettingsGroupDescription)[] The groups the page shows, in order.
+---@field size? openmw.util.Vector2 The page's size in pixels. Defaults to 900 by 640.
+---@field name? string
+---@field external? table
+
+---@class H3UI.SettingsPageRow A heading or a field of a settings page, and where it is drawn.
+---@field group H3UI.SettingsGroupDescription
+---@field field? H3UI.SettingsFieldDescription Absent for a group's heading.
+---@field top number
+---@field height number
+---@field descriptionHeight number The height of the description under the row; 0 without one.
+---@field nameWidth? number The width a field's name may take before it wraps.
+---@field nameLines? integer The lines the name is reckoned to take.
+---@field index? integer The row's place among the page's rows.
+---@field layout? openmw.ui.Layout
+---@field shown? boolean|number|string The value the row's control was last drawn with.
+---@field settled? boolean Whether a notice about the field has been heard yet.
+---@field heard? any The stored value at the last notice about the field.
+
+---@class H3UI.SettingsPageState What a settings page does when one of its sections changes.
+---@field changed fun(groupKey: string, key?: string)
+---@field shown fun(groupKey: string, key: string, value: any)
+
+---@class H3UI.SettingsCustomField: H3UI.SettingsFieldBase A field the caller has drawn already.
+---@field kind 'custom'
+---@field layout openmw.ui.Layout
+
 ---@class H3UI.SettingsFieldBase
+---@field actions? openmw.ui.Layout[] Layouts placed after the control, such as a reset button.
+---@field description? string A sentence shown on a line of its own under the field.
+---@field descriptionProps? table Properties of that sentence.
+---@field labelExternal? table External properties of the label, or of the label and description together.
 ---@field class? string
 ---@field classes? string[]|table<string, boolean>
 ---@field gap? number
@@ -1456,6 +1559,7 @@
 ---@field scroll fun(options: H3UI.ScrollOptions): H3UI.Spec
 ---@field selector fun(options?: H3UI.SelectorOptions): H3UI.Spec
 ---@field settings fun(spec?: H3UI.SettingsOptions): H3UI.Spec
+---@field settingsPage fun(spec: H3UI.SettingsPageOptions): H3UI.Spec
 ---@field slider fun(options?: H3UI.SliderOptions): H3UI.Spec
 ---@field spacer fun(options?: H3UI.SpacerOptions|number, height?: number): H3UI.Spec
 ---@field tabbedWindow fun(spec?: H3UI.TabbedWindowOptions): H3UI.Spec
