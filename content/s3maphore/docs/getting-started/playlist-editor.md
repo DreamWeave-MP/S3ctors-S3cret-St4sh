@@ -34,7 +34,8 @@ Most playlists that come with a mod decide when to play with their own Lua code.
 
 | Property | What it does |
 | --- | --- |
-| Priority | When several playlists match, the one with the lowest number plays. An installed playlist has to stay in its own range: see [priority](@/s3maphore/docs/playlist-authoring/priority.md). |
+| Priority | The kind of playlist this is, such as *Region* or *Cell match*. When several playlists match, the one with the lowest number plays. An installed playlist can only use the kinds of its own category: see [priority](@/s3maphore/docs/playlist-authoring/priority.md). |
+| Fine-tuning | Moves the playlist ahead of others with the same priority (`-1`, `-10`) or behind them (`+1`, `+10`). |
 | Interruption | Whether other music can cut this playlist's track short. |
 | Fade out | How many seconds a track takes to fade when it is cut short. Empty uses the setting. |
 | Shuffle tracks | Plays the tracks in a random order. |

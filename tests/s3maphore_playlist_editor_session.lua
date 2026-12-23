@@ -89,11 +89,7 @@ assert(session.dirty() and not saved and problem == 'Enter a number.', 'an inval
 session.setInvalid('priority', nil)
 assert(not session.dirty(), 'a corrected field still counts')
 
-assert(session.parsePriority '800' == 800)
-assert(select(2, session.parsePriority 'high'), 'priority that is not a number')
-assert(select(2, session.parsePriority '1001'), 'priority over the limit')
-assert(select(2, session.parsePriority '100'), 'priority in another category')
-assert(session.parsePriority ' Never ' == math.huge, 'the Never priority')
+assert(session.lockedCategory() == 'Explore', 'a playlist file\'s edits may change its category')
 assert(select(2, session.parseFadeOut '-1') and session.parseFadeOut '1.5' == 1.5)
 
 -- A new playlist: names, saving, deleting.
@@ -109,7 +105,7 @@ assert(session.id == nil and catalog.info 'mine' == nil, 'discarding kept a new 
 assert(session.create('mine', 'Explore') == nil)
 session.setCondition(PlaylistConditions.state('isInCombat', 'eq', true))
 assert(session.save() and registered.mine, 'a new playlist was not registered')
-assert(session.parsePriority '100' == 100, 'a playlist of the player\'s own may change category')
+assert(session.lockedCategory() == nil, 'a playlist of the player\'s own may change category')
 assert(session.export():find('isInCombat', 1, true), 'export')
 
 -- A save the game refuses says why and loses nothing.

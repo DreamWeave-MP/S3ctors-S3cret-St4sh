@@ -451,11 +451,33 @@ end
 
 local function testProperties()
   click 'tabs/tab_3'
-  typeIn('priority', '5')
-  assert(shows 'Must stay in the Explore range.', 'a playlist cannot change its kind')
-  typeIn('priority', '700')
+  click 'priorityTier/open'
+  assert(not find 'tier_BattleMod/choice', 'a playlist cannot change its kind')
+  press 'cancel'
+  assert(not find 'tier_City/choice', 'Cancel closes the tiers')
+
+  click 'priorityTier/open'
+  click 'tier_CellMatch/choice'
+  assert(shows 'Cell match (700)', 'picking one shows it')
+  assert(not find 'tier_City/choice', 'and closes them')
+
+  -- The page is drawn again at each step, and the button that was pressed stays the one in focus.
+  Focus.focus(assert(Focus.top()), assert(find 'priorityStep/step-1'))
+  frame()
+  press 'activate'
+  press 'activate'
+  assert(shows '-2', 'the steps count from the tier')
+  assert(shows 'Plays at 698.', 'and the number they come to is shown')
   click 'actions/save'
-  assertEqual(Catalog.entry('Fields').properties.priority, 700, 'a good priority is saved')
+  assertEqual(Catalog.entry('Fields').properties.priority, 698, 'and saved')
+
+  click 'priorityTier/open'
+  click 'tier_Never/choice'
+  assert(not find 'priorityStep/step1', 'Never has nothing to step from')
+  click 'priorityTier/open'
+  click 'tier_Explore/choice'
+  local up = assert(find 'priorityStep/step1')
+  assert(not (up.events and up.events.mouseClick), 'nothing goes past the last tier')
 end
 
 ---A name too long for its line takes two, and the rows after it make room.

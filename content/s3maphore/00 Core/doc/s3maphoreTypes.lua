@@ -78,7 +78,6 @@ tes3 = tes3
 ---@field condition fun(): S3maphoreConditionNode?
 ---@field setCondition fun(root?: S3maphoreConditionNode)
 ---@field export fun(): string?, string?
----@field parsePriority fun(text: string): number?, string?
 ---@field parseFadeOut fun(text: string): number?, string?
 
 ---@class S3maphorePlaylistCatalog
@@ -175,6 +174,16 @@ tes3 = tes3
 ---@field name string
 ---@field offset number
 ---@field onScroll fun(offset: number)
+
+---@class S3maphorePriorityTier
+---@field label string
+---@field name string Its name in PlaylistPriority.
+---@field value number
+
+---@class S3maphorePriorityScale
+---@field shift fun(priority: number, by: number): number?
+---@field split fun(priority: number): S3maphorePriorityTier, number
+---@field tiers fun(category?: string): S3maphorePriorityTier[]
 
 ---@class S3maphorePlaylistEditorActionOptions
 ---@field enabled boolean?

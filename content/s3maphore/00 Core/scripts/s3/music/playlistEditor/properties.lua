@@ -3,15 +3,24 @@
 
 ---The Properties tab: how a playlist is chosen and played.
 
-local util = require 'openmw.util'
-
+local Catalog = require 'scripts.s3.music.playlistCatalog'
+local MusicManager = require 'scripts.s3.music.musicManager'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
+local makePriorityScale = require 'scripts.s3.music.playlistEditor.priority'
 
-local MathHuge, StrFormat, ToString = math.huge, string.format, tostring
+local MathHuge, MathMax, StrFormat, ToString = math.huge, math.max, string.format, tostring
 
-local UtilVector2 = util.vector2
+---@type InterruptModes
+local Interrupt = MusicManager.INTERRUPT
+local PriorityScale = makePriorityScale(Catalog.category)
 
-local FieldWidth, LabelWidth = 90, 216
+local FieldWidth, LabelWidth, StepValueWidth = 90, 216, 44
+
+-- What a playlist that does not say gets when it is registered.
+local DefaultInterrupts =
+  { Explore = Interrupt.Me, Battle = Interrupt.Other, Special = Interrupt.Never }
+
+local StepsDown, StepsUp = { -10, -1 }, { 1, 10 }
 
 -- By interrupt mode, which starts at 0.
 local InterruptLabels = {
@@ -30,32 +39,55 @@ local Toggles = {
 
 ---@param value number?
 ---@return string
-local function numberText(value)
-  if value == nil then return '' end
-  return value == MathHuge and 'Never' or ToString(value)
+local function numberText(value) return value == nil and '' or ToString(value) end
+
+---@param tier S3maphorePriorityTier
+---@return string
+local function tierText(tier)
+  if tier.value == MathHuge then return tier.label end
+  return StrFormat('%s (%s)', tier.label, ToString(tier.value))
 end
 
 ---@param context S3maphorePlaylistEditorContext
 ---@return S3maphorePlaylistEditorPage
 return function(context)
   local session = context.session
-  local offset = 0
+  local offset, picking = 0, false
 
   local page = {}
 
   ---@return nil
-  function page.reset() offset = 0 end
+  function page.reset()
+    offset, picking = 0, false
+  end
 
   ---@return boolean
-  function page.cancel() return false end
+  function page.cancel()
+    if not picking then return false end
+    picking = false
+    context.rebuild()
+    return true
+  end
+
+  ---@param priority number
+  ---@return nil
+  local function setPriority(priority)
+    local properties = session.working.properties
+    properties.priority = priority
+    -- A playlist that never plays by itself has no category to take this from.
+    if priority == MathHuge and not properties.interruptMode then
+      properties.interruptMode = Interrupt.Me
+    end
+    context.changed()
+    context.rebuild()
+  end
 
   ---@param ui H3UI.Scope
   ---@param size openmw.util.Vector2
   ---@return openmw.ui.LayoutOrElement[]
   function page.build(ui, size)
     local properties = session.working.properties
-    local width = size.x - Widgets.ScrollBarSpace
-    local lines = {}
+    local sheet = Widgets.sheet(ui, size)
 
     ---@param name string
     ---@param label string
@@ -67,7 +99,7 @@ return function(context)
       for index = 1, #children do
         content[index + 1] = children[index]
       end
-      lines[#lines + 1] = Widgets.line(ui, { name = name, width = width, children = content })
+      sheet.line(name, content)
     end
 
     ---@param key string
@@ -79,7 +111,7 @@ return function(context)
         name = key,
         value = numberText(properties[key]),
         width = FieldWidth,
-        problemWidth = width - LabelWidth - FieldWidth - 2 * Widgets.Gap,
+        problemWidth = MathMax(0, sheet.width() - LabelWidth - FieldWidth - 2 * Widgets.Gap),
         ---@param text string
         ---@return string?
         onChange = function(text)
@@ -93,20 +125,89 @@ return function(context)
       add(key, label, { field, problem })
     end
 
+    ---The tier a playlist is in, opening into the others, and the steps away from it.
+    ---@return nil
+    local function addPriority()
+      local priority = properties.priority
+      local tier, away = PriorityScale.split(priority)
+
+      add('priorityTier', 'Priority', {
+        Widgets.action(ui, {
+          name = 'open',
+          label = StrFormat(picking and '%s  -' or '%s  +', tierText(tier)),
+          onActivate = function()
+            picking = not picking
+            context.rebuild()
+          end,
+        }),
+      })
+
+      if picking then
+        sheet.open()
+        local tiers = PriorityScale.tiers(session.lockedCategory())
+        for index = 1, #tiers do
+          local choice = tiers[index]
+          sheet.line(StrFormat('tier_%s', choice.name), {
+            ui.listItem {
+              name = 'choice',
+              label = tierText(choice),
+              selected = choice == tier,
+              ---@return boolean
+              onActivate = function()
+                picking = false
+                setPriority(choice.value)
+                return true
+              end,
+            },
+          })
+        end
+        sheet.close()
+      end
+
+      if priority == MathHuge then
+        add('priorityStep', 'Fine-tuning', { ui.text { text = 'Does not apply', tone = 'muted' } })
+        return
+      end
+
+      ---@param by number
+      ---@return openmw.ui.Layout
+      local function step(by)
+        local moved = PriorityScale.shift(priority, by)
+        return Widgets.action(ui, {
+          name = StrFormat('step%d', by),
+          label = StrFormat('%+d', by),
+          enabled = moved ~= nil,
+          onActivate = function() setPriority(moved or priority) end,
+        })
+      end
+
+      add('priorityStep', 'Fine-tuning', {
+        step(StepsDown[1]),
+        step(StepsDown[2]),
+        Widgets.centeredText(ui, away == 0 and '0' or StrFormat('%+g', away), StepValueWidth),
+        step(StepsUp[1]),
+        step(StepsUp[2]),
+      })
+      add('priorityResult', '', {
+        ui.text {
+          text = StrFormat('Plays at %s. The lowest number wins.', ToString(priority)),
+          tone = 'muted',
+        },
+      })
+    end
+
+    sheet.open()
     add('id', 'ID', { ui.text { text = session.id } })
+    addPriority()
+    sheet.close()
 
-    local locked = session.lockedCategory()
-    addNumber(
-      'priority',
-      locked and StrFormat('Priority (%s)', locked) or 'Priority (lowest wins)',
-      session.parsePriority
-    )
-
+    sheet.open()
     add('interruptMode', 'Interruption', {
       ui.selector {
         name = 'interruptMode',
         items = InterruptLabels,
-        selected = (properties.interruptMode or 0) + 1,
+        selected = 1
+          + (properties.interruptMode or DefaultInterrupts[Catalog.category(properties.priority)]),
         ---@param index integer
         ---@return nil
         onSelect = function(index)
@@ -136,17 +237,15 @@ return function(context)
       })
     end
 
+    sheet.close()
+
     return {
-      ui.list {
+      sheet.build {
         name = 'properties',
-        items = lines,
-        scroll = true,
-        itemHeight = Widgets.LineHeight,
         offset = offset,
         ---@param value number
         ---@return nil
         onScroll = function(value) offset = value end,
-        props = { size = UtilVector2(size.x, size.y) },
       },
     }
   end

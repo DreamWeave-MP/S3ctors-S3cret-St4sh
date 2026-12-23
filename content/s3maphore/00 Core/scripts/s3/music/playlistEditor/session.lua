@@ -7,8 +7,7 @@
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local PlaylistExport = require 'scripts.s3.music.playlistExport'
 
-local MathHuge, Next, PCall, StrFormat, StrLower, ToNumber, ToString =
-  math.huge, next, pcall, string.format, string.lower, tonumber, tostring
+local MathHuge, Next, PCall, ToNumber, ToString = math.huge, next, pcall, tonumber, tostring
 
 local NewPriorities = { Explore = 1000, Battle = 190, Special = 50 }
 
@@ -213,21 +212,6 @@ local function new(catalog)
       PCall(PlaylistExport, session.id, session.working, catalog.source(session.id))
     if ok then return result end
     return nil, plainMessage(result)
-  end
-
-  ---@param text string
-  ---@return number? priority
-  ---@return string? problem
-  function session.parsePriority(text)
-    local priority = StrLower(text):match '^%s*never%s*$' and MathHuge or ToNumber(text)
-    if not priority or priority ~= priority then return nil, 'Enter a number.' end
-    if priority > 1000 and priority ~= MathHuge then return nil, 'Must be 1000 or less.' end
-
-    local locked = session.lockedCategory()
-    if locked and catalog.category(priority) ~= locked then
-      return nil, StrFormat('Must stay in the %s range.', locked)
-    end
-    return priority
   end
 
   ---@param text string
