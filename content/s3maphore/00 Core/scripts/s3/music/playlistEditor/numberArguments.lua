@@ -8,7 +8,7 @@ local Text = require 'scripts.s3.music.text'
 
 local MathFloor, ToNumber, ToString = math.floor, tonumber, tostring
 
-local LargestDistance = 8192
+local LargestDistance, MostPeople = 8192, 1000
 
 ---@param text string
 ---@param most number
@@ -37,9 +37,9 @@ return {
   people = {
     label = 'FieldPeople',
     parse = function(text)
-      local value = parseWhole(text, 1000)
+      local value = parseWhole(text, MostPeople)
       if value then return value end
-      return nil, Text 'ProblemPeople'
+      return nil, Text('ProblemPeople', { most = MostPeople })
     end,
     shown = function(value) return value end,
     -- A number, for the message to pick its words by.

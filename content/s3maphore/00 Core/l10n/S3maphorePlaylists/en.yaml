@@ -297,7 +297,7 @@ FieldDistance: "Distance (units)"
 FieldPeople: "People, at least"
 FieldShare: "At least (percent)"
 ProblemDistance: "Enter a whole number from 1 to {most}."
-ProblemPeople: "Enter a whole number, 1 or more."
+ProblemPeople: "Enter a whole number from 1 to {most}."
 ProblemShare: "Enter a whole number from 1 to 100."
 
 # Objects a rule asks for that cannot be found.

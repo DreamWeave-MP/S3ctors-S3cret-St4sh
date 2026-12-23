@@ -233,7 +233,14 @@ end
 local share = ConditionTree.fields(ConditionTree.newNode(Registry.rules.tilesetShare))[3]
 assertEqual(share.value, 50, 'a share is a percentage')
 assertEqual(share.parse '40', 0.4, 'and stored as a part of one')
-assertEqual(#ConditionTree.fields(When.peopleNearby(5, 1000)), 2, 'people and distance')
+local crowdFields = ConditionTree.fields(When.peopleNearby(5, 1000))
+assertEqual(#crowdFields, 2, 'people and distance')
+assertEqual(crowdFields[1].parse '12', 12, 'people')
+assertEqual(
+  select(2, crowdFields[1].parse '2000'),
+  'Enter a whole number from 1 to 1000.',
+  'more people than there are'
+)
 
 assertEqual(nearFields[1].labels.Daedric, 'Daedric', 'a tileset that is there')
 assertEqual(nearFields[1].labels.Ice, 'Ice (not installed)', 'and one that is not')
