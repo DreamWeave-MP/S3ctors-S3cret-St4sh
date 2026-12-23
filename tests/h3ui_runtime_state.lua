@@ -1532,6 +1532,14 @@ local function testTextInputDefaults()
   assert(enteredLayout.props.text == 'typed text')
   assert(enteredLayout.props.textAlignV == 'Center')
 
+  -- The field claims the keys it is given and lets its parents hear of them too.
+  local heard
+  local listening = textInput {
+    events = { keyPress = function(event) heard = event.code end },
+  }
+  local propagates = listening.events.keyPress({ code = 14 }, listening)
+  assert(require('scripts.h3.ui.services').fieldKey == 14 and heard == 14 and propagates)
+
   local customTemplate = {}
   local customLayout = textInput { template = customTemplate }
   assert(customLayout.template == customTemplate)

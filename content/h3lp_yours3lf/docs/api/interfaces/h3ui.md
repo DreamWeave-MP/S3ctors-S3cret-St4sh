@@ -317,7 +317,7 @@ Menu scripts and player scripts each have their own H3UI and their own surfaces.
 
 The engine does not say when a settings page is on screen, so a surface over one cannot simply stay open: it would act on presses meant for another page. H3's own binding page opens its surface while the pointer rests on the page and closes it when the pointer leaves. Rest the pointer on that page and the bound keys or a controller move through its buttons, Activate starts recording, clears or restores a binding.
 
-The engine does not report a key press that a text field used. While the player types in a field, letters, Enter and Backspace go to the field and focus does not move; a controller still moves it.
+A text field keeps the key presses it is given. While the player types in a field, letters, Enter and Backspace go to the field and focus does not move; a controller still moves it.
 
 The engine reports a held key once, so holding a direction moves focus one step.
 

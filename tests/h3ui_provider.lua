@@ -104,6 +104,16 @@ recording = false
 handlers.onKeyPress { code = 10 }
 assert(#delivered == 4)
 
+-- A text field claims the key it was given, for that frame only.
+handlers.onFrame()
+require('scripts.h3.ui.services').fieldKey = 10
+handlers.onKeyPress { code = 10 }
+assert(#delivered == 4, 'a key typed in a field is not an intent')
+handlers.onFrame()
+handlers.onKeyPress { code = 10 }
+assert(#delivered == 5, 'the claim ends with the frame')
+
+frameLog = {}
 local updateQueue = require 'scripts.h3.ui.updateQueue'
 local updates = 0
 local Element = {
