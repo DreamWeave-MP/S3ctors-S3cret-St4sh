@@ -52,9 +52,9 @@ local ready = false
 local places = {}
 local wasSaved = false
 
--- How far the player is with each quest, by its name in the journal.
----@type table<string, 'started'|'finished'>
-local quests = {}
+-- What the journal has: quests by their name, which several IDs can share, and the IDs that are done.
+---@type table<string, true>, table<string, true>
+local startedQuests, finishedIds = {}, {}
 
 local fought, sincePoll = false, 0
 
@@ -249,9 +249,8 @@ local function begin()
 
   for _, quest in pairs(MyType.quests(gameSelf)) do
     local name = questName(quest.id)
-    if name and quests[name] ~= 'finished' then
-      quests[name] = quest.finished and 'finished' or 'started'
-    end
+    if name then startedQuests[name] = true end
+    if quest.finished then finishedIds[quest.id] = true end
   end
 end
 
@@ -271,6 +270,17 @@ function Stingers.arrive()
   if isNew and not isStart then Stingers.play 'discovery' end
 end
 
+---Whether the journal already has a quest as completed, by another ID of the same name.
+---@param name string
+---@param questId string
+---@return boolean
+local function isFinishedElsewhere(name, questId)
+  for _, quest in pairs(MyType.quests(gameSelf)) do
+    if quest.id ~= questId and quest.finished and questName(quest.id) == name then return true end
+  end
+  return false
+end
+
 ---@param questId string
 ---@return nil
 function Stingers.onQuestUpdate(questId)
@@ -279,11 +289,11 @@ function Stingers.onQuestUpdate(questId)
   -- One without a name is not in the journal: the game only counts with it.
   if not name or not quest then return end
 
-  local before, now = quests[name], quest.finished and 'finished' or 'started'
-  quests[name] = now
-  if now == 'finished' and before ~= 'finished' then
+  local wasStarted, wasFinished = startedQuests[name], finishedIds[questId]
+  startedQuests[name], finishedIds[questId] = true, quest.finished or nil
+  if quest.finished and not wasFinished and not isFinishedElsewhere(name, questId) then
     Stingers.play 'questCompleted'
-  elseif not before then
+  elseif not wasStarted then
     Stingers.play 'questStarted'
   end
 end

@@ -272,6 +272,12 @@ local function testQuests()
   world.wait()
   world.journal('fresh', true)
   assertEqual(#world.sounds, 2, 'a quest is completed once')
+
+  world.records.epilogue = { questName = 'A Fresh Quest' }
+  world.journal 'epilogue'
+  world.wait()
+  world.journal('epilogue', true)
+  assertEqual(#world.sounds, 2, 'the journal has it as completed, whatever else belongs to it')
 end
 
 ---@return nil
