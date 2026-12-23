@@ -36,9 +36,12 @@ local PlaylistPriority = {
   MerchantType = 350,
   -- -- Times of day
   TimeOfDay = 300,
+  -- Music markers placed in the world
+  Marker = 250,
   -- Combat Playlists
   BattleVanilla = 200,
   BattleMod = 190,
+  BattleMarker = 150,
   Special = 50,
 }
 

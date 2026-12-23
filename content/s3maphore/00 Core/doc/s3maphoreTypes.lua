@@ -705,6 +705,19 @@ tes3 = tes3
 ---@field name string What is said to be loading.
 ---@field playlists fun(): S3maphoreSourcedPlaylist[]
 
+---A folder inside of a music folder that plays under a condition of its own.
+---@class S3maphoreFolderLayer
+---@field name string In lower case.
+---@field condition S3maphoreConditionNode Asked besides the condition of the music folder.
+
+---@class S3maphoreFolderPlaylistOptions
+---@field id string
+---@field folder string Below music/.
+---@field condition S3maphoreConditionNode When any of its songs may play.
+---@field priority number Of the songs right in the folder. Each layer takes a number below it.
+---@field battlePriority number Of the songs in `combat`.
+---@field layers S3maphoreFolderLayer[]? The first that applies wins. Day and night when left out.
+
 ---@class S3maphoreSourcedPlaylist
 ---@field origin string Where it comes from, for a problem to name.
 ---@field owner string What edits of it are saved under, which must not change between two starts.

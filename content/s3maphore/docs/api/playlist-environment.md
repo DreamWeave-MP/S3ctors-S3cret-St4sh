@@ -79,7 +79,7 @@ See [Priority and Interruption](@/s3maphore/docs/playlist-authoring/priority.md)
 
 `PlaylistPriority` contains the standard priority bands used during playlist selection. Lower numbers are considered first:
 
-`Never`, `Explore`, `Region`, `City`, `CellMatch`, `Tileset`, `CellExact`, `Faction`, `Class`, `MerchantType`, `TimeOfDay`, `BattleVanilla`, `BattleMod`, and `Special`.
+`Never`, `Explore`, `Region`, `City`, `CellMatch`, `Tileset`, `CellExact`, `Faction`, `Class`, `MerchantType`, `TimeOfDay`, `Marker`, `BattleVanilla`, `BattleMod`, `BattleMarker`, and `Special`.
 
 Use these named values rather than copying numbers. Their current values and ordering are documented in [Priority and Interruption](@/s3maphore/docs/playlist-authoring/priority.md).
 
