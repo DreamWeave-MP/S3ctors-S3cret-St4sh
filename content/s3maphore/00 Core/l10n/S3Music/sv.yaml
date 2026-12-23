@@ -1,6 +1,22 @@
 Music: "S3maphore"
 settingsPageDescription: "Aktivera och inaktivera uppspelning, stridsmusik och beteende för åsidosättande av spellistor."
 
+keySettings: "Tangenter och knappar"
+
+OpenPlaylists: "Spellistor"
+OpenPlaylistsDescription: "Klicka på tangenten eller knappen för att ändra den."
+OpenPlaylistsKey: "Öppna spellistorna: tangent"
+OpenPlaylistsKeyDescription: "Öppnar och stänger fönstret med spellistor."
+OpenPlaylistsButton: "Öppna spellistorna: handkontroll"
+OpenPlaylistsButtonDescription: "Samma sak, för en handkontroll."
+
+SkipSong: "Hoppa över"
+SkipSongDescription: "Klicka på tangenten eller knappen för att ändra den."
+SkipSongKey: "Hoppa över låten: tangent"
+SkipSongKeyDescription: "Håll även ned Skift för att slå på eller av all musik."
+SkipSongButton: "Hoppa över låten: handkontroll"
+SkipSongButtonDescription: "Samma sak, för en handkontroll."
+
 musicSettings: "Musikinställningar"
 
 DebugEnabled: "Aktivera felsökningsmeddelanden"

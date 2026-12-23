@@ -29,6 +29,7 @@ end
 ---@field settings? table<string, any>
 ---@field modules? table<string, any> Stand-ins that replace the usual ones.
 ---@field missing? table<string, true> Music that is not installed.
+---@field yaml? table<string, table> What each YAML file holds, by path.
 ---@field plays? boolean Whether tracks play until game.endTrack, and events sent to the player arrive.
 
 ---Start S3maphore's player script.
@@ -82,6 +83,9 @@ local function bootCore(options)
     for path in next, sources do
       files[#files + 1] = path
     end
+    for path in next, options.yaml or {} do
+      files[#files + 1] = path
+    end
     table.sort(files)
   else
     for index = 1, PlaylistCount do
@@ -97,6 +101,8 @@ local function bootCore(options)
   -- The clock and the music, which a test moves on by hand.
   local clock = { hour = 0, real = 1 }
   local music = { played = {} }
+  local triggers, held = {}, { shift = false }
+  local sections = { SettingsS3Music = settings }
   local modules = {
     ['openmw.ambient'] = {
       isMusicPlaying = function() return music.track ~= nil end,
@@ -125,18 +131,28 @@ local function bootCore(options)
       isAIEnabled = function() return true end,
       isCollisionEnabled = function() return true end,
     },
-    ['openmw.input'] = { KEY = { F4 = 4, F8 = 8 } },
+    ['openmw.input'] = {
+      CONTROLLER_BUTTON = setmetatable({}, { __index = function(_, name) return name end }),
+      KEY = { A = 97, F6 = 6, F8 = 8 },
+      getKeyName = function(code) return code == 97 and 'A' or StrFormat('F%d', code) end,
+      isKeyPressed = function(code) return held[code] == true end,
+      isShiftPressed = function() return held.shift end,
+      registerTriggerHandler = function(key, handler) triggers[key] = handler end,
+    },
     ['openmw.interfaces'] = {
       s3 = { lf = { health = stat(), magicka = stat(), fatigue = stat() } },
     },
-    ['openmw.markup'] = {},
+    ['openmw.markup'] = {
+      loadYaml = function(path) return options.yaml and options.yaml[path] end,
+    },
     ['openmw.nearby'] = { actors = {} },
     ['openmw.self'] = self,
     ['openmw.storage'] = {
       LIFE_TIME = { GameSession = 1 },
       globalSection = function() return makeSection {} end,
       playerSection = function(name)
-        return makeSection(name == 'SettingsS3Music' and settings or {})
+        sections[name] = sections[name] or {}
+        return makeSection(sections[name])
       end,
     },
     ['openmw.types'] = { Actor = actor },
@@ -188,7 +204,12 @@ local function bootCore(options)
       batchPoll = noop,
       resetPollCycle = noop,
     },
-    ['scripts.s3.music.playlistEditor'] = { init = noop, refresh = noop },
+    ['scripts.s3.music.playlistEditor'] = {
+      init = noop,
+      isVisible = function() return false end,
+      refresh = noop,
+      toggle = noop,
+    },
     ['scripts.s3.music.playlistRules'] = {
       rules = {},
       clearCellCache = noop,
@@ -212,6 +233,9 @@ local function bootCore(options)
 
   local game = {
     clock = clock,
+    held = held,
+    sections = sections,
+    triggers = triggers,
     log = log,
     messages = messages,
     music = music,

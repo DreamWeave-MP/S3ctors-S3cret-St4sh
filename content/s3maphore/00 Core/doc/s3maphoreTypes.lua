@@ -506,6 +506,15 @@ tes3 = tes3
 
 ---@class S3maphorePlaylistMetadata: S3maphoreMusicMetadataBase
 
+---@class S3maphoreKeySlot
+---@field default? openmw.input.KeyCode the key that is bound on first install
+---@field id string the ID of the binding in OpenMW's own list
+---@field name string the setting, and the key of its text
+
+---@class S3maphoreKeyTrigger
+---@field key string the trigger
+---@field slots S3maphoreKeySlot[]
+
 ---@class S3maphoreMusicMetadataRegistry
 ---@field getPlaylistDisplayName fun(id: string): string
 ---@field getTrackDisplayName fun(path: string): string

@@ -1,15 +1,76 @@
 ---@omw-context menu
 
 local async = require 'openmw.async'
+local input = require 'openmw.input'
 local storage = require 'openmw.storage'
 
 local I = require 'openmw.interfaces'
+
+local KeyBindings = require 'scripts.s3.music.keyBindings'
+
+local StrFormat = string.format
 
 I.Settings.registerPage {
   key = 'S3Music',
   l10n = 'S3Music',
   name = 'Music',
   description = 'settingsPageDescription',
+}
+
+local BindingSection = storage.playerSection 'OMWInputBindings'
+
+---Make a trigger the engine can pull, and bind it the first time S3maphore is installed. A slot the
+---player emptied holds a record that names no button, so it stays empty.
+---@param trigger S3maphoreKeyTrigger
+---@param name string
+---@return nil
+local function registerTrigger(trigger, name)
+  if not input.triggers[trigger.key] then
+    input.registerTrigger {
+      key = trigger.key,
+      l10n = 'S3Music',
+      name = name,
+      description = StrFormat('%sDescription', name),
+    }
+  end
+
+  for index = 1, #trigger.slots do
+    local slot = trigger.slots[index]
+    if slot.default and BindingSection:get(slot.id) == nil then
+      BindingSection:set(
+        slot.id,
+        { button = slot.default, device = 'keyboard', key = trigger.key, type = 'trigger' }
+      )
+    end
+  end
+end
+
+registerTrigger(KeyBindings.Open, 'OpenPlaylists')
+registerTrigger(KeyBindings.Skip, 'SkipSong')
+
+local keySettings = {}
+for _, trigger in ipairs { KeyBindings.Open, KeyBindings.Skip } do
+  for index = 1, #trigger.slots do
+    local slot = trigger.slots[index]
+    keySettings[#keySettings + 1] = {
+      key = slot.name,
+      renderer = 'inputBinding',
+      name = slot.name,
+      description = StrFormat('%sDescription', slot.name),
+      argument = { key = trigger.key, type = 'trigger' },
+      default = slot.id,
+    }
+  end
+end
+
+I.Settings.registerGroup {
+  key = 'SettingsS3MusicKeys',
+  page = 'S3Music',
+  l10n = 'S3Music',
+  name = 'keySettings',
+  permanentStorage = true,
+  order = -1,
+  settings = keySettings,
 }
 
 I.Settings.registerGroup {

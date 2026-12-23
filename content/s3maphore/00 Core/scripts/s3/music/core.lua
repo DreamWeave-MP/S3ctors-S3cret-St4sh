@@ -28,6 +28,7 @@ StateMachine:state('idle', {})
 
 ---@type CombatState
 local CombatState = require 'scripts.s3.music.combatState'
+local Keys = require 'scripts.s3.music.keys'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
 local PlaylistLoading = require 'scripts.s3.music.playlistLoader'
@@ -451,6 +452,21 @@ local function reportStalls(dt)
   ui.showMessage(message)
 end
 
+Keys.on(Keys.Open, function()
+  if PlaylistEditor.isVisible() and Keys.isTyping(Keys.Open) then return end
+  PlaylistEditor.toggle()
+end)
+
+Keys.on(Keys.Skip, function()
+  if PlaylistEditor.isVisible() and Keys.isTyping(Keys.Skip) then return end
+
+  if input.isShiftPressed() then
+    MusicManager.overrideMusicEnabled()
+  else
+    SendEvent(self, 'S3maphoreSkipTrack')
+  end
+end)
+
 local scriptInterface = {
   interfaceName = 'S3maphore',
 
@@ -535,18 +551,6 @@ local scriptInterface = {
       if PlaylistLoader or not MusicSettings.MusicEnabled then return end
 
       StateMachine:transition 'update_playlist_state'
-    end,
-
-    onKeyPress = function(key)
-      if key.code == input.KEY.F8 then
-        if key.withShift then
-          MusicManager.overrideMusicEnabled()
-        else
-          SendEvent(self, 'S3maphoreSkipTrack')
-        end
-      elseif key.code == input.KEY.F4 then
-        PlaylistEditor.toggle()
-      end
     end,
 
     onUpdate = function(dt)

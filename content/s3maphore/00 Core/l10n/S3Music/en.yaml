@@ -1,6 +1,22 @@
 Music: "S3maphore"
 settingsPageDescription: "Enable and disable playback, battle music, and playlist override behavior."
 
+keySettings: "Keys and Buttons"
+
+OpenPlaylists: "Playlists"
+OpenPlaylistsDescription: "Click the key or button to change it."
+OpenPlaylistsKey: "Open the playlists: key"
+OpenPlaylistsKeyDescription: "Opens and closes the playlist window."
+OpenPlaylistsButton: "Open the playlists: controller"
+OpenPlaylistsButtonDescription: "The same, for a controller."
+
+SkipSong: "Skip"
+SkipSongDescription: "Click the key or button to change it."
+SkipSongKey: "Skip the song: key"
+SkipSongKeyDescription: "Hold Shift as well to switch all music on or off."
+SkipSongButton: "Skip the song: controller"
+SkipSongButtonDescription: "The same, for a controller."
+
 musicSettings: "Music Configuration"
 
 DebugEnabled: "Enable Debug Messages"
