@@ -147,7 +147,6 @@ tes3 = tes3
 ---@field exact boolean? Its ranges are mostly one value.
 ---@field here 'place'|'region'|'weather'|'grid'|'marker'|'object'? What it takes from where the player is.
 ---@field defaults table<string, number>? What a new rule has for its numbers, by the kind of argument.
----@field defaults table<string, number>? What a new rule has for its numbers, by the kind of argument.
 ---@field options string? The kind of thing it is filled in with, for `Choices`.
 ---@field percent boolean? A share of 1, shown as a percentage.
 ---@field titled boolean? Its values are names, stored in lower case.
