@@ -48,6 +48,8 @@ local Widgets = {
   LineHeight = LineHeight,
   -- Between the rows of a list to pick from.
   ListGap = 6,
+  -- How dark the name is of what the player disabled.
+  DisabledAlpha = 0.6,
   -- What a scroll bar takes from the width of what it scrolls.
   ScrollBarSpace = 20,
 }

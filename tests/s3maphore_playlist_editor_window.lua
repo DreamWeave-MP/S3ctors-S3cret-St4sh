@@ -462,7 +462,7 @@ local function testInvalidValuesCannotBeSaved()
   assert(not shows 'Enter a number.', 'until it is right')
   click 'actions/save'
   assert(Catalog.entry 'Halls', 'then it saves')
-  assert(shows 'Edited', 'and the list says it was edited')
+  assert(not shows 'Edited', 'and the list says so with a color')
 end
 
 local function testListValues()

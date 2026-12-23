@@ -26,8 +26,8 @@ local ButtonPadding = 24
 local ItemPadding = 2
 -- The room for what is said beside a name that has something said beside it.
 local StatusWidth = 74
--- How dark the name of a playlist is that the player disabled.
-local DisabledAlpha = 0.6
+-- What the color of a name says, and no word beside it.
+local StatusTones = { Edited = 'positive', NoMusic = 'negative' }
 
 ---@param id string
 ---@return string
@@ -145,29 +145,31 @@ return function(context)
     for index = 1, #rows do
       local row = rows[index]
       local label, isOff = displayName(row.id), row.status == 'Off'
-      local status = isOff and '' or row.status
-      status = status ~= '' and Text(StrFormat('Status_%s', status)) or ''
-      local labelWidth = rowWidth - 2 * ItemPadding - (status ~= '' and StatusWidth or 0)
+      local tone = StatusTones[row.status]
+      local isSaid = row.status ~= '' and not isOff and not tone
+      local status = isSaid and Text(StrFormat('Status_%s', row.status)) or ''
+      local labelWidth = rowWidth - 2 * ItemPadding - (isSaid and StatusWidth or 0)
       local textHeight = Widgets.lineCount(label, labelWidth, textSize) * textSize
       heights[index] = textHeight + 2 * ItemPadding
       items[index] = {
         name = row.id,
         label = label,
         labelProps = {
-          alpha = isOff and DisabledAlpha or nil,
+          alpha = isOff and Widgets.DisabledAlpha or nil,
           autoSize = false,
           multiline = true,
           size = UtilVector2(labelWidth, textHeight),
           wordWrap = true,
         },
         secondary = status,
+        tone = tone,
         selected = row.id == context.session.id,
         props = { autoSize = false, size = UtilVector2(rowWidth, heights[index]) },
       }
     end
 
     local newLabel = Text 'NewPlaylist'
-    local silentLabel = Text(showSilent and 'HideSilent' or 'ShowSilent', { count = silent })
+    local silentLabel = Text(showSilent and 'HideSilent' or 'ShowSilent')
     local isWide = silent == 0
       or Widgets.fits(
         ui,

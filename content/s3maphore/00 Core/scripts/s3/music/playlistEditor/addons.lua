@@ -116,23 +116,26 @@ return function(context)
     for index = 1, #all do
       local addon = all[index]
       local isOpen = open ~= nil and addon.key == open.key
-      local status, tone
+      local status, statusWidth, tone, alpha = '', 0, nil, nil
       if addon.key == Problems then
-        status = StrFormat('%d', #LoadProblems.all())
+        status, statusWidth = StrFormat('%d', #LoadProblems.all()), StatusWidth
       else
         local on, songs = tally(addon, bySet)
-        local plays = on > 0 and songs > 0
-        status = Text(plays and 'Status_On' or on > 0 and 'Status_NoMusic' or 'Status_Off')
-        tone = not plays and not isOpen and 'muted' or nil
+        if on == 0 then
+          alpha = Widgets.DisabledAlpha
+        elseif songs == 0 then
+          tone = 'negative'
+        end
       end
 
-      local labelWidth = rowWidth - 2 * ItemPadding - StatusWidth
+      local labelWidth = rowWidth - 2 * ItemPadding - statusWidth
       local textHeight = Widgets.lineCount(addon.title, labelWidth, textSize) * textSize
       local height = textHeight + 2 * ItemPadding
       children[index] = ui.listItem {
         name = StrFormat('addon%d', index),
         label = addon.title,
         labelProps = {
+          alpha = alpha,
           autoSize = false,
           multiline = true,
           size = UtilVector2(labelWidth, textHeight),
