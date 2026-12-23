@@ -22,7 +22,7 @@ local SearchHeight, ClearWidth = 24, 28
 -- What a list item leaves above and below its text, and on either side of it.
 local ItemPadding = 2
 -- The room for what is said beside a name that has something said beside it.
-local StatusWidth = 64
+local StatusWidth = 74
 
 ---@param id string
 ---@return string
