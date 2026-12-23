@@ -4,5 +4,9 @@
 ---Where playlists come from besides the files in Playlists/. They are asked after every file was read,
 ---in this order, and a playlist whose name is taken by then is left out.
 
+local Songbooks = require 'scripts.s3.music.songbooks'
+
 ---@type S3maphorePlaylistSource[]
-return {}
+return {
+  Songbooks,
+}

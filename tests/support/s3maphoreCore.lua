@@ -160,7 +160,7 @@ local function bootCore(options)
         return makeSection(sections[name])
       end,
     },
-    ['openmw.types'] = { Actor = actor },
+    ['openmw.types'] = { Actor = actor, Book = { records = {} } },
     ['openmw.util'] = {
       bitAnd = Bit.band,
       bitXor = Bit.bxor,
