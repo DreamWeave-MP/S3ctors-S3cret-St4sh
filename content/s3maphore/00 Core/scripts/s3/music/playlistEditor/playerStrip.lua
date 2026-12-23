@@ -29,6 +29,10 @@ local function describe()
 
   local track, playlistId = Player.current()
   if not track then
+    local quietBy = Player.keptQuietBy()
+    if quietBy then
+      return Text 'KeptQuiet', MusicManager.playlistMetadata.getPlaylistDisplayName(quietBy)
+    end
     local seconds = Player.quietFor()
     if seconds > 0 then return Text('QuietFor', { seconds = seconds }), '' end
     return Text 'NothingPlays', ''
@@ -81,6 +85,7 @@ return function(context)
     local function buttons(scope)
       local enabled = MusicSettings.MusicEnabled
       local _, playlistId = Player.current()
+      playlistId = playlistId or Player.keptQuietBy()
       local canGo = playlistId ~= nil and Catalog.section(playlistId) ~= nil
       local row = {
         Widgets.action(scope, {
@@ -100,7 +105,7 @@ return function(context)
         Widgets.action(scope, {
           name = 'next',
           label = Text 'NextSong',
-          enabled = enabled,
+          enabled = Player.hasNext(),
           onActivate = function() MusicManager.requestSkip() end,
         }),
         Widgets.switch(scope, {
@@ -185,6 +190,7 @@ return function(context)
   ---@return boolean moved Whether what plays changed, and not only how long it stays quiet.
   function strip.update()
     local track, playlistId = Player.current()
+    playlistId = playlistId or Player.keptQuietBy()
     local enabled, listening = MusicSettings.MusicEnabled, Player.isListening()
     local quiet, desired = Player.quietFor(), MusicManager.desiredPlaylist
     local names = MusicManager.playlistMetadata.revision()

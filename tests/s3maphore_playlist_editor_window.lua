@@ -247,6 +247,7 @@ modules['scripts.s3.music.musicManager'] = {
 -- What plays: the last song that was started, and what the buttons asked for.
 local heard = { nowPlaying = {}, skips = 0 }
 modules['scripts.s3.music.musicManager'].getNowPlaying = function() return heard.nowPlaying end
+modules['scripts.s3.music.musicManager'].isSilent = function() return heard.silent == true end
 modules['scripts.s3.music.musicManager'].requestSkip = function() heard.skips = heard.skips + 1 end
 modules['scripts.s3.music.musicSettings'] = { MusicEnabled = true }
 modules['scripts.s3.music.musicManager'].overrideMusicEnabled = function(enabled)
@@ -1262,6 +1263,24 @@ local function testPlaying()
   silence.time = 0
   follow()
   assert(shows 'Nothing plays', 'and says when there is nothing')
+
+  heard.silent, manager.currentPlaylist = true, halls
+  follow()
+  local song = find 'player/halves/song'
+  assertEqual(song.content[1].content[1].props.text, 'Silence', 'silence on purpose has a name')
+  assertEqual(song.content[2].content[1].props.text, 'Halls', 'and the playlist that keeps it')
+  local following = assert(find 'player/halves/buttons/next')
+  assert(not (following.events and following.events.mouseClick), 'there is no song to go on to')
+  heard.silent, manager.currentPlaylist = nil, nil
+  follow()
+
+  click 'tabs/tab_3'
+  click 'silent/silent'
+  click 'actions/save'
+  assertEqual(Catalog.entry('Halls').properties.silent, true, 'a playlist can be made silent')
+  click 'silent/silent'
+  click 'actions/save'
+  assertEqual(Catalog.entry 'Halls', nil, 'and back')
 
   click 'player/halves/buttons/next'
   assertEqual(heard.skips, 1, 'Next asks for another song')

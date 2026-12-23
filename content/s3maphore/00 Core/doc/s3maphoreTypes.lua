@@ -44,12 +44,14 @@ tes3 = tes3
 ---@field KILLS 256
 ---@field NEARBY 128
 ---@field SPEAKER 32
+---@field WORLD_MUSIC 512
 
 ---@class StateChangeReasons: StrictReadOnlyTable
 ---@field Died 'DIED'
 ---@field Disabled 'DSBL'
 ---@field NoPlaylist 'NPLS'
 ---@field PlaylistChanged 'PLCH'
+---@field Silence 'SLNC'
 ---@field SpecialTrackPlaying 'SPTR'
 ---@field TrackChanged 'TRCH'
 
@@ -204,6 +206,7 @@ tes3 = tes3
 ---@field areaHasHostileActors fun(is?: boolean): S3maphoreConditionNode
 ---@field atMarkerCenter fun(is?: boolean): S3maphoreConditionNode
 ---@field cellHasWater fun(is?: boolean): S3maphoreConditionNode
+---@field nearWorldMusic fun(is?: boolean): S3maphoreConditionNode
 ---@field isInCombat fun(is?: boolean): S3maphoreConditionNode
 ---@field isExploring fun(is?: boolean): S3maphoreConditionNode
 ---@field playlistTimeOfDay fun(period: TimeOfDay): S3maphoreConditionNode
@@ -485,7 +488,10 @@ tes3 = tes3
 ---@field currentTrack string?
 ---@field deckFor fun(priority: number, trigger?: string): S3maphorePlaylist[] A trigger is for the stingers, whatever the priority.
 ---@field stingerPlaylists S3maphorePlaylist[]
+---@field deckFor fun(priority: number): S3maphorePlaylist[]
+---@field clearNowPlaying fun()
 ---@field forgetPlayback fun()
+---@field isSilent fun(): boolean
 ---@field desiredPlaylist S3maphorePlaylist? What the playlists are to play next, or go on playing.
 ---@field finishedPlaylists table<S3maphorePlaylist, boolean> Playlists that played their one track and are off until the next load.
 ---@field forceSkip boolean
@@ -514,6 +520,7 @@ tes3 = tes3
 
 ---@class PlaylistState
 ---@field cellHasWater boolean
+---@field nearWorldMusic boolean Whether an object that plays music is in hearing range.
 ---@field cellIsExterior boolean
 ---@field cellIsWilderness boolean Outdoors, where the place has no name of its own.
 ---@field cellName string
@@ -646,6 +653,7 @@ tes3 = tes3
 ---@field active boolean? if true, the playlist is active and will be played. Defaults to true
 ---@field cycleTracks boolean? if true, the playlist will cycle through tracks. Defaults to true
 ---@field playOneTrack boolean? if true, the playlist will play only one track and then deactivate. Defaults to false
+---@field silent boolean? if true, no music plays for as long as the playlist wins, and it needs no tracks. Defaults to false
 ---@field registrationOrder number? the order in which the playlist was registered, used for sorting playlists by priority. Do not provide in the playlist definition, it will be assigned automatically.
 ---@field interruptMode InterruptMode? whether a given playlist may be interrupted by another. It is optional while authoring; registration assigns a default or rejects the playlist. `INTERRUPT.Override` always overrides the current playlist when selected, including a current playlist using `INTERRUPT.Never` or when Finish Previous Track is enabled.
 ---@field condition S3maphoreConditionNode? When the playlist plays, made with `When`. The playlist window can read and change it. A playlist has this or an `isValidCallback`.
@@ -960,6 +968,40 @@ tes3 = tes3
 ---@alias S3maphoreSongbookReport fun(line: integer, reason: string): nil
 
 ---@alias S3maphoreSongbookField fun(entry: S3maphoreSongbookEntry, sheet: S3maphoreSongbookPlaylist, report: S3maphoreSongbookReport): boolean?
+---What the objects of a record play, as the player script found it: a playlist, or songs of its own.
+---@class S3maphoreWorldSourceChoice
+---@field isSpeaker boolean Whether how large the object is says how far it is heard.
+---@field playlistId string?
+---@field tracks string[]?
+
+---The same for the global script, with the songs there are right now.
+---@class S3maphoreWorldSource
+---@field isSpeaker boolean
+---@field randomize boolean
+---@field tracks string[] Empty while its playlist is off.
+
+---@class S3maphoreWorldListener
+---@field isListening boolean Whether the score is quiet.
+---@field player openmw.GObject
+
+---@class S3maphoreWorldMusicFailure
+---@field recordId string
+---@field track string The song that was tried last.
+
+---An object that plays music.
+---@class S3maphoreWorldMusician
+---@field failures integer How many songs in a row did not start.
+---@field index integer? The song that was started last.
+---@field isActor boolean
+---@field isHeard boolean Whether anyone is in hearing range.
+---@field object openmw.GObject
+---@field rank number The lowest play.
+---@field recordId string
+---@field scale number
+---@field scan integer The last time the cells were looked through that it was in one.
+---@field sounded boolean? Whether the song was heard since it was started.
+---@field track string? What it plays.
+---@field wait number Seconds until the next song.
 
 ---@class ExteriorCellData
 ---@field ids string[]

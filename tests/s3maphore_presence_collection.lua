@@ -47,10 +47,19 @@ local types = {
 }
 
 package.preload['openmw.types'] = function() return types end
+-- What the objects of the world play, by ID.
+local said = {}
+
 package.preload['openmw.core'] = function()
   return {
     quit = function() quitCalled = true end,
     getRealTime = function() return 1 end,
+    sound = {
+      isEnabled = function() return true end,
+      isSayActive = function(object) return said[object.id] ~= nil end,
+      say = function(file, object) said[object.id] = file end,
+      stopSay = function(object) said[object.id] = nil end,
+    },
     getGMST = function(name)
       local values = {
         fFightDispMult = 0,
@@ -552,6 +561,45 @@ staticCollection.eventHandlers.S3maphoreWatchGlobalVariables {
 }
 staticCollection.engineHandlers.onUpdate(0)
 assertEqual(globalVariableNews.values.PCKnownWerewolf, 0, 'variables are read while paused')
+
+-- An object that plays music plays once it was found, and stops when its cell is left.
+types.Actor.objectIsInstance = function() return false end
+local speaker = placed('marker-speaker', interior)
+speaker.count, speaker.isValid, speaker.position = 1, function() return true end, zeroPosition
+interior.objects, centerE.objects, centerF.objects = { speaker }, {}, {}
+for _, cell in ipairs { interior, centerE } do
+  cell.isInSameSpace = function(target, object) return object.cell == target end
+end
+staticCollection.eventHandlers.S3maphoreWorldMusicSources {
+  ['record/marker'] = { isSpeaker = true, randomize = false, tracks = { 'music/song.mp3' } },
+}
+watch({ 'record/marker' }, 21)
+staticCollection.eventHandlers.S3maphoreWorldMusicListener {
+  isListening = true,
+  player = player,
+}
+for _ = 1, 60 do
+  staticCollection.engineHandlers.onUpdate(0)
+end
+assertEqual(said['marker-speaker'], nil, 'time does not pass while the game is paused')
+for _ = 1, 160 do
+  staticCollection.engineHandlers.onUpdate(0.016)
+end
+assertEqual(said['marker-speaker'], 'music/song.mp3', 'a watched object plays its song')
+transition(centerE, interior.id, 22)
+staticCollection.engineHandlers.onUpdate(0.016)
+assertEqual(said['marker-speaker'], nil, 'which ends with its place')
+
+-- One that is switched on later was not there to be found.
+local repaired = placed('repaired-speaker', centerE)
+repaired.count, repaired.isValid, repaired.position = 1, function() return true end, player.position
+repaired.contentFile = 'mod.esp'
+staticCollection.engineHandlers.onObjectActive(repaired)
+for _ = 1, 160 do
+  staticCollection.engineHandlers.onUpdate(0.016)
+end
+assertEqual(said['repaired-speaker'], 'music/song.mp3', 'it plays as soon as it is there')
+
 assertEqual(quitCalled, false, 'presence collection should not quit')
 
 print 'S3maphore presence collection tests passed'

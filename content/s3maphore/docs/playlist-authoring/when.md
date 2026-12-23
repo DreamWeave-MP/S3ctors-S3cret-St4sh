@@ -73,7 +73,7 @@ There is also one for each of these fields of the [PlaylistState](@/s3maphore/do
 
 | Kind | Fields | Written as |
 | --- | --- | --- |
-| Yes or no | `cellIsExterior`, `cellIsWilderness`, `cellHasWater`, `cellHasHostileActors`, `areaHasHostileActors`, `atMarkerCenter`, `isInCombat`, `isExploring`, `isTalking` | `When.isInCombat()`, `When.isInCombat(false)` |
+| Yes or no | `cellIsExterior`, `cellIsWilderness`, `cellHasWater`, `cellHasHostileActors`, `areaHasHostileActors`, `atMarkerCenter`, `nearWorldMusic`, `isInCombat`, `isExploring`, `isTalking` | `When.isInCombat()`, `When.isInCombat(false)` |
 | A number | `normalizedHealth`, `normalizedMagicka`, `normalizedFatigue`, `objectCount`, `cellWaterLevel` | `When.normalizedHealth('<', 0.5)` |
 | One of a few | `playlistTimeOfDay`, `movementMode`, `selectedSpellSchool` | `When.movementMode 'sneaking'` |
 

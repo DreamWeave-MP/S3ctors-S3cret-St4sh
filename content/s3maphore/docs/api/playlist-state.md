@@ -36,6 +36,7 @@ end
 | `nearestRegion` | `string?` | The current region, lowercased by the engine data. For interiors without a region, a teleport door destination may provide it. |
 | `weather` | `string?` | Current weather record ID. It may be unavailable during initial setup. |
 | `cellHasWater` | `boolean` | Whether the current cell has water. |
+| `nearWorldMusic` | `boolean` | Whether an object that [plays music itself](@/s3maphore/docs/getting-started/music-in-the-world.md) is in hearing range. It stays `true` while that object waits for a fight to end. |
 | `cellWaterLevel` | `number?` | Water level when the current cell provides one. |
 | `playlistTimeOfDay` | `TimeOfDay` | One of `night`, `morning`, `afternoon`, or `evening`. |
 

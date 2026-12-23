@@ -98,7 +98,7 @@ function RightNow.describe(session, never)
   if not playlist or not playlist.active or not PlaylistSets.allows(id) then
     return 'Idle', session.dirty() and Text 'WhyNotSaved' or nil
   end
-  if not Borrowing.hasSongs(playlist) then
+  if not Borrowing.canPlay(playlist) then
     return 'Idle', Text(session.dirty() and 'WhyNotSaved' or 'WhyNothingToBorrow')
   end
   if playlist.trigger then
@@ -128,6 +128,7 @@ function RightNow.describe(session, never)
 
   local current = MusicManager.currentPlaylist
   if Player.isListening() then return 'Waiting', Text 'WhyAfterListening' end
+  if Player.keptQuietBy() == id then return 'Playing', Text 'WhySilent' end
   if Player.quietFor() > 0 then return 'Waiting', Text 'WhyQuiet' end
   if track and current and borrowsFrom(playlist, current) then
     return 'Playing', Text('WhyBorrowing', { playlist = nameOf(current.id) })

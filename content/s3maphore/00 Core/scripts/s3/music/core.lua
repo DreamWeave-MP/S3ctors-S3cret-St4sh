@@ -50,6 +50,7 @@ local StateWatchers = require 'scripts.s3.music.stateWatchers'
 local Stingers = require 'scripts.s3.music.stingers'
 local Text = require 'scripts.s3.music.text'
 local TrackSelection = require 'scripts.s3.music.trackSelection'
+local WorldMusic = require 'scripts.s3.music.worldMusic'
 local checkSpeakers = require 'scripts.s3.music.speakerCheck'
 local musicUtil = require 'scripts.s3.music.util'
 local stalledFor = require 'scripts.s3.music.stallWatchdog'
@@ -306,14 +307,18 @@ local function realResolvePlaylist()
     PlaylistEnv.Playback,
     MusicManager.activePlaydeck,
     PlaylistSets.allows,
-    Borrowing.hasSongs
+    Borrowing.canPlay
   )
 
   if newPlaylist == MusicManager.desiredPlaylist then return end
   MusicManager.desiredPlaylist = newPlaylist
   resolverDirty = true
-  -- One that starts at once does not wait for the silence between two songs either.
-  if newPlaylist and newPlaylist.interruptMode == MusicManager.INTERRUPT.Override then
+  -- One that starts at once does not wait for the silence between two songs either, and neither does a
+  -- silence on purpose.
+  if
+    newPlaylist
+    and (newPlaylist.silent or newPlaylist.interruptMode == MusicManager.INTERRUPT.Override)
+  then
     SilenceManager.time = 0
   end
 end
@@ -429,6 +434,27 @@ StateMachine:state('init_player', function()
   StateMachine:transition 'idle'
 end)
 
+---Let what plays fade out, and start nothing for as long as the playlist wins.
+---@param playlist S3maphorePlaylist
+---@param musicPlaying boolean
+---@return nil
+local function keepQuiet(playlist, musicPlaying)
+  SilenceManager.time = 0
+  if playlist == MusicManager.currentPlaylist and not musicPlaying then return end
+
+  MusicManager.chosenPlaylist, MusicManager.currentPlaylist = playlist, playlist
+  MusicManager.currentTrack = nil
+  MusicManager.clearNowPlaying()
+  if musicPlaying then
+    PlaybackParams.fadeOut = playlist.fadeOut or MusicSettings.FadeOutDuration
+    StreamMusic('', PlaybackParams)
+  end
+
+  clearQueuedData()
+  queuedEvent.data.reason = MusicManager.STATE.Silence
+  SendEvent(self, 'S3maphoreMusicStopped', queuedEvent.data)
+end
+
 StateMachine:state('handle_playback', function()
   StateMachine:transition 'update_playlist_state'
 
@@ -502,7 +528,7 @@ StateMachine:state('handle_playback', function()
   MusicManager.forceSkip = false
 
   local target = MusicManager.desiredPlaylist or MusicManager.chosenPlaylist
-  if not target or not Borrowing.hasSongs(target) then return end
+  if not target or not Borrowing.canPlay(target) then return end
 
   if MusicManager.finishedPlaylists[target] then
     MusicManager.finishedPlaylists[target] = nil
@@ -511,6 +537,8 @@ StateMachine:state('handle_playback', function()
     MusicManager.forgetPlayback()
     return resolvePlaylist()
   end
+
+  if target.silent then return keepQuiet(target, musicPlaying) end
 
   -- One that borrows every time has no songs to go on with, not even after one of them was replayed.
   if target ~= MusicManager.currentPlaylist or next(target.tracks) == nil then
@@ -686,6 +714,7 @@ local scriptInterface = {
       CombatState.batchPoll(dt)
       StateMachine:tick(dt)
       Stingers.update(dt)
+      WorldMusic.update()
       PlaylistEditor.update()
     end,
 
@@ -825,6 +854,12 @@ local scriptInterface = {
       resolvePlaylist()
       if MusicSettings.MusicEnabled then StateMachine:transition 'update_playlist_state' end
       Stingers.arrive()
+    end,
+
+    S3maphoreWorldMusicNear = WorldMusic.setNear,
+
+    S3maphoreWorldMusicFailed = function(failure)
+      if WorldMusic.noteFailure(failure) then announceProblems() end
     end,
 
     S3maphoreWeatherChanged = function(weatherName)

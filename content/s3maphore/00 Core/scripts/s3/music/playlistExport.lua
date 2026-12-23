@@ -17,6 +17,7 @@ local Fields = {
   'randomize',
   'cycleTracks',
   'playOneTrack',
+  'silent',
   'interruptMode',
   'fadeOut',
   'tracks',

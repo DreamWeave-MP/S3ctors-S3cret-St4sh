@@ -14,4 +14,5 @@ return {
   Songbooks,
   require 'scripts.s3.music.cellScores',
   require 'scripts.s3.music.regionScores',
+  require 'scripts.s3.music.worldMusic',
 }

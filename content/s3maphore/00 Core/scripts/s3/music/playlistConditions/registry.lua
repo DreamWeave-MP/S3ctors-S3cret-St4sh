@@ -102,6 +102,7 @@ add('Where', 'rule', {
   },
 })
 add('Where', 'state', { { id = 'atMarkerCenter', valueType = 'boolean' } })
+add('Where', 'state', { { id = 'nearWorldMusic', valueType = 'boolean' } })
 
 add('When', 'rule', { { id = 'timeOfDay', arguments = { 'hour', 'hour' } } })
 add('When', 'state', {

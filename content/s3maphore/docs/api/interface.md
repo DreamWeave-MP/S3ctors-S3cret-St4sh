@@ -69,10 +69,10 @@ Handlers should return quickly and treat event data as read-only.
 
 | Table | Values |
 | --- | --- |
-| `STATE` | `Died`, `Disabled`, `NoPlaylist`, `PlaylistChanged`, `SpecialTrackPlaying`, `TrackChanged` |
+| `STATE` | `Died`, `Disabled`, `NoPlaylist`, `PlaylistChanged`, `Silence`, `SpecialTrackPlaying`, `TrackChanged` |
 | `TIME_MAP` | `night`, `morning`, `afternoon`, `evening` by numeric time bucket |
 | `INTERRUPT` | `Me = 0`, `Other = 1`, `Never = 2`, `Override = 3` |
-| `STATE_FLAGS` | `TOD = 1`, `MOVEMENT = 2`, `SPELL_SCHOOL = 4`, `STANCE = 8`, `PLACE = 16`, `SPEAKER = 32`, `GLOBAL = 64`, `NEARBY = 128`, `KILLS = 256` |
+| `STATE_FLAGS` | `TOD = 1`, `MOVEMENT = 2`, `SPELL_SCHOOL = 4`, `STANCE = 8`, `PLACE = 16`, `SPEAKER = 32`, `GLOBAL = 64`, `NEARBY = 128`, `KILLS = 256`, `WORLD_MUSIC = 512` |
 
 ## Example: inspect and control playback
 

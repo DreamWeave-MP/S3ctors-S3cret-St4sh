@@ -32,6 +32,7 @@ local PlaylistState = {
   isExploring = true,
   isInCombat = false,
   isTalking = false,
+  nearWorldMusic = false,
   selectedSpellSchool = nil,
   musicPlace = nil,
   musicPlaceSince = nil,

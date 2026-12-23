@@ -13,6 +13,8 @@ local StrFind, StrFormat, StrGsub, StrLower, StrMatch, StrSub, next =
   string.find, string.format, string.gsub, string.lower, string.match, string.sub, next
 
 local Prefix = 's3m_marker'
+-- A speaker looks the same, see worldMusic.lua.
+local SpeakerPrefix = 's3m_speaker'
 
 -- How far each reaches at its usual scale.
 ---@type table<string, number>
@@ -80,7 +82,10 @@ function MusicMarkers.all()
     local recordId = StrLower(record.id)
     if StrSub(recordId, 1, #Prefix) == Prefix then
       add(found, recordId, trimmed(record.name or ''))
-    elseif StrFind(StrLower(record.model or ''), 'editormarker.nif', 1, true) then
+    elseif
+      StrSub(recordId, 1, #SpeakerPrefix) ~= SpeakerPrefix
+      and StrFind(StrLower(record.model or ''), 'editormarker.nif', 1, true)
+    then
       local name = trimmed(record.name or '')
       if name ~= '' then
         found.strays[#found.strays + 1] = { id = StrLower(name), name = name, recordId = recordId }

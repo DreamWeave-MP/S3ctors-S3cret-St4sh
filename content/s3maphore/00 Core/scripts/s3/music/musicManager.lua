@@ -112,6 +112,13 @@ function MusicManager.forgetPlayback()
     nil, nil, nil
 end
 
+---Whether the playlist that was picked keeps the music quiet.
+---@return boolean
+function MusicManager.isSilent()
+  local current = MusicManager.currentPlaylist
+  return current ~= nil and current.silent == true
+end
+
 local specialTrackInfo = {
   tracks = { '' },
   trackChangeInfo = {
@@ -209,7 +216,9 @@ function MusicManager.registerPlaylist(playlist)
   if not replaced then newDeck[#newDeck + 1] = playlist end
 
   local storedState = playlist.active
-  if not next(playlist.tracks) and not borrowsAlways(playlist) then storedState = false end
+  if not playlist.silent and not next(playlist.tracks) and not borrowsAlways(playlist) then
+    storedState = false
+  end
 
   playlist.active = storedState
 end
@@ -409,6 +418,11 @@ function MusicManager.setNowPlaying(eventData)
   NowPlaying.playlistId = eventData.playlistId
   NowPlaying.trackName = eventData.trackName
   NowPlaying.reason = eventData.reason
+end
+
+---@return nil
+function MusicManager.clearNowPlaying()
+  NowPlaying.playlistId, NowPlaying.trackName, NowPlaying.reason = nil, nil, nil
 end
 
 ---@return S3maphoreNowPlaying

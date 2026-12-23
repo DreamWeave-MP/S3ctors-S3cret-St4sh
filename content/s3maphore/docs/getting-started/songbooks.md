@@ -150,6 +150,7 @@ These are all the conditions. Each can be written as the first name or as the se
 | `Merchant` | `localMerchantType` | `Barter`, `Training` | Someone here offers this. With several, one person offers all of them. |
 | `Music marker` | `musicMarker` | `Balmora` | You are near a [music marker](@/s3maphore/docs/getting-started/music-markers.md) with this name. |
 | `At marker center` | `atMarkerCenter` | `yes`, `no` | You are close to the middle of a music marker. |
+| `Near world music` | `nearWorldMusic` | `yes`, `no` | Something around you [plays music](@/s3maphore/docs/getting-started/music-in-the-world.md) of its own. |
 | `Near object` | `nearObject` | `ex_dae_azura` | An object with this ID is near you. `Distance` below it says how near, in units. |
 | `Near object match` | `nearObjectMatch` | `ex_dwrv` | The same, for any object that has this in its ID. |
 | `Tileset share` | `tilesetShare` | `Dwemer` | This much of the place is made of these pieces. It is half, unless `Share` below it says otherwise. |

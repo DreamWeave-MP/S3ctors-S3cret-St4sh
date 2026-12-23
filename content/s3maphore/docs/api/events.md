@@ -69,7 +69,7 @@ end)
 { reason: S3maphoreStateChangeReason }
 ```
 
-Emitted when playback stops because music was disabled or no playlist was valid during resolution.
+Emitted when playback stops because music was disabled, no playlist was valid during resolution, or the one that won is `silent`. For the last, the song before it may still be fading out.
 
 ### `S3maphoreMetadataChanged`
 
@@ -149,6 +149,7 @@ The payload is an integer bitmask. It requests playlist reevaluation after one o
 | `S3maphore.const.STATE_FLAGS.GLOBAL` | `64` |
 | `S3maphore.const.STATE_FLAGS.NEARBY` | `128` |
 | `S3maphore.const.STATE_FLAGS.KILLS` | `256` |
+| `S3maphore.const.STATE_FLAGS.WORLD_MUSIC` | `512` |
 
 `PLACE` is a change of `musicPlace` or `atMarkerCenter` in the [PlaylistState](@/s3maphore/docs/api/playlist-state.md#music-markers).
 
@@ -164,6 +165,7 @@ Use bitwise checks when handling a combined value. Most playlist authors should 
 | `Disabled` | `DSBL` | Playback was disabled. |
 | `NoPlaylist` | `NPLS` | No valid playlist was available. |
 | `PlaylistChanged` | `PLCH` | The selected playlist changed. |
+| `Silence` | `SLNC` | A playlist that is `silent` was selected. |
 | `SpecialTrackPlaying` | `SPTR` | A special track was requested. |
 | `TrackChanged` | `TRCH` | Normal track sequencing changed the track. |
 
@@ -181,5 +183,9 @@ These events exist between S3maphore's global and player scripts. They are not a
 | `S3maphoreInitializationComplete` | Initialization data |
 | `S3maphoreWatchGlobalVariables` | Names of the global variables to look at |
 | `S3maphoreGlobalVariables` | Global variables that changed |
+| `S3maphoreWorldMusicSources` | What each record plays, by record ID |
+| `S3maphoreWorldMusicListener` | `{ player: GObject, isListening: boolean }` |
+| `S3maphoreWorldMusicNear` | Whether an object that plays music is in hearing range |
+| `S3maphoreWorldMusicFailed` | `{ recordId: string, track: string }` |
 
 Do not send these events or depend on their payloads. Use [PlaylistState](@/s3maphore/docs/api/playlist-state.md) and the public interface instead.

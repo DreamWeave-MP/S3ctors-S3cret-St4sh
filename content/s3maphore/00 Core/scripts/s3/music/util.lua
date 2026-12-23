@@ -325,8 +325,15 @@ local function initMissingPlaylistFields(playlist, INTERRUPT)
     )
   end
 
+  if playlist.silent == nil then playlist.silent = false end
+  if type(playlist.silent) ~= 'boolean' then
+    error(StrFormat('Can not register playlist %s: \'silent\' must be true or false', playlist.id))
+  end
+
   if playlist.tracks then
     completeTrackPaths(playlist.tracks)
+  elseif playlist.silent then
+    playlist.tracks = {}
   else
     playlist.tracks = getTracksFromDirectory(
       StrFormat('music/%s/', playlist.id),
@@ -379,14 +386,14 @@ end
 ---@param deck S3maphorePlaylist[]
 ---@param playback S3maphorePlayback
 ---@param allows fun(playlistId: string): boolean
----@param hasSongs fun(playlist: S3maphorePlaylist): boolean
+---@param canPlay fun(playlist: S3maphorePlaylist): boolean
 ---@return S3maphorePlaylist?
-local function firstActivePlaylist(deck, playback, allows, hasSongs)
+local function firstActivePlaylist(deck, playback, allows, canPlay)
   for i = 1, #deck do
     local playlist = deck[i]
     if
       playlist.active
-      and hasSongs(playlist)
+      and canPlay(playlist)
       and allows(playlist.id)
       and playlist.isValidCallback(playback)
     then
@@ -399,17 +406,17 @@ end
 ---@param playback S3maphorePlayback
 ---@param activePlaydeck S3maphorePlaylist[] sorted deck for the current combat state
 ---@param allows fun(playlistId: string): boolean Whether the set a playlist is in is switched on
----@param hasSongs fun(playlist: S3maphorePlaylist): boolean Whether there is a song for it to play
+---@param canPlay fun(playlist: S3maphorePlaylist): boolean Whether it has a song to play, or is silent on purpose
 ---@return S3maphorePlaylist?
 local function getActivePlaylistByPriority(
   specialPlaylists,
   playback,
   activePlaydeck,
   allows,
-  hasSongs
+  canPlay
 )
-  return firstActivePlaylist(specialPlaylists, playback, allows, hasSongs)
-    or firstActivePlaylist(activePlaydeck, playback, allows, hasSongs)
+  return firstActivePlaylist(specialPlaylists, playback, allows, canPlay)
+    or firstActivePlaylist(activePlaydeck, playback, allows, canPlay)
 end
 
 ---@param groupName string
