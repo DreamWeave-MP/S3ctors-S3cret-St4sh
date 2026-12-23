@@ -16,10 +16,11 @@ local root = source:match '^@(.+)/tests/support/bundle%.lua$' or '.'
 -- hold modules. S3maphore needs H3lp Yours3lf at runtime, so its suites get both.
 local H3Package = { root = 'content/h3lp_yours3lf', folders = { 'scripts' } }
 local S3maphorePackage = { root = 'content/s3maphore/00 Core', folders = { 'doc', 'scripts' } }
+local SupportPackage = { root = 'tests', folders = { 'support' } }
 
 local SuitePackages = {
   h3ui = { H3Package },
-  s3maphore = { H3Package, S3maphorePackage },
+  s3maphore = { H3Package, S3maphorePackage, SupportPackage },
 }
 
 local Prelude = [[
