@@ -72,7 +72,17 @@ if IsMenu then
   ---@omw-context-next menu
   local InputPage = require 'scripts.h3.inputPage'
   InputPage.register()
-  engineHandlers.onStateChanged = InputPage.onStateChanged
+  ---@omw-context-next menu
+  local SettingsPages = require 'scripts.h3.settingsPage.pages'
+  H3UI.registerSettingsPage = SettingsPages.register
+
+  ---@return nil
+  engineHandlers.onStateChanged = function()
+    InputPage.onStateChanged()
+    SettingsPages.onStateChanged()
+  end
+
+  engineHandlers.onViewportResized = SettingsPages.onViewportResized
 
   ---The binding page takes a press it is waiting for; that press is not also an intent.
   ---@generic T
@@ -93,6 +103,11 @@ if IsMenu then
   engineHandlers.onMouseButtonPress =
     recordingFirst(InputPage.onMouseButtonPress, onMouseButtonPress)
 else
+  ---@return nil
+  H3UI.registerSettingsPage = function()
+    error('H3UI.registerSettingsPage is for menu scripts: only they can add a settings page', 2)
+  end
+
   Input.registerActions()
   engineHandlers.onControllerButtonPress = onControllerButtonPress
   engineHandlers.onKeyPress = onKeyPress
