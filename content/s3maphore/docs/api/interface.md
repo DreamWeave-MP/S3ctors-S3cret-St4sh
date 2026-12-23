@@ -71,7 +71,7 @@ Handlers should return quickly and treat event data as read-only.
 | `STATE` | `Died`, `Disabled`, `NoPlaylist`, `PlaylistChanged`, `Silence`, `SpecialTrackPlaying`, `TrackChanged` |
 | `TIME_MAP` | `night`, `morning`, `afternoon`, `evening` by numeric time bucket |
 | `INTERRUPT` | `Me = 0`, `Other = 1`, `Never = 2`, `Override = 3` |
-| `STATE_FLAGS` | `TOD = 1`, `MOVEMENT = 2`, `SPELL_SCHOOL = 4`, `STANCE = 8` |
+| `STATE_FLAGS` | `TOD = 1`, `MOVEMENT = 2`, `SPELL_SCHOOL = 4`, `STANCE = 8`, `WORLD_MUSIC = 256` |
 
 ## Example: inspect and control playback
 

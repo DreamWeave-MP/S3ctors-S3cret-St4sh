@@ -143,6 +143,7 @@ The payload is an integer bitmask. It requests playlist reevaluation after one o
 | `S3maphore.const.STATE_FLAGS.MOVEMENT` | `2` |
 | `S3maphore.const.STATE_FLAGS.SPELL_SCHOOL` | `4` |
 | `S3maphore.const.STATE_FLAGS.STANCE` | `8` |
+| `S3maphore.const.STATE_FLAGS.WORLD_MUSIC` | `256` |
 
 Use bitwise checks when handling a combined value. Most playlist authors should not send this event; S3maphore's own state producers send it when appropriate.
 
@@ -172,5 +173,9 @@ These events exist between S3maphore's global and player scripts. They are not a
 | `S3maphoreDeathCountIncrement` | Killed actor record ID |
 | `S3maphoreClearTargetCache` | Hit actor object |
 | `S3maphoreInitializationComplete` | Initialization data |
+| `S3maphoreWorldMusicSources` | What each record plays, by record ID |
+| `S3maphoreWorldMusicListener` | `{ player: GObject, isListening: boolean, fadeOut: number }` |
+| `S3maphoreWorldMusicNear` | Whether an object that plays music is in hearing range |
+| `S3maphoreWorldMusicFailed` | `{ recordId: string, track: string }` |
 
 Do not send these events or depend on their payloads. Use [PlaylistState](@/s3maphore/docs/api/playlist-state.md) and the public interface instead.
