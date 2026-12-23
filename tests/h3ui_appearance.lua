@@ -65,6 +65,9 @@ package.preload['openmw.core'] = function()
     contentFiles = {
       has = function(name) return ContentFiles[name] == true end,
     },
+    l10n = function()
+      return function(key) return key end
+    end,
   }
 end
 
@@ -552,5 +555,107 @@ assert(
   values.textHover == '010203',
   'missing third-party theme token must fall back to palette text'
 )
+
+-- The settings page over the same rules: what each field offers, shows and writes.
+fresh = freshSettings { theme = 'morrowind' }
+flushTimers()
+
+local registered
+package.preload['scripts.h3.ui'] = function() return {} end
+package.preload['scripts.h3.settingsPage.pages'] = function()
+  return { register = function(options) registered = options end }
+end
+require 'scripts.h3.settings'
+local settingsDescription = require 'scripts.h3.settingsPage.description'
+
+assert(registered.key == 'H3UI' and registered.enginePage, 'the engine keeps its page')
+local described = settingsDescription.describe(registered.groups[1])
+local engineSettings = settingsDescription.engineGroup(described, 'H3UI').settings
+assert(described.key == 'SettingsPlayerH3UI')
+assert(#engineSettings == #fresh.colorKeys + 10, 'with every setting it had')
+assert(engineSettings[1].renderer == 'H3UITheme' and engineSettings[1].default == 'morrowind')
+assert(engineSettings[#engineSettings].renderer == 'H3UIReset')
+
+local section = require('openmw.storage').playerSection 'SettingsPlayerH3UI'
+
+---@param key string
+---@return any
+local function shown(key)
+  return settingsDescription.valid(
+    described.byKey[key],
+    values[key],
+    function(other) return values[other] end
+  )
+end
+
+---@param key string
+---@param value string
+local function choose(key, value)
+  described.byKey[key].set(value, function(stored) section:set(key, stored) end)
+  flushTimers()
+end
+
+-- A field's control, as the page would ask for it, built from a scope that records.
+local function built(key)
+  local calls = { set = {}, redrawn = 0 }
+  local function component(kind)
+    return function(spec)
+      spec.kind = kind
+      return spec
+    end
+  end
+  local layout = described.byKey[key].build {
+    ui = {
+      image = component 'image',
+      row = component 'row',
+      selector = component 'selector',
+      textInput = component 'textInput',
+    },
+    value = shown(key),
+    set = function(value) calls.set[#calls.set + 1] = value end,
+    redraw = function() calls.redrawn = calls.redrawn + 1 end,
+  }
+  return layout, calls
+end
+
+choose('theme', 'starwind')
+assert(shown 'theme' == 'starwind' and shown 'text' == '22affb', 'a theme brings its colors')
+
+choose('text', '123456')
+assert(shown 'theme' == 'custom', 'a color of one\'s own is the Custom theme')
+assert(shown 'text' == '123456' and customValues.text == '123456')
+
+values.theme = 'missing-theme'
+assert(shown 'theme' == fresh.currentThemeId(), 'a theme no longer installed shows the one in use')
+choose('theme', 'morrowind')
+assert(shown 'text' == 'caa560')
+
+local families = fresh.materialFamilies()
+local other = families[1] ~= shown 'chromeMaterialFamily' and families[1] or families[2]
+choose('chromeMaterialFamily', other)
+assert(shown 'chromeMaterialFamily' == other)
+assert(
+  shown 'chromeMaterial' == fresh.materialStems(other)[1],
+  'a family brings its first material'
+)
+assert(described.dependents.chromeMaterialFamily[1] == 'chromeMaterial', 'which is drawn again')
+local materials = built 'chromeMaterial'
+assert(#materials.items == #fresh.materialStems(other), 'and offers the materials of that family')
+assert(materials.items[materials.selected].value == shown 'chromeMaterial')
+
+local color, calls = built 'text'
+local input = color.children[2]
+input.onCommit '#ABCDEF'
+assert(calls.set[1] == 'abcdef', 'a color is stored in one form')
+input.onCommit 'red'
+assert(#calls.set == 1 and calls.redrawn == 1, 'and what is not a color is taken back')
+input.onCommit(input.text)
+assert(#calls.set == 1 and calls.redrawn == 1, 'one left as it was does nothing')
+
+values.enableDebugHotkeys, values.menuTransparency = true, 0.2
+described.reset()
+flushTimers()
+assert(shown 'theme' == 'morrowind' and shown 'chromeMaterial' == fresh.defaultMaterial)
+assert(values.enableDebugHotkeys == false and values.menuTransparency == 0.84)
 
 print 'H3UI appearance tests passed'
