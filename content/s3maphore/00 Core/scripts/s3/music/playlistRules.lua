@@ -947,6 +947,31 @@ function PlaylistRules.globalVariable(variableRanges)
   return false
 end
 
+--- Returns whether as many of any one of the given creatures or people have died as its range says,
+--- by whoever's hand. With no range, one is enough. `TotalKills` stands for all of them together.
+---
+--- Example usage:
+---
+--- playlistRules.killCount { ['cliff racer'] = { min = 50 }, dagoth_ur_1 = {} }
+---@param countRanges table<string, number|NumericPresenceMapData>
+---@return boolean
+function PlaylistRules.killCount(countRanges)
+  local counts = PlaylistState.killCounts
+
+  for recordId, range in Next, countRanges do
+    recordId = StrLower(recordId)
+    local count = counts[recordId == 'totalkills' and 'TotalKills' or recordId] or 0
+
+    if Type(range) == 'number' then
+      if count == range then return true end
+    elseif count <= (range.max or HUGE) and count >= (range.min or range.max and 0 or 1) then
+      return true
+    end
+  end
+
+  return false
+end
+
 ---@hidden
 ---@param key S3maphoreCacheKey?
 local function setCombatTargetCacheKey(key)

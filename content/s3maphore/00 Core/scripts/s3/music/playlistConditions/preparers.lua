@@ -13,4 +13,5 @@ return {
     end
     require('scripts.s3.music.globalVariables').watch(names)
   end,
+  killCount = function() require('scripts.s3.music.killCountWatcher').watch() end,
 }

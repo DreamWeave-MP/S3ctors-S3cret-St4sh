@@ -40,6 +40,7 @@ tes3 = tes3
 ---@field SPELL_SCHOOL 4
 ---@field STANCE 8
 ---@field GLOBAL 64
+---@field KILLS 256
 
 ---@class StateChangeReasons: StrictReadOnlyTable
 ---@field Died 'DIED'
@@ -166,6 +167,7 @@ tes3 = tes3
 ---@field weatherType fun(weathers: S3maphoreNames): S3maphoreConditionNode
 ---@field journal fun(quests: S3maphoreRanges): S3maphoreConditionNode
 ---@field globalVariable fun(variables: S3maphoreRanges): S3maphoreConditionNode
+---@field killCount fun(counts: S3maphoreRanges): S3maphoreConditionNode
 ---@field combatTargetType fun(kinds: TargetType[]|CombatTargetTypeMatches): S3maphoreConditionNode
 ---@field combatTargetMatch fun(patterns: string[]): S3maphoreConditionNode
 ---@field combatTargetExact fun(names: S3maphoreNames): S3maphoreConditionNode

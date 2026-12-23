@@ -89,6 +89,7 @@ add('When', 'rule', {
 })
 add('When', 'rule', {
   { id = 'globalVariable', arguments = { 'ranges' }, exact = true, options = 'GlobalVariable' },
+  { id = 'killCount', arguments = { 'ranges' }, options = 'Actor' },
 })
 
 add('Fighting', 'state', { { id = 'isInCombat', valueType = 'boolean' } })

@@ -71,8 +71,30 @@ local Named = {
   SpellSchool = true,
 }
 
+---@type any[]?
+local actors
+
+---Everything that can die, in one list, and all of it together.
+---@return any
+local function actorRecords()
+  if actors then return actors end
+
+  local everyone = { id = 'totalkills', name = Text 'AnyActor' }
+  actors = { everyone, totalkills = everyone }
+  local stores = { types.NPC.records, types.Creature.records }
+  for storeIndex = 1, #stores do
+    local store = stores[storeIndex]
+    for index = 1, #store do
+      local record = store[index]
+      actors[#actors + 1], actors[record.id] = record, record
+    end
+  end
+  return actors
+end
+
 ---@type table<string, fun(): any>
 local Records = {
+  Actor = actorRecords,
   Class = function() return types.NPC.classes.records end,
   Faction = function() return core.factions.records end,
   Quest = function() return core.dialogue.journal.records end,

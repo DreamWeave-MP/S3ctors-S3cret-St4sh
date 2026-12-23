@@ -43,6 +43,20 @@ S3maphore looks at the variables that playlists ask about twice a second, also w
 
 [Let Your Quest Set the Mood](@/s3maphore/docs/examples/quest-mood.md) shows the whole of it.
 
+## `killCount`
+
+{{ api_signature(value="Playback.rules.killCount(countRanges) -> boolean") }}
+
+Returns `true` when as many of any one of the named creatures or people have died as its inclusive `min`/`max` range says. With no range one is enough, and a plain number is the only count that matches.
+
+```lua
+condition = When.killCount { dagoth_ur_1 = {} }
+condition = When.killCount { ['cliff racer'] = { min = 50 } }
+condition = When.killCount { TotalKills = { min = 100 } }
+```
+
+Names are record IDs, in upper or lower case. `TotalKills` counts every death. The [kill counts](@/s3maphore/docs/api/playlist-state.md#kill-counts) do not say who did it.
+
 ## `localMerchantType`
 
 {{ api_signature(value="Playback.rules.localMerchantType(services) -> boolean") }}

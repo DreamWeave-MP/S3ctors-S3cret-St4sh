@@ -38,8 +38,13 @@ package.loaded['openmw.core'] = {
   weather = { records = records { id = 'rain', recordId = 'rain', name = 'Rain' } },
 }
 package.loaded['openmw.self'] = { object = 'player object' }
-package.loaded['openmw.types'] =
-  { NPC = { classes = { records = records { id = 'guard', name = 'Guard' } } } }
+package.loaded['openmw.types'] = {
+  Creature = { records = records { id = 'mudcrab', name = 'Mudcrab' } },
+  NPC = {
+    classes = { records = records { id = 'guard', name = 'Guard' } },
+    records = records { id = 'caius cosades', name = 'Caius Cosades' },
+  },
+}
 local PlaylistState = { cellId = 'balmora, guild of mages', cellName = 'balmora, guild of mages' }
 package.loaded['scripts.s3.music.playlistState'] = PlaylistState
 
@@ -260,6 +265,11 @@ says(
   'It is not so that the global variable a is 2 or more or b is 3 to 5'
 )
 says(When.globalVariable { a = {} }, 'The global variable a is any')
+says(
+  When.killCount { mudcrab = { min = 10 }, TotalKills = { min = 50 } },
+  'Dead so far: Anyone or anything (50 or more) or Mudcrab (10 or more)'
+)
+says(isNot(When.killCount { ['caius cosades'] = {} }), 'Not dead so far: Caius Cosades')
 says(When.journal { a1_1 = 50 }, 'The quest is under way: Report to Caius (stage 50)')
 
 local moods =
@@ -288,6 +298,8 @@ assert(
   }),
   'one number is both ends'
 )
+
+assertEqual(#Choices.list 'Actor', 3, 'people, creatures, and all of them')
 
 -- Which variables there are is asked for once, before the list is opened.
 local GlobalVariables = require 'scripts.s3.music.globalVariables'

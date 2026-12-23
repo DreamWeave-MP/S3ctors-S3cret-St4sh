@@ -6,6 +6,7 @@ local StateChangedFlags = {
   SPELL_SCHOOL = 4,
   STANCE = 8,
   GLOBAL = 64,
+  KILLS = 256,
 }
 
 return require('scripts.s3.music.util').makeReadOnly(StateChangedFlags, false, true)

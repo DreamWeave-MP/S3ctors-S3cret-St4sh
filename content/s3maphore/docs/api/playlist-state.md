@@ -101,6 +101,8 @@ isValidCallback = function()
 end
 ```
 
+[`When.killCount`](@/s3maphore/docs/api/rules/quest-and-services.md#killcount) does the same without code.
+
 These are world/death observations, not a player-kill ledger. Counts may include actors killed by other actors, scripted effects, or other causes that produce the same death event.
 
 ## Global variables
