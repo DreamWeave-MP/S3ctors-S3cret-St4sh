@@ -63,11 +63,11 @@ local function readFixtureIds()
 end
 
 ---The texts that say anything, in lower case. An empty one is in every ID.
----@param parts? string[]
+---@param parts string[]
 ---@return string[]
 local function filled(parts)
   local result = {}
-  for index = 1, parts and #parts or 0 do
+  for index = 1, #parts do
     if StrFind(parts[index], '%S') then result[#result + 1] = StrLower(parts[index]) end
   end
   return result
@@ -118,7 +118,7 @@ end
 ---@param patterns CellMatchPatterns
 ---@return S3maphoreRecordMatches
 function Records.matching(patterns)
-  local allowed, disallowed = filled(patterns.allowed), filled(patterns.disallowed)
+  local allowed, disallowed = filled(patterns.allowed or {}), filled(patterns.disallowed or {})
   local key = TableConcat({ TableConcat(allowed, '\n'), TableConcat(disallowed, '\n') }, '\n\n')
   local result = matches[key]
   if result then return result end
