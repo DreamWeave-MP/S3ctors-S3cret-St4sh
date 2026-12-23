@@ -109,8 +109,11 @@ function catalog.sections()
     local source, entry, transient = record.source, record.entry, record.transientPlaylist
     local playlist = transient or source and source.playlist
     local properties = type(entry) == 'table' and entry.properties
-    local active = type(properties) == 'table' and properties.active
-    if type(active) ~= 'boolean' then active = not playlist or playlist.active end
+    local active = playlist and playlist.active
+    if type(properties) == 'table' and type(properties.active) == 'boolean' then
+      active = properties.active
+    end
+    local registered = Manager.registeredPlaylists[id]
 
     local rows = result[section]
     rows[#rows + 1] = {

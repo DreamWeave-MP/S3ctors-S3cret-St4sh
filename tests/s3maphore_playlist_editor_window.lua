@@ -453,6 +453,10 @@ local function testTracks()
 end
 
 local function testProperties()
+  local rows = Catalog.sections().Explore
+  for index = 1, #rows do
+    assert(rows[index].status ~= 'Off', 'a playlist nobody switched off is not listed as off')
+  end
   click 'tabs/tab_3'
   click 'priorityTier/open'
   assert(not find 'tier_BattleMod/choice', 'a playlist cannot change its kind')
