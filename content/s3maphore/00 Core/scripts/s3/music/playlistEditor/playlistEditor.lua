@@ -29,8 +29,8 @@ local Gap, LineHeight = Widgets.Gap, Widgets.LineHeight
 -- What the window's frame, caption and padding take from its size.
 local ChromeWidth, ChromeHeight = 32, 52
 local LargestSize, SmallestSize = UtilVector2(1100, 760), UtilVector2(720, 400)
-local HeaderHeight = 3 * LineHeight + 2 * Gap
-local NameFieldWidth, SwitchWidth = 220, 130
+local HeaderHeight = 4 * LineHeight + 3 * Gap
+local NameFieldWidth = 220
 
 local NewCategories = { 'Explore', 'Battle', 'Special' }
 local TabNames = { 'Conditions', 'Tracks', 'Properties' }
@@ -284,76 +284,83 @@ local function buildHeader(scope, size)
   local working = session.working
   shownDirty, shownProblem = session.dirty(), session.problem()
 
-  if mode == 'new' then return { scope.text { role = 'title', text = 'New playlist' } } end
+  ---@param name string
+  ---@param children openmw.ui.LayoutOrElement[]
+  ---@return openmw.ui.Layout
+  local function line(name, children)
+    return Widgets.line(
+      scope,
+      { name = name, width = size.x, centered = true, children = children }
+    )
+  end
+
+  ---@param text string
+  ---@return openmw.ui.Layout
+  local function titleLine(text)
+    return line('title', { scope.text { role = 'title', text = text } })
+  end
+
+  if mode == 'new' then return { titleLine 'New playlist' } end
   if not session.id then return {} end
 
-  local title = playlistList.displayName(session.id)
-  if not working then return { scope.text { role = 'title', text = title } } end
+  local title = titleLine(playlistList.displayName(session.id))
+  if not working then return { title } end
 
   local deletes = session.revertDeletes()
   local problem = failure or shownProblem
   local note = shownDirty and 'Not saved' or ''
 
   return {
-    Widgets.line(scope, {
-      name = 'title',
-      width = size.x,
-      children = {
-        scope.column {
-          props = { autoSize = false, size = UtilVector2(size.x - SwitchWidth - Gap, LineHeight) },
-          children = { scope.text { role = 'title', text = title } },
-        },
-        scope.toggle {
-          name = 'active',
-          label = 'Playlist',
-          value = working.properties.active ~= false,
-          ---@param value boolean
-          ---@return nil
-          onChange = function(value)
-            working.properties.active = value
-            context.changed()
-            if mode == 'export' then export() end
-          end,
-        },
+    title,
+    line('actions', {
+      Widgets.action(scope, {
+        name = 'save',
+        label = 'Save',
+        enabled = shownDirty and not shownProblem,
+        onActivate = save,
+      }),
+      Widgets.action(scope, {
+        name = 'revert',
+        label = deletes and 'Delete' or 'Revert',
+        enabled = session.canRevert(),
+        onActivate = confirmRevert,
+      }),
+      Widgets.action(scope, {
+        name = 'export',
+        label = 'Export',
+        enabled = not shownProblem,
+        onActivate = export,
+      }),
+      scope.toggle {
+        name = 'active',
+        label = 'Playlist',
+        value = working.properties.active ~= false,
+        ---@param value boolean
+        ---@return nil
+        onChange = function(value)
+          working.properties.active = value
+          context.changed()
+          if mode == 'export' then export() end
+        end,
       },
     }),
-    Widgets.line(scope, {
-      name = 'actions',
-      width = size.x,
-      children = {
-        Widgets.action(scope, {
-          name = 'save',
-          label = 'Save',
-          enabled = shownDirty and not shownProblem,
-          onActivate = save,
-        }),
-        Widgets.action(scope, {
-          name = 'revert',
-          label = deletes and 'Delete' or 'Revert',
-          enabled = session.canRevert(),
-          onActivate = confirmRevert,
-        }),
-        Widgets.action(scope, {
-          name = 'export',
-          label = 'Export',
-          enabled = not shownProblem,
-          onActivate = export,
-        }),
-        scope.text { text = problem or note, tone = problem and 'negative' or nil },
+    -- On a line of its own, so the buttons stay where they are when it comes and goes.
+    line('note', { scope.text { text = problem or note, tone = problem and 'negative' or nil } }),
+    line('pages', {
+      scope.tabs {
+        name = 'tabs',
+        items = TabNames,
+        selected = tab,
+        buttonProps = {},
+        props = { gap = Gap },
+        ---@param index integer
+        ---@return nil
+        onSelect = function(index)
+          tab, mode, exported = index, nil, nil
+          context.rebuild()
+        end,
       },
     }),
-    scope.tabs {
-      name = 'tabs',
-      items = TabNames,
-      selected = tab,
-      buttonProps = {},
-      ---@param index integer
-      ---@return nil
-      onSelect = function(index)
-        tab, mode, exported = index, nil, nil
-        context.rebuild()
-      end,
-    },
   }
 end
 
@@ -369,7 +376,8 @@ local function buildNew(scope, size)
     value = newName,
     width = NameFieldWidth,
     problem = failure,
-    problemWidth = size.x - NameFieldWidth - Gap,
+    problemWidth = size.x,
+    centered = true,
     ---@param text string
     ---@return string?
     onChange = function(text)
@@ -379,20 +387,32 @@ local function buildNew(scope, size)
   })
 
   return {
-    scope.text { text = 'Name' },
-    Widgets.line(scope, { name = 'nameLine', width = size.x, children = { field, problem } }),
-    scope.text { text = 'Plays during' },
-    scope.selector {
-      name = 'category',
-      items = { 'Exploration', 'Combat', 'Special events' },
-      selected = newCategory,
-      ---@param index integer
-      ---@return nil
-      onSelect = function(index) newCategory = index end,
-    },
+    Widgets.caption(scope, 'Name', size.x),
+    Widgets.line(
+      scope,
+      { name = 'nameLine', width = size.x, centered = true, children = { field } }
+    ),
+    problem,
+    Widgets.caption(scope, 'Plays during', size.x),
+    Widgets.line(scope, {
+      name = 'categoryLine',
+      width = size.x,
+      centered = true,
+      children = {
+        scope.selector {
+          name = 'category',
+          items = { 'Exploration', 'Combat', 'Special events' },
+          selected = newCategory,
+          ---@param index integer
+          ---@return nil
+          onSelect = function(index) newCategory = index end,
+        },
+      },
+    }),
     Widgets.line(scope, {
       name = 'actions',
       width = size.x,
+      centered = true,
       children = {
         Widgets.action(scope, {
           name = 'create',
@@ -431,6 +451,7 @@ local function buildExport(scope, size)
     Widgets.line(scope, {
       name = 'export',
       width = size.x,
+      centered = true,
       children = {
         Widgets.action(scope, {
           name = 'close',
@@ -469,15 +490,24 @@ local function buildBody(scope, size)
   if mode == 'new' then return buildNew(scope, size) end
   if mode == 'export' then return buildExport(scope, size) end
 
-  if not session.id then return { scope.text { text = 'Pick a playlist, or make a new one.' } } end
+  if not session.id then
+    return { Widgets.caption(scope, 'Pick a playlist, or make a new one.', size.x) }
+  end
   if session.working then return pages[tab].build(scope, size) end
 
-  local children = { scope.text { text = session.readOnly } }
+  local children = { Widgets.caption(scope, session.readOnly, size.x) }
   if session.canRevert() then
-    children[2] = Widgets.action(scope, {
-      name = 'revert',
-      label = 'Delete saved edits',
-      onActivate = confirmRevert,
+    children[2] = Widgets.line(scope, {
+      name = 'readOnly',
+      width = size.x,
+      centered = true,
+      children = {
+        Widgets.action(scope, {
+          name = 'revert',
+          label = 'Delete saved edits',
+          onActivate = confirmRevert,
+        }),
+      },
     })
   end
   return children
@@ -504,7 +534,7 @@ local function buildPanes(scope, size)
   pane.list = makePane(scope, 'list', UtilVector2(listWidth, height), playlistList.build)
   pane.header = makePane(scope, 'header', UtilVector2(pageWidth, HeaderHeight), buildHeader)
   pane.body =
-    makePane(scope, 'body', UtilVector2(pageWidth, height - HeaderHeight - Gap), buildBody)
+    makePane(scope, 'body', UtilVector2(pageWidth, height - HeaderHeight - 2 * Gap - 1), buildBody)
 
   scope.setChildren(panes, {
     pane.list.element,
@@ -512,7 +542,11 @@ local function buildPanes(scope, size)
     scope.column {
       name = 'editor',
       gap = Gap,
-      children = { pane.header.element, pane.body.element },
+      children = {
+        pane.header.element,
+        scope.divider { orientation = 'horizontal', length = pageWidth },
+        pane.body.element,
+      },
     },
   })
 

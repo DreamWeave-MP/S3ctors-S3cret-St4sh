@@ -20,7 +20,7 @@ The **Playlist** button at the top switches a playlist on or off. A playlist tha
 
 ## Conditions
 
-A playlist plays when its conditions match. Click a condition to open it, change its values, replace it, negate it or remove it.
+A playlist plays when its conditions match. Each condition has a frame, and a group's frame goes around everything in the group. Click a condition to open it, change its values, replace it, negate it or remove it.
 
 **+ Condition** adds one from a searchable list. **+ Group** adds a set of conditions of its own, so you can say "in a Dwemer ruin, and either at night or in combat". Click a group to choose whether all or any of its conditions have to match.
 

@@ -429,7 +429,7 @@ local function testLeavingAsks()
 end
 
 local function testSwitchingOff()
-  click 'title/active'
+  click 'actions/active'
   click 'actions/save'
   assertEqual(Catalog.entry('Fields').properties.active, false, 'the switch is saved')
   assert(shows 'Off', 'and the list shows it')
@@ -456,6 +456,50 @@ local function testProperties()
   typeIn('priority', '700')
   click 'actions/save'
   assertEqual(Catalog.entry('Fields').properties.priority, 700, 'a good priority is saved')
+end
+
+---A name too long for its line takes two, and the rows after it make room.
+---@return nil
+local function testLongNamesWrap()
+  local id = 'Project Cyrodiil - Abecean Shores/Kingdom of Anvil and the Gold Coast'
+  addSource(id, 1000)
+  Editor.refresh()
+  frame()
+  local long = assert(find(StrFormat('h3ui_scroll_content/%s', id)), 'the row is there')
+  local short = assert(find 'h3ui_scroll_content/Halls')
+  assertEqual(short.props.size.y, 20, 'a short name takes one line')
+  assertEqual(long.props.size.y, 36, 'a long one takes two')
+  Catalog.removeSource(id)
+  Editor.refresh()
+  frame()
+end
+
+---Every nested group's card is inside the one around it, and every line inside the last.
+---@return nil
+local function testCardsNest()
+  click 'tabs/tab_1'
+  if find 'opaque/replace' then click 'opaque/replace' end
+  click 'add/group'
+  local cards = {}
+  walk(function(layout, path)
+    if layout.name == 'card' and path:find('conditions', 1, true) then
+      cards[#cards + 1] = layout
+    end
+  end)
+  assert(#cards >= 2, 'a group has a card of its own')
+  local outer = cards[#cards].props
+  for index = 1, #cards - 1 do
+    local inner = cards[index].props
+    assert(inner.position.x > outer.position.x, 'an inner card is set in')
+    assert(inner.position.y > outer.position.y, 'and starts below the top')
+    assert(
+      inner.position.x + inner.size.x < outer.position.x + outer.size.x
+        and inner.position.y + inner.size.y < outer.position.y + outer.size.y,
+      'and ends before the outer one does'
+    )
+  end
+  click 'actions/revert'
+  click 'Dialog/confirm'
 end
 
 local function testReverting()
@@ -530,6 +574,8 @@ testSwitchingOff()
 testTracks()
 testProperties()
 testReverting()
+testLongNamesWrap()
+testCardsNest()
 testMakingAPlaylist()
 testMissingPlaylists()
 testMovingWithoutAPointer()

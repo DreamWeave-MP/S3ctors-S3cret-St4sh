@@ -16,7 +16,7 @@ local UtilVector2 = util.vector2
 local MusicFolder = 'music/'
 local Extensions = { flac = true, mp3 = true, ogg = true, wav = true, xwm = true }
 
-local ButtonsWidth = 216
+local ButtonsWidth = 222
 local ClearWidth, RowHeight, SearchHeight = 28, 20, 24
 
 ---@type string[]?
@@ -91,6 +91,7 @@ return function(context)
       Widgets.line(ui, {
         name = 'browser',
         width = size.x,
+        centered = true,
         children = {
           Widgets.action(ui, {
             name = 'done',
@@ -113,7 +114,7 @@ return function(context)
         itemHeight = RowHeight,
         offset = browserOffset,
         inputProps = { size = UtilVector2(size.x - ClearWidth, SearchHeight) },
-        listProps = { size = UtilVector2(size.x, listHeight) },
+        listProps = { gap = Widgets.ListGap, size = UtilVector2(size.x, listHeight) },
         ---@param value string
         ---@return nil
         onQueryChange = function(value) query = value end,
@@ -210,6 +211,7 @@ return function(context)
       Widgets.line(ui, {
         name = 'summary',
         width = size.x,
+        centered = true,
         children = {
           Widgets.action(ui, {
             name = 'addTracks',
@@ -229,7 +231,10 @@ return function(context)
         ---@param value number
         ---@return nil
         onScroll = function(value) offset = value end,
-        props = { size = UtilVector2(size.x, size.y - Widgets.LineHeight - Widgets.Gap) },
+        props = {
+          gap = Widgets.ListGap,
+          size = UtilVector2(size.x, size.y - Widgets.LineHeight - Widgets.Gap),
+        },
       },
     }
   end

@@ -1,21 +1,48 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
----The pieces every page of the playlist editor is laid out with. Each line has the same height, so a
----page can scroll as a list.
+---The pieces every page of the playlist editor is laid out with.
 
+local openmwUi = require 'openmw.ui'
 local util = require 'openmw.util'
 
-local TableInsert = table.insert
+local MathCeil, MathMax, Next, StrByte, StrGmatch, TableRemove =
+  math.ceil, math.max, next, string.byte, string.gmatch, table.remove
 
-local UtilVector2 = util.vector2
+local UiAlignment, UtilVector2 = openmwUi.ALIGNMENT, util.vector2
 
-local Gap, IndentWidth, LineHeight = 6, 18, 26
-local FieldPadding = 3
+local Gap, LineHeight = 8, 26
+local CardPadding, FieldPadding = 10, 3
+
+-- How wide the game's font draws each character, in hundredths of the text size. The engine does not
+-- say how wide a text is or how many lines it wraps to.
+local CharacterWidths = {}
+for width, characters in
+  Next,
+  {
+    [20] = [[!'.`]],
+    [30] = [[ ,/:;[]fijl|]],
+    [40] = [["()-?\cest{}]],
+    [50] = [[0123456789*FIJ^_abgkopruvyz~]],
+    [60] = [[#$+<=>Ydhnqx]],
+    [70] = [[&ABCDEKLSTVXZ]],
+    [80] = [[%@GHPUmw]],
+    [90] = [[MNOQR]],
+    [120] = 'W',
+  }
+do
+  for index = 1, #characters do
+    CharacterWidths[StrByte(characters, index)] = width
+  end
+end
+-- A letter outside ASCII counts once, by its first byte.
+local OtherWidth, FirstContinuation, FirstLead = 60, 128, 192
 
 local Widgets = {
   Gap = Gap,
   LineHeight = LineHeight,
+  -- Between the rows of a list to pick from.
+  ListGap = 6,
   -- What a scroll bar takes from the width of what it scrolls.
   ScrollBarSpace = 20,
 }
@@ -24,22 +51,155 @@ local Widgets = {
 ---@param options S3maphorePlaylistEditorLineOptions
 ---@return openmw.ui.Layout
 function Widgets.line(ui, options)
-  local children = options.children
-  local depth = options.depth or 0
-  if depth > 0 then
-    TableInsert(children, 1, ui.spacer { width = depth * IndentWidth, height = 1 })
-  end
-
   return ui.row {
     name = options.name,
     props = {
       autoSize = false,
       size = UtilVector2(options.width, LineHeight),
-      arrange = require('openmw.ui').ALIGNMENT.Center,
+      align = options.centered and UiAlignment.Center or nil,
+      arrange = UiAlignment.Center,
     },
     gap = Gap,
-    children = children,
+    children = options.children,
   }
+end
+
+---@param text string
+---@return number
+local function widthOf(text)
+  local width = 0
+  for index = 1, #text do
+    local byte = StrByte(text, index)
+    if byte < FirstContinuation or byte >= FirstLead then
+      width = width + (CharacterWidths[byte] or OtherWidth)
+    end
+  end
+  return width
+end
+
+---How many lines a text takes when the engine wraps it to a width.
+---@param text string
+---@param width number
+---@param textSize number
+---@return integer
+function Widgets.lineCount(text, width, textSize)
+  local room = 100 * width / textSize
+  local lines, used = 1, 0
+  for word, space in StrGmatch(text, '(%S+)(%s*)') do
+    local length = widthOf(word)
+    if used > 0 and used + length > room then
+      lines, used = lines + 1, 0
+    end
+    if length > room then
+      local extra = MathCeil(length / room) - 1
+      lines, length = lines + extra, length - extra * room
+    end
+    used = used + length + widthOf(space)
+  end
+  return lines
+end
+
+---Lines and the cards around them, from top to bottom, in a scroll container. A card is a thin frame
+---that holds what is added until it is closed, other cards too. Every line is placed on the container
+---itself, so focus can scroll to one however deep its card is.
+---@param ui H3UI.Scope
+---@param size openmw.util.Vector2
+---@return S3maphorePlaylistEditorSheet
+function Widgets.sheet(ui, size)
+  local sheet = {}
+
+  local fullWidth = size.x - Widgets.ScrollBarSpace
+  local frames, lines, tops = {}, {}, {}
+  local bottom, started = 0, false
+
+  ---@return number
+  local function inset() return #tops * CardPadding end
+
+  ---Where the next thing goes: a gap below the last, or right at the top of a card.
+  ---@return number
+  local function nextTop()
+    if started then bottom = bottom + Gap end
+    started = true
+    return bottom
+  end
+
+  ---The width a line has here.
+  ---@return number
+  function sheet.width() return fullWidth - 2 * inset() end
+
+  ---@param name string
+  ---@param children openmw.ui.LayoutOrElement[]
+  ---@param centered? boolean
+  ---@return nil
+  function sheet.line(name, children, centered)
+    local layout = Widgets.line(ui, {
+      name = name,
+      width = sheet.width(),
+      centered = centered,
+      children = children,
+    })
+    layout.props.position = UtilVector2(inset(), nextTop())
+    lines[#lines + 1] = layout
+    bottom = bottom + LineHeight
+  end
+
+  ---@return nil
+  function sheet.open()
+    tops[#tops + 1] = nextTop()
+    bottom, started = bottom + CardPadding, false
+  end
+
+  ---@return nil
+  function sheet.close()
+    local top = TableRemove(tops)
+    bottom, started = bottom + CardPadding, true
+    frames[#frames + 1] = ui.box {
+      name = 'card',
+      padding = 0,
+      props = {
+        position = UtilVector2(inset(), top),
+        size = UtilVector2(sheet.width(), bottom - top),
+        ignorePointerEvents = true,
+      },
+      children = {},
+    }
+  end
+
+  ---@param options S3maphorePlaylistEditorSheetOptions
+  ---@return openmw.ui.Layout
+  function sheet.build(options)
+    -- The frames go first, so that they are drawn beneath the lines.
+    local children = frames
+    for index = 1, #lines do
+      children[#children + 1] = lines[index]
+    end
+
+    return ui.scroll {
+      name = options.name,
+      contentSize = MathMax(bottom, 1),
+      offset = options.offset,
+      onScroll = options.onScroll,
+      step = 2 * (LineHeight + Gap),
+      props = { size = size },
+      children = children,
+    }
+  end
+
+  return sheet
+end
+
+---A line of text in the middle of the page.
+---@param ui H3UI.Scope
+---@param text string
+---@param width number
+---@return openmw.ui.Layout
+function Widgets.caption(ui, text, width)
+  return Widgets.line(ui, {
+    name = 'caption',
+    width = width,
+    centered = true,
+    children = { ui.text { text = text } },
+  })
 end
 
 ---Text cut off at a width, so a long name cannot push what follows it off the line.
@@ -53,9 +213,26 @@ function Widgets.clipped(ui, text, width, tone)
     props = {
       autoSize = false,
       size = UtilVector2(width, LineHeight),
-      align = require('openmw.ui').ALIGNMENT.Center,
+      align = UiAlignment.Center,
     },
     children = { ui.text { text = text, tone = tone } },
+  }
+end
+
+---Text in the middle of a fixed width, so that what is beside it stays put when it changes.
+---@param ui H3UI.Scope
+---@param text string
+---@param width number
+---@return openmw.ui.Layout
+function Widgets.centeredText(ui, text, width)
+  return ui.column {
+    props = {
+      autoSize = false,
+      size = UtilVector2(width, LineHeight),
+      align = UiAlignment.Center,
+      arrange = UiAlignment.Center,
+    },
+    children = { ui.text { text = text } },
   }
 end
 
@@ -96,7 +273,8 @@ function Widgets.textField(ui, options)
         props = {
           autoSize = false,
           size = UtilVector2(options.problemWidth, LineHeight),
-          align = require('openmw.ui').ALIGNMENT.Center,
+          align = UiAlignment.Center,
+          arrange = options.centered and UiAlignment.Center or nil,
         },
         children = { message },
       }

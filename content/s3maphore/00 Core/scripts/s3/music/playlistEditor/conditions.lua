@@ -1,8 +1,8 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
----The Conditions tab: when the playlist plays, one line a condition. The line picked opens into its
----fields and what can be done with it.
+---The Conditions tab: when the playlist plays, one card a condition, and a card around each group.
+---The one picked opens into its fields and what can be done with it.
 
 local util = require 'openmw.util'
 
@@ -10,14 +10,15 @@ local ConditionTree = require 'scripts.s3.music.playlistEditor.conditionTree'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
-local StrFormat, StrMatch, TableRemove, ToString =
-  string.format, string.match, table.remove, tostring
+local MathMax, MathMin, StrFormat, StrMatch, TableRemove, ToString =
+  math.max, math.min, string.format, string.match, table.remove, tostring
 
 local UtilVector2 = util.vector2
 
 local Registry = PlaylistConditions.registry
 
-local ListFieldWidth, NumberFieldWidth, TextFieldWidth = 260, 90, 200
+local NumberFieldWidth, TextFieldWidth = 90, 200
+local LargestListField, RemoveWidth, SmallestListField = 260, 90, 120
 local LabelWidth = 130
 local ClearWidth, RowHeight, SearchHeight = 28, 20, 24
 
@@ -112,6 +113,7 @@ return function(context)
       Widgets.line(ui, {
         name = 'picker',
         width = size.x,
+        centered = true,
         children = {
           Widgets.action(ui, {
             name = 'cancel',
@@ -134,6 +136,7 @@ return function(context)
         offset = pickerOffset,
         inputProps = { size = UtilVector2(size.x - ClearWidth, SearchHeight) },
         listProps = {
+          gap = Widgets.ListGap,
           size = UtilVector2(size.x, size.y - Widgets.LineHeight - SearchHeight - 2 * Widgets.Gap),
         },
         ---@param item H3UI.ListItemOptions
@@ -169,12 +172,13 @@ return function(context)
   ---@return openmw.ui.LayoutOrElement[]
   local function buildOpaque(ui, size)
     return {
-      ui.text { text = 'This playlist decides when to play with its own Lua code.' },
-      ui.text { text = 'That code cannot be edited here, but it can be replaced.' },
-      ui.text { text = 'Reverting the playlist brings it back.' },
+      Widgets.caption(ui, 'This playlist decides when to play with its own Lua code.', size.x),
+      Widgets.caption(ui, 'That code cannot be edited here, but it can be replaced.', size.x),
+      Widgets.caption(ui, 'Reverting the playlist brings it back.', size.x),
       Widgets.line(ui, {
         name = 'opaque',
         width = size.x,
+        centered = true,
         children = {
           Widgets.action(ui, {
             name = 'replace',
@@ -191,17 +195,7 @@ return function(context)
   ---@param root S3maphoreConditionNode
   ---@return openmw.ui.LayoutOrElement[]
   local function buildTree(ui, size, root)
-    local width = size.x - Widgets.ScrollBarSpace
-    local lines = {}
-
-    ---@param name string
-    ---@param depth integer
-    ---@param children openmw.ui.LayoutOrElement[]
-    ---@return nil
-    local function add(name, depth, children)
-      lines[#lines + 1] =
-        Widgets.line(ui, { name = name, width = width, depth = depth, children = children })
-    end
+    local sheet = Widgets.sheet(ui, size)
 
     ---@param row S3maphoreConditionRow
     ---@param key string
@@ -259,7 +253,7 @@ return function(context)
         )
 
         local fieldName = StrFormat('%s_%s', key, field.key)
-        add(fieldName, row.depth + 1, {
+        sheet.line(fieldName, {
           Widgets.clipped(ui, field.label, LabelWidth),
           Widgets.action(ui, {
             name = 'addValue',
@@ -272,11 +266,15 @@ return function(context)
           hintElement,
         })
 
+        local listFieldWidth = MathMax(
+          SmallestListField,
+          MathMin(LargestListField, sheet.width() - LabelWidth - RemoveWidth - 2 * Widgets.Gap)
+        )
         for index = 1, #items do
           local input, problem = Widgets.textField(ui, {
             name = 'value',
             value = items[index],
-            width = ListFieldWidth,
+            width = listFieldWidth,
             problemWidth = 0,
             ---@param text string
             ---@return string?
@@ -286,7 +284,8 @@ return function(context)
               return store(field, items)
             end,
           })
-          add(StrFormat('%s_%d', fieldName, index), row.depth + 2, {
+          sheet.line(StrFormat('%s_%d', fieldName, index), {
+            ui.spacer { width = LabelWidth, height = 1 },
             input,
             Widgets.action(ui, {
               name = 'remove',
@@ -311,7 +310,7 @@ return function(context)
         if field.kind == 'list' then
           addList(field)
         elseif field.kind == 'boolean' then
-          add(name, row.depth + 1, {
+          sheet.line(name, {
             label,
             ui.toggle {
               name = 'value',
@@ -330,7 +329,7 @@ return function(context)
             labels[choice] = field.labels and field.labels[value] or value
             if value == field.value then selected = choice end
           end
-          add(name, row.depth + 1, {
+          sheet.line(name, {
             label,
             ui.selector {
               name = 'value',
@@ -350,7 +349,7 @@ return function(context)
             name = 'value',
             value = ToString(field.value),
             width = fieldWidth,
-            problemWidth = width - LabelWidth - fieldWidth - 80,
+            problemWidth = MathMax(0, sheet.width() - LabelWidth - fieldWidth - 2 * Widgets.Gap),
             ---@param text string
             ---@return string?
             onChange = function(text)
@@ -361,7 +360,7 @@ return function(context)
               return reason
             end,
           })
-          add(name, row.depth + 1, { label, input, problem })
+          sheet.line(name, { label, input, problem })
         end
       end
     end
@@ -403,7 +402,7 @@ return function(context)
         tone = 'negative',
         onActivate = function() apply(ConditionTree.remove(tree(), row.path)) end,
       })
-      add(StrFormat('%s_actions', key), row.depth + 1, actions)
+      sheet.line(StrFormat('%s_actions', key), actions)
     end
 
     ---@param row S3maphoreConditionRow
@@ -430,7 +429,7 @@ return function(context)
       end
 
       if not isOpen then
-        add(key, row.depth, { summaryItem(ui, row.summary) })
+        sheet.line(key, { summaryItem(ui, row.summary) })
         return
       end
 
@@ -444,7 +443,7 @@ return function(context)
           return holder
         end
       )
-      add(key, row.depth, { element })
+      sheet.line(key, { element })
 
       if not ConditionTree.isGroup(row.node) then
         addFields(row, key, function()
@@ -460,9 +459,18 @@ return function(context)
     for index = 1, #rows do
       local row = rows[index]
       if row.kind == 'condition' then
+        -- A group's card stays open for what is in it, down to the line that adds to it.
+        sheet.open()
         addCondition(row)
+        if not ConditionTree.isGroup(row.node) then sheet.close() end
       else
-        add(StrFormat('add%s', ConditionTree.key(row.path)), row.depth, {
+        if #rows == 2 and rows[1].node.kind == 'and' then
+          sheet.line(
+            'always',
+            { ui.text { text = 'With no conditions, this always matches.', tone = 'muted' } }
+          )
+        end
+        sheet.line(StrFormat('add%s', ConditionTree.key(row.path)), {
           Widgets.action(ui, {
             name = 'condition',
             label = '+ Condition',
@@ -480,14 +488,12 @@ return function(context)
             end,
           }),
         })
+        if row.depth > 0 then sheet.close() end
       end
     end
 
-    if #rows == 2 and rows[1].node.kind == 'and' then
-      add('always', 1, { ui.text { text = 'With no conditions, this always matches.' } })
-    end
     if session.hasSource() then
-      add('source', 0, {
+      sheet.line('source', {
         Widgets.action(ui, {
           name = 'source',
           label = 'Use the playlist\'s own condition',
@@ -498,20 +504,16 @@ return function(context)
             context.rebuild()
           end,
         }),
-      })
+      }, true)
     end
 
     return {
-      ui.list {
+      sheet.build {
         name = 'conditions',
-        items = lines,
-        scroll = true,
-        itemHeight = Widgets.LineHeight,
         offset = offset,
         ---@param value number
         ---@return nil
         onScroll = function(value) offset = value end,
-        props = { size = size },
       },
     }
   end

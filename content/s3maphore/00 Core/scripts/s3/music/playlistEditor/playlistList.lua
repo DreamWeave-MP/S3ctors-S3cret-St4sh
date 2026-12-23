@@ -16,7 +16,10 @@ local UtilVector2 = util.vector2
 local Categories = { 'Explore', 'Battle', 'Special', 'Missing' }
 -- The search field and the button that clears it.
 local SearchHeight, ClearWidth = 24, 28
-local RowHeight = 20
+-- What a list item leaves above and below its text, and on either side of it.
+local ItemPadding = 2
+-- The room for what is said beside a name that has something said beside it.
+local StatusWidth = 56
 
 ---@param id string
 ---@return string
@@ -71,14 +74,29 @@ return function(context)
       labels[index] = StrFormat('%s (%d)', Categories[index], #Catalog.rows(Categories[index]))
     end
 
-    local rows, items = Catalog.rows(Categories[category]), {}
+    -- The size the player set, which the theme gives every text.
+    local textSize = ui.text({ text = '' }).props.textSize
+    local rowWidth = size.x - Widgets.ScrollBarSpace
+
+    local rows, items, heights = Catalog.rows(Categories[category]), {}, {}
     for index = 1, #rows do
       local row = rows[index]
+      local label, status = displayName(row.id), statusOf(row)
+      local labelWidth = rowWidth - 2 * ItemPadding - (status ~= '' and StatusWidth or 0)
+      local textHeight = Widgets.lineCount(label, labelWidth, textSize) * textSize
+      heights[index] = textHeight + 2 * ItemPadding
       items[index] = {
         name = row.id,
-        label = displayName(row.id),
-        secondary = statusOf(row),
+        label = label,
+        labelProps = {
+          autoSize = false,
+          multiline = true,
+          size = UtilVector2(labelWidth, textHeight),
+          wordWrap = true,
+        },
+        secondary = status,
         selected = row.id == context.session.id,
+        props = { autoSize = false, size = UtilVector2(rowWidth, heights[index]) },
       }
     end
 
@@ -109,10 +127,12 @@ return function(context)
         query = query,
         scroll = true,
         windowed = true,
-        itemHeight = RowHeight,
+        ---@param index integer
+        ---@return number
+        itemHeight = function(index) return heights[index] end,
         offset = offset,
         inputProps = { size = UtilVector2(size.x - ClearWidth, SearchHeight) },
-        listProps = { size = UtilVector2(size.x, listHeight) },
+        listProps = { gap = Widgets.ListGap, size = UtilVector2(size.x, listHeight) },
         ---@param item H3UI.ListItemOptions
         ---@param index integer
         ---@return string

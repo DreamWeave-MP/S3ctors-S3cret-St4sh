@@ -159,10 +159,22 @@ tes3 = tes3
 ---@field startNew fun()
 
 ---@class S3maphorePlaylistEditorLineOptions
+---@field centered boolean?
 ---@field children openmw.ui.LayoutOrElement[]
----@field depth integer? How far the line is indented.
 ---@field name string
 ---@field width number
+
+---@class S3maphorePlaylistEditorSheet
+---@field build fun(options: S3maphorePlaylistEditorSheetOptions): openmw.ui.Layout
+---@field close fun() Ends the card opened last.
+---@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean)
+---@field open fun() Starts a card around what comes next.
+---@field width fun(): number The width a line has inside the cards that are open.
+
+---@class S3maphorePlaylistEditorSheetOptions
+---@field name string
+---@field offset number
+---@field onScroll fun(offset: number)
 
 ---@class S3maphorePlaylistEditorActionOptions
 ---@field enabled boolean?
@@ -172,6 +184,7 @@ tes3 = tes3
 ---@field tone string?
 
 ---@class S3maphorePlaylistEditorTextFieldOptions
+---@field centered boolean? Whether the reason is centered in its width.
 ---@field name string
 ---@field onChange fun(text: string): string? Returns why the text cannot be used.
 ---@field problem string? The reason to start with.
