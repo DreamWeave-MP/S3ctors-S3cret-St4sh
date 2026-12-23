@@ -44,7 +44,7 @@ end
 ---@param button integer
 ---@return nil
 local function deliver(device, button)
-  if not receiving() then return end
+  if not receiving() or Focus.press(device, button) then return end
 
   local intent = Input.intentFor(device, button)
   if intent then Focus.deliver(intent) end

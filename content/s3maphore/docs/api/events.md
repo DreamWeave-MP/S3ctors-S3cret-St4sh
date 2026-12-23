@@ -69,6 +69,14 @@ end)
 
 Emitted when playback stops because music was disabled or no playlist was valid during resolution.
 
+### `S3maphoreMetadataChanged`
+
+```lua
+{ id: string, kind: 'playlists'|'tracks' }
+```
+
+Emitted when the player changes the name or credits of a playlist or a song in the playlist window. `id` is the normalized playlist ID or track path. Read the new values from [`I.S3maphore.playlistMetadata`](@/s3maphore/docs/api/metadata.md).
+
 ## Shared actor polling
 
 ### `S3maphoreCheckCombat`

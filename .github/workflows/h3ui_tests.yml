@@ -112,14 +112,9 @@ jobs:
           echo "$HOME/.luau" >> "$GITHUB_PATH"
           echo "$HOME/.rubic0n" >> "$GITHUB_PATH"
 
-      # h3ui_chrome_library reads the shipped chrome atlas with io.open. Stock Luau has no io
-      # library, so that suite runs on LuaJIT only.
       - name: Bundle the suites twice
         run: |
-          suites=()
-          for suite in tests/h3ui_*.lua tests/s3maphore_*.lua; do
-            [ "$suite" = tests/h3ui_chrome_library.lua ] || suites+=("$suite")
-          done
+          suites=(tests/h3ui_*.lua tests/s3maphore_*.lua)
           mkdir "$RUNNER_TEMP/bundles" "$RUNNER_TEMP/bundles-again"
           luajit tests/support/bundle.lua "$RUNNER_TEMP/bundles" "${suites[@]}"
           luajit tests/support/bundle.lua "$RUNNER_TEMP/bundles-again" "${suites[@]}"

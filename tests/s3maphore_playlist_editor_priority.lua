@@ -1,6 +1,8 @@
 ---@omw-context none
 
-package.path = 'content/s3maphore/00 Core/?.lua;' .. package.path
+package.path = 'content/s3maphore/00 Core/?.lua;tests/?.lua;' .. package.path
+
+package.loaded['openmw.core'] = { l10n = require('support.l10n').l10n }
 
 local PlaylistPriority = require 'doc.playlistPriority'
 local makeScale = require 'scripts.s3.music.playlistEditor.priority'

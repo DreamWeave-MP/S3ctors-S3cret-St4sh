@@ -16,10 +16,14 @@ local root = source:match '^@(.+)/tests/support/bundle%.lua$' or '.'
 -- hold modules. S3maphore needs H3lp Yours3lf at runtime, so its suites get both.
 local H3Package = { root = 'content/h3lp_yours3lf', folders = { 'scripts' } }
 local S3maphorePackage = { root = 'content/s3maphore/00 Core', folders = { 'doc', 'scripts' } }
+local SupportPackage = { root = 'tests', folders = { 'support' } }
+
+-- What S3maphore says, for the stand-in for core.l10n, which cannot read a file in stock Luau.
+local MessagesPath = 'content/s3maphore/00 Core/l10n/S3maphorePlaylists/en.yaml'
 
 local SuitePackages = {
   h3ui = { H3Package },
-  s3maphore = { H3Package, S3maphorePackage },
+  s3maphore = { H3Package, S3maphorePackage, SupportPackage },
 }
 
 local Prelude = [[
@@ -128,6 +132,7 @@ local function moduleFiles(suiteName)
   files = {}
   for index = 1, #packages do
     local entry = packages[index]
+    files.hasMessages = files.hasMessages or entry == SupportPackage
     for folder = 1, #entry.folders do
       addModules(files, entry.root, entry.folders[folder])
     end
@@ -150,13 +155,13 @@ local function bundle(suitePath)
   local sourceLines = {}
   local line = lineCount(prelude)
 
-  local function append(header, path, displayPath)
+  local function append(header, path, displayPath, footer)
     local contents = readFile(path)
     local lines = lineCount(contents)
 
     chunks[#chunks + 1] = StrFormat('%s\n', header)
     chunks[#chunks + 1] = contents
-    chunks[#chunks + 1] = 'end\n'
+    chunks[#chunks + 1] = footer or 'end\n'
 
     sourceLines[#sourceLines + 1] = StrFormat('%d, %d, %q', line + 2, line + 1 + lines, displayPath)
     line = line + lines + 2
@@ -168,6 +173,14 @@ local function bundle(suitePath)
       StrFormat('modules[%q] = function(...)', file.name),
       StrFormat('%s/%s', root, file.path),
       StrFormat('./%s', file.path)
+    )
+  end
+  if files.hasMessages then
+    append(
+      'modules["support.messages"] = function(...) return [====[',
+      StrFormat('%s/%s', root, MessagesPath),
+      StrFormat('./%s', MessagesPath),
+      ']====] end\n'
     )
   end
   append('local function suite(...)', suitePath, suitePath)

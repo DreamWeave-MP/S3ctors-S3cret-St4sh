@@ -1,0 +1,173 @@
+---@module 'doc.s3maphoreTypes'
+---@omw-context player
+
+---What there is to pick from for a condition, by what the game and its mods have, and what each is
+---called. Also where the player is, for a condition that is about here.
+
+local core = require 'openmw.core'
+local types = require 'openmw.types'
+
+local PlaylistState = require 'scripts.s3.music.playlistState'
+local Text = require 'scripts.s3.music.text'
+local Tilesets = require 'doc.tilesets'
+
+local Next, StrFormat, StrLower, TableSort, ToString =
+  next, string.format, string.lower, table.sort, tostring
+
+-- Fixed lists, each named in the l10n file under the kind and the value.
+local Fixed = {
+  EnemyType = { 'npc', 'creatures', 'daedra', 'humanoid', 'undead' },
+  ObjectType = {
+    'Activator',
+    'Apparatus',
+    'Armor',
+    'Book',
+    'Clothing',
+    'Container',
+    'Creature',
+    'Door',
+    'Ingredient',
+    'Light',
+    'Lockpick',
+    'Miscellaneous',
+    'NPC',
+    'Potion',
+    'Probe',
+    'Repair',
+    'Static',
+    'Weapon',
+  },
+  Service = {
+    'Apparatus',
+    'Armor',
+    'Barter',
+    'Books',
+    'Clothing',
+    'Enchanting',
+    'Ingredients',
+    'Lights',
+    'MagicItems',
+    'Misc',
+    'Picks',
+    'Potions',
+    'Probes',
+    'Repair',
+    'RepairItem',
+    'Spellmaking',
+    'Spells',
+    'Training',
+    'Travel',
+    'Weapon',
+  },
+}
+
+local Named = {
+  DayPeriod = true,
+  EnemyType = true,
+  Movement = true,
+  ObjectType = true,
+  Service = true,
+  SpellSchool = true,
+}
+
+---@type table<string, fun(): any>
+local Records = {
+  Class = function() return types.NPC.classes.records end,
+  Faction = function() return core.factions.records end,
+  Quest = function() return core.dialogue.journal.records end,
+  Region = function() return core.regions.records end,
+  Weather = function() return core.weather.records end,
+}
+
+---@type table<string, S3maphoreChoice[]>
+local lists = {}
+
+---@param left S3maphoreChoice
+---@param right S3maphoreChoice
+---@return boolean
+local function byLabel(left, right)
+  local leftKey, rightKey = StrLower(left.label), StrLower(right.label)
+  if leftKey == rightKey then return left.value < right.value end
+  return leftKey < rightKey
+end
+
+local Choices = {}
+
+---What to call a value of a kind. One nothing is known about is called what it is.
+---@param kind? string
+---@param value string
+---@return string
+function Choices.name(kind, value)
+  if not kind then return value end
+  if Named[kind] then return Text(StrFormat('%s_%s', kind, value)) end
+
+  local read = Records[kind]
+  local record = read and read()[value] --[[@as any]]
+  if not record then return value end
+  local name = kind == 'Quest' and record.questName or record.name
+  return name and name ~= '' and name or value
+end
+
+---Everything of a kind, by name.
+---@param kind string
+---@return S3maphoreChoice[]
+function Choices.list(kind)
+  local result = lists[kind]
+  if result then return result end
+
+  result = {}
+  local fixed, read = Fixed[kind], Records[kind]
+  if fixed then
+    for index = 1, #fixed do
+      result[index] = { label = Choices.name(kind, fixed[index]), value = fixed[index] }
+    end
+  elseif kind == 'ContentFile' then
+    for index = 1, #core.contentFiles.list do
+      local file = StrLower(core.contentFiles.list[index])
+      result[index] = { label = file, value = file }
+    end
+  elseif kind == 'Tileset' then
+    for name in Next, Tilesets do
+      result[#result + 1] = { label = name, value = name }
+    end
+  elseif read then
+    local records = read()
+    for index = 1, #records do
+      local record = records[index] --[[@as any]]
+      local id = StrLower(kind == 'Weather' and record.recordId or record.id)
+      local name = Choices.name(kind, id)
+      -- Quests share names, and most of what mods add to a kind has only an ID.
+      result[index] = { detail = name ~= id and id or nil, label = name, value = id }
+    end
+  end
+
+  TableSort(result, byLabel)
+  lists[kind] = result
+  return result
+end
+
+---Where the player is: a name to add to a condition, or a map square. Nil when there is none.
+---@param what 'place'|'region'|'weather'|'grid'
+---@return string|S3maphoreCellGrid|nil
+function Choices.here(what)
+  if what == 'grid' then
+    local grid = PlaylistState.currentGrid
+    return grid and { x = grid.x, y = grid.y } or nil
+  end
+
+  ---@type string?
+  local value = PlaylistState.cellName
+  -- The wilderness has no name of its own, only a map square.
+  if PlaylistState.currentGrid and value == StrLower(PlaylistState.cellId or '') then
+    value = nil
+  end
+  if what == 'region' then
+    value = PlaylistState.nearestRegion
+  elseif what == 'weather' then
+    value = PlaylistState.weather
+  end
+  if value == nil or value == '' then return end
+  return ToString(value)
+end
+
+return Choices

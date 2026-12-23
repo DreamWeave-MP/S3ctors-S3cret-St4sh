@@ -21,6 +21,9 @@ local BodyProps = { horizontal = true, gap = true, align = true, arrange = true,
 
 ---@type table<openmw.ui.Layout, H3.CollectionScroller>
 local Controllers = SetMetatable({}, { __mode = 'k' })
+-- The controllers of collections that are part of another layout, by that layout.
+---@type table<openmw.ui.Layout, H3.CollectionScroller>
+local Shared = SetMetatable({}, { __mode = 'k' })
 
 ---@param props? table
 ---@return table rootProps
@@ -175,8 +178,14 @@ local function wrap(options, spec)
   ---@param name string
   ---@return nil
   local function tell(row, name)
-    local handler = row and row.events and row.events[name]
-    if handler then handler(nil, row) end
+    local layout = row
+    if Type(row) == 'userdata' then
+      ---@cast row openmw.ui.Element
+      layout = row.layout
+    end
+    ---@cast layout openmw.ui.Layout?
+    local handler = layout and layout.events and layout.events[name]
+    if handler then handler(nil, layout) end
   end
 
   ---@param index? integer
@@ -328,6 +337,16 @@ end
 ---@return H3.CollectionScroller?
 local function controller(layout) return Controllers[layout] end
 
+---Let a layout answer for a scrolling collection inside it.
+---@param owner openmw.ui.Layout
+---@param layout openmw.ui.Layout
+---@return nil
+local function share(owner, layout) Shared[owner] = Controllers[layout] end
+
+---@param owner openmw.ui.Layout
+---@return H3.CollectionScroller?
+local function shared(owner) return Shared[owner] end
+
 ---The body of a scrolling collection and its rows by index, for focus to walk. A body that builds
 ---its rows on demand holds only some of them, so focus asks for the row it wants.
 ---@param layout openmw.ui.Layout
@@ -364,4 +383,6 @@ return {
   controller = controller,
   contentTarget = contentTarget,
   rows = rows,
+  share = share,
+  shared = shared,
 }

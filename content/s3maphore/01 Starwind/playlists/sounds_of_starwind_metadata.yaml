@@ -1,0 +1,46 @@
+set:
+  id: sounds-of-starwind
+  title: "Sounds of Starwind"
+  description: "Music for Starwind's planets, cities and cantinas, as posted by Von Djangos."
+  needs:
+    - name: "Starwind"
+      link: "https://www.nexusmods.com/morrowind/mods/48909"
+
+playlists:
+  "Sounds of Starwind - Undercity": { title: "Sounds of Starwind - Undercity", source: "Sounds of Starwind" }
+  "Sounds of Starwind - Nar Shaddaa Market": { title: "Sounds of Starwind - Nar Shaddaa Market", source: "Sounds of Starwind" }
+  "sounds of starwind/kashyyk": { title: "Sounds of Starwind - Kashyyk", source: "Sounds of Starwind" }
+  "Sounds of Starwind - Tatooine Settlement": { title: "Sounds of Starwind - Tatooine Settlement", source: "Sounds of Starwind" }
+  "Sounds of Starwind - Tatooine Desert": { title: "Sounds of Starwind - Tatooine Desert", source: "Sounds of Starwind" }
+  "Sounds of Starwind - Dantooine": { title: "Sounds of Starwind - Dantooine", source: "Sounds of Starwind" }
+  "Sounds of Starwind - Korriban": { title: "Sounds of Starwind - Korriban", source: "Sounds of Starwind" }
+  "Sounds of Starwind - Manaan": { title: "Sounds of Starwind - Manaan", source: "Sounds of Starwind" }
+  "Sounds of Starwind - Taris": { title: "Sounds of Starwind - Taris", source: "Sounds of Starwind" }
+  "Sounds of Starwind - Taris Ruined Plaza": { title: "Sounds of Starwind - Taris Ruined Plaza", source: "Sounds of Starwind" }
+  "sounds of starwind/cantina": { title: "Sounds of Starwind - Cantina", source: "Sounds of Starwind" }
+  "sounds of starwind/endar spire": { title: "Sounds of Starwind - Endar Spire", source: "Sounds of Starwind" }
+
+tracks:
+  "music/dantooine.mp3": { title: "Dantooine", source: "Sounds of Starwind" }
+  "music/dantooine2.mp3": { title: "Dantooine 2", source: "Sounds of Starwind" }
+  "music/dantooine3.wav": { title: "Dantooine 3", source: "Sounds of Starwind" }
+  "music/endar spire.mp3": { title: "Endar Spire", source: "Sounds of Starwind" }
+  "music/kashyyk.mp3": { title: "Kashyyk", source: "Sounds of Starwind" }
+  "music/kashyyk2.mp3": { title: "Kashyyk 2", source: "Sounds of Starwind" }
+  "music/kashyyk3.wav": { title: "Kashyyk 3", source: "Sounds of Starwind" }
+  "music/korriban.mp3": { title: "Korriban", source: "Sounds of Starwind" }
+  "music/korriban2.mp3": { title: "Korriban 2", source: "Sounds of Starwind" }
+  "music/manaan.mp3": { title: "Manaan", source: "Sounds of Starwind" }
+  "music/manaan2.mp3": { title: "Manaan 2", source: "Sounds of Starwind" }
+  "music/manaan3.wav": { title: "Manaan 3", source: "Sounds of Starwind" }
+  "music/nar shaddaa ambience.mp3": { title: "Nar Shaddaa Ambience", source: "Sounds of Starwind" }
+  "music/sandriver.mp3": { title: "Sandriver", source: "Sounds of Starwind" }
+  "music/sandriver2.mp3": { title: "Sandriver 2", source: "Sounds of Starwind" }
+  "music/shadetheme.mp3": { title: "Shade Theme", source: "Sounds of Starwind" }
+  "music/ssw/cantinabackground.mp3": { title: "Cantina Background", source: "Sounds of Starwind" }
+  "music/taris3.mp3": { title: "Taris 3", source: "Sounds of Starwind" }
+  "music/tatooine.mp3": { title: "Tatooine", source: "Sounds of Starwind" }
+  "music/tatooine2.mp3": { title: "Tatooine 2", source: "Sounds of Starwind" }
+  "music/tatooine3.wav": { title: "Tatooine 3", source: "Sounds of Starwind" }
+  "music/undercity/undercity 1.mp3": { title: "Undercity 1", source: "Sounds of Starwind" }
+  "music/undercity/undercity 2.mp3": { title: "Undercity 2", source: "Sounds of Starwind" }

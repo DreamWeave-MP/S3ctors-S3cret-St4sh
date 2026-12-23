@@ -6,13 +6,17 @@
 local openmwUi = require 'openmw.ui'
 local util = require 'openmw.util'
 
-local MathCeil, MathMax, StrByte, StrGmatch, TableRemove, ToNumber =
-  math.ceil, math.max, string.byte, string.gmatch, table.remove, tonumber
+local Text = require 'scripts.s3.music.text'
+
+local MathCeil, MathMax, StrByte, StrFormat, StrGmatch, TableRemove, ToNumber =
+  math.ceil, math.max, string.byte, string.format, string.gmatch, table.remove, tonumber
 
 local UiAlignment, UtilVector2 = openmwUi.ALIGNMENT, util.vector2
 
 local Gap, LineHeight = 8, 26
 local CardPadding, FieldPadding = 10, 3
+-- The two arrows of a selector, with what is beside them.
+local ArrowsWidth = 64
 
 -- How wide the game's font draws each character from the space to the tilde, in hundredths of the
 -- text size. The engine does not say how wide a text is or how many lines it wraps to.
@@ -44,6 +48,8 @@ local Widgets = {
   LineHeight = LineHeight,
   -- Between the rows of a list to pick from.
   ListGap = 6,
+  -- How dark the name is of what the player disabled.
+  DisabledAlpha = 0.6,
   -- What a scroll bar takes from the width of what it scrolls.
   ScrollBarSpace = 20,
 }
@@ -56,7 +62,7 @@ function Widgets.line(ui, options)
     name = options.name,
     props = {
       autoSize = false,
-      size = UtilVector2(options.width, LineHeight),
+      size = UtilVector2(options.width, options.height or LineHeight),
       align = options.centered and UiAlignment.Center or nil,
       arrange = UiAlignment.Center,
     },
@@ -100,23 +106,99 @@ function Widgets.lineCount(text, width, textSize)
   return lines
 end
 
+---A framed text to select and copy. What is typed into it is taken out again: the engine's own
+---read-only text cannot be selected.
+---@param ui H3UI.Scope
+---@param options S3maphorePlaylistEditorCopyTextOptions
+---@return openmw.ui.Element
+function Widgets.copyText(ui, options)
+  local size, padding = options.size, options.multiline and 4 or FieldPadding
+  local element = ui.isolate(
+    ---@param scope H3UI.Scope
+    ---@return openmw.ui.Layout
+    function(scope)
+      return scope.box {
+        name = options.name,
+        padding = padding,
+        props = { position = options.position, size = size },
+        children = {
+          scope.textInput {
+            name = 'text',
+            text = options.text,
+            props = {
+              autoSize = false,
+              multiline = options.multiline,
+              size = UtilVector2(size.x - 2 * padding, size.y - 2 * padding),
+              textAlignV = options.multiline and UiAlignment.Start or nil,
+            },
+            ---@param value string
+            ---@param layout openmw.ui.Layout
+            ---@return nil
+            onChange = function(value, layout)
+              if value == options.text then return end
+              layout.props.text = options.text
+              scope.invalidate()
+            end,
+          },
+        },
+      }
+    end
+  )
+  return element
+end
+
 ---The size the player set for text, which the theme gives every one.
 ---@param ui H3UI|H3UI.Scope
 ---@return number
 function Widgets.textSize(ui) return ui.text({ text = '' }).props.textSize end
+
+---Whether a text fits on one line.
+---@param ui H3UI.Scope
+---@param text string
+---@param width number
+---@return boolean
+function Widgets.fits(ui, text, width)
+  return MathCeil(widthOf(text) * Widgets.textSize(ui) / 100) <= width
+end
+
+---Gives a button the width of the longest label it can have, so that what is beside it stays put when
+---the label changes.
+---@param ui H3UI.Scope
+---@param labels string[]
+---@return table labelProps
+function Widgets.widestLabel(ui, labels)
+  local widest, textSize = 0, Widgets.textSize(ui)
+  for index = 1, #labels do
+    widest = MathMax(widest, widthOf(labels[index]))
+  end
+  return {
+    autoSize = false,
+    size = UtilVector2(MathCeil(widest * textSize / 100) + 4, textSize),
+    textAlignH = UiAlignment.Center,
+  }
+end
 
 ---A value between two arrows, which go round at the ends. The value has the width of the longest, so
 ---the arrows stay where they are.
 ---@param ui H3UI.Scope
 ---@param options S3maphorePlaylistEditorSelectorOptions
 ---@return openmw.ui.Layout
+---@return number height
 function Widgets.selector(ui, options)
   local widest = 0
   for index = 1, #options.items do
     widest = MathMax(widest, widthOf(options.items[index]))
   end
 
-  return ui.selector {
+  local textSize = Widgets.textSize(ui)
+  local width, height = MathCeil(widest * textSize / 100) + 2 * Gap, LineHeight
+  local room = options.width and options.width - ArrowsWidth or width
+  local isWrapped = room < width
+  if isWrapped then
+    width, height = room, MathMax(LineHeight, 2 * textSize)
+  end
+
+  local selector = ui.selector {
     name = options.name,
     items = options.items,
     selected = options.selected,
@@ -125,9 +207,12 @@ function Widgets.selector(ui, options)
     wrap = true,
     labelProps = {
       autoSize = false,
-      size = UtilVector2(MathCeil(widest * Widgets.textSize(ui) / 100) + 2 * Gap, LineHeight),
+      multiline = isWrapped,
+      size = UtilVector2(width, height),
+      wordWrap = isWrapped,
     },
   }
+  return selector, height
 end
 
 ---Lines and the cards around them, from top to bottom, in a scroll container. A card is a thin frame
@@ -144,8 +229,9 @@ function Widgets.sheet(ui, size)
   local cards = {}
   local bottom, started = 0, false
 
-  -- Where a line starts, how much of the page is left beside it, and the room between two.
-  local left, width, gap = 0, size.x - Widgets.ScrollBarSpace, Gap
+  -- Where a line starts, how much of the page is left beside it, and the room between two. Both sides
+  -- keep the room the scroll bar takes on one, so that what is between them is in the middle.
+  local left, width, gap = Widgets.ScrollBarSpace, size.x - 2 * Widgets.ScrollBarSpace, Gap
 
   ---Where the next thing goes: a gap below the last, or right at the top of a card.
   ---@return number
@@ -159,20 +245,64 @@ function Widgets.sheet(ui, size)
   ---@return number
   function sheet.width() return width end
 
+  ---How far down the next thing goes.
+  ---@return number
+  function sheet.bottom() return started and bottom + gap or bottom end
+
   ---A centered line is centered on the page, not on what the scroll bar leaves of it.
   ---@param name string
   ---@param children openmw.ui.LayoutOrElement[]
   ---@param centered? boolean
-  ---@return nil
-  function sheet.line(name, children, centered)
+  ---@param height? number For children that are taller than a line.
+  ---@return openmw.ui.Layout
+  function sheet.line(name, children, centered, height)
+    height = MathMax(height or 0, LineHeight)
     local layout = Widgets.line(ui, {
       name = name,
       width = centered and size.x or width,
+      height = height,
       centered = centered,
       children = children,
     })
     layout.props.position = UtilVector2(centered and 0 or left, nextTop())
     lines[#lines + 1] = layout
+    bottom = bottom + height
+    return layout
+  end
+
+  ---Text over as many lines as it needs.
+  ---@param name string
+  ---@param text string
+  ---@param tone? string
+  ---@return nil
+  function sheet.paragraph(name, text, tone)
+    local textSize = Widgets.textSize(ui)
+    local height = Widgets.lineCount(text, width, textSize) * textSize
+    lines[#lines + 1] = ui.text {
+      name = name,
+      text = text,
+      tone = tone,
+      props = {
+        autoSize = false,
+        multiline = true,
+        position = UtilVector2(left, nextTop()),
+        size = UtilVector2(width, height),
+        wordWrap = true,
+      },
+    }
+    bottom = bottom + height
+  end
+
+  ---@param name string
+  ---@param text string
+  ---@return nil
+  function sheet.copyText(name, text)
+    lines[#lines + 1] = Widgets.copyText(ui, {
+      name = name,
+      text = text,
+      position = UtilVector2(left, nextTop()),
+      size = UtilVector2(width, LineHeight),
+    })
     bottom = bottom + LineHeight
   end
 
@@ -275,16 +405,52 @@ function Widgets.centeredText(ui, text, width)
   }
 end
 
+---A button that starts listening to something, or stops it.
+---@param ui H3UI.Scope
+---@param options S3maphorePlaylistEditorListenOptions
+---@return openmw.ui.Layout
+function Widgets.listen(ui, options)
+  return Widgets.action(ui, {
+    name = 'listen',
+    label = Text(options.listening and 'StopListening' or 'Listen'),
+    labels = { Text 'Listen', Text 'StopListening' },
+    enabled = options.enabled,
+    onActivate = options.onActivate,
+  })
+end
+
+---A switch for what is on or off, as wide as the longer of the two.
+---@param ui H3UI.Scope
+---@param options S3maphorePlaylistEditorSwitchOptions
+---@return openmw.ui.Layout
+function Widgets.switch(ui, options)
+  local on, off = Text 'Status_On', Text 'Status_Off'
+  return ui.toggle {
+    name = options.name,
+    label = options.label,
+    labelProps = Widgets.widestLabel(ui, {
+      StrFormat('%s: %s', options.label, on),
+      StrFormat('%s: %s', options.label, off),
+    }),
+    onLabel = on,
+    offLabel = off,
+    value = options.value,
+    onChange = options.onChange,
+  }
+end
+
 ---A small button. One that is not enabled is dimmed, does nothing and is passed over by focus.
 ---@param ui H3UI.Scope
 ---@param options S3maphorePlaylistEditorActionOptions
 ---@return openmw.ui.Layout
 function Widgets.action(ui, options)
   local enabled = options.enabled ~= false
+  local labelProps = options.labels and Widgets.widestLabel(ui, options.labels) or {}
+  if not enabled then labelProps.alpha = 0.4 end
   return ui.button {
     name = options.name,
     label = options.label,
-    labelProps = not enabled and { alpha = 0.4 } or nil,
+    labelProps = labelProps,
     tone = enabled and options.tone or not enabled and 'muted' or nil,
     disabled = not enabled,
     ---@return boolean
@@ -320,17 +486,21 @@ function Widgets.textField(ui, options)
     end
   )
 
+  local height = options.height or LineHeight
   local field = ui.box {
     name = options.name,
     padding = FieldPadding,
-    props = { size = UtilVector2(options.width, LineHeight) },
+    props = { size = UtilVector2(options.width, height) },
     children = {
       ui.textInput {
         name = 'input',
         text = options.value,
         props = {
           autoSize = false,
-          size = UtilVector2(options.width - 2 * FieldPadding, LineHeight - 2 * FieldPadding),
+          multiline = options.multiline,
+          size = UtilVector2(options.width - 2 * FieldPadding, height - 2 * FieldPadding),
+          textAlignV = options.multiline and UiAlignment.Start or nil,
+          wordWrap = options.multiline,
         },
         ---@param value string
         ---@return nil

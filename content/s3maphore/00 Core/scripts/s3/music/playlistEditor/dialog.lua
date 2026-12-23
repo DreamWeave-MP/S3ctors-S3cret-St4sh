@@ -15,7 +15,7 @@ local Centre, FullSize = UtilVector2(0.5, 0.5), UtilVector2(1, 1)
 local Shade = {
   resource = ui.texture { path = 'white' },
   color = util.color.rgb(0, 0, 0),
-  alpha = 0.75,
+  alpha = 0.9,
   relativeSize = FullSize,
 }
 

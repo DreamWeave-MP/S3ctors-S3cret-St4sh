@@ -164,11 +164,34 @@ local function getAllPlaylistFiles()
   return result
 end
 
+-- What FFmpeg, as OpenMW builds it, can play. Anything else in a music folder is not a track.
+local TrackExtensions = {
+  aac = true,
+  aif = true,
+  aiff = true,
+  flac = true,
+  m4a = true,
+  mp3 = true,
+  oga = true,
+  ogg = true,
+  opus = true,
+  wav = true,
+  wma = true,
+  xwm = true,
+}
+
+---@param path string
+---@return boolean
+local function isTrack(path)
+  local extension = StrMatch(path, '%.(%w+)$')
+  return extension ~= nil and TrackExtensions[StrLower(extension)] == true
+end
+
 local function getTracksFromDirectory(path, exclusions)
   local result = {}
 
   for fileName in pathsMatching(path) do
-    local includeTrack = StrMatch(fileName, '.*/.gitkeep$') == nil
+    local includeTrack = isTrack(fileName)
 
     if includeTrack and exclusions then
       local excludedPlaylists, excludedTracks = exclusions.playlists, exclusions.tracks
@@ -204,6 +227,23 @@ local function getTracksFromDirectory(path, exclusions)
   end
 
   return result
+end
+
+---A track's whole VFS path. Playlists may leave out the `music/` every one of them starts with.
+---@param path string
+---@return string
+local function trackPath(path)
+  local folder = StrLower(StrSub(path, 1, 6))
+  if folder == 'music/' or folder == 'music\\' then return path end
+  return StrFormat('music/%s', path)
+end
+
+---@param tracks string[]
+---@return nil
+local function completeTrackPaths(tracks)
+  for index = 1, #tracks do
+    tracks[index] = trackPath(tracks[index])
+  end
 end
 
 ---@param playlist S3maphorePlaylist
@@ -274,10 +314,15 @@ local function initMissingPlaylistFields(playlist, INTERRUPT)
     )
   end
 
-  if not playlist.tracks then
+  if playlist.tracks then
+    completeTrackPaths(playlist.tracks)
+  else
     playlist.tracks =
       getTracksFromDirectory(StrFormat('music/%s/', playlist.id), playlist.exclusions)
   end
+
+  local fallback = playlist.fallback
+  if fallback and fallback.tracks then completeTrackPaths(fallback.tracks) end
 
   if playlist.active == nil then playlist.active = true end
 
@@ -295,8 +340,9 @@ local function initTracksOrder(tracks, randomize)
     if not fileExists(tracks[i]) then TableRemove(tracks, i) end
   end
 
+  -- Tracks are taken from the end.
   for i = 1, #tracks do
-    tracksOrder[i] = i
+    tracksOrder[i] = #tracks - i + 1
   end
 
   if randomize then
@@ -318,11 +364,17 @@ end
 
 ---@param deck S3maphorePlaylist[]
 ---@param playback S3maphorePlayback
+---@param allows fun(playlistId: string): boolean
 ---@return S3maphorePlaylist?
-local function firstActivePlaylist(deck, playback)
+local function firstActivePlaylist(deck, playback, allows)
   for i = 1, #deck do
     local playlist = deck[i]
-    if playlist.active and next(playlist.tracks) ~= nil and playlist.isValidCallback(playback) then
+    if
+      playlist.active
+      and next(playlist.tracks) ~= nil
+      and allows(playlist.id)
+      and playlist.isValidCallback(playback)
+    then
       return playlist
     end
   end
@@ -331,10 +383,11 @@ end
 ---@param specialPlaylists S3maphorePlaylist[]
 ---@param playback S3maphorePlayback
 ---@param activePlaydeck S3maphorePlaylist[] sorted deck for the current combat state
+---@param allows fun(playlistId: string): boolean Whether the set a playlist is in is switched on
 ---@return S3maphorePlaylist?
-local function getActivePlaylistByPriority(specialPlaylists, playback, activePlaydeck)
-  return firstActivePlaylist(specialPlaylists, playback)
-    or firstActivePlaylist(activePlaydeck, playback)
+local function getActivePlaylistByPriority(specialPlaylists, playback, activePlaydeck, allows)
+  return firstActivePlaylist(specialPlaylists, playback, allows)
+    or firstActivePlaylist(activePlaydeck, playback, allows)
 end
 
 ---@param groupName string
@@ -509,9 +562,11 @@ local utilModule = {
   getUpdatingSettingsTable = getUpdatingSettingsTable,
   initMissingPlaylistFields = initMissingPlaylistFields,
   initTracksOrder = initTracksOrder,
+  isTrack = isTrack,
   makeTracksSignature = makeTracksSignature,
   makeReadOnly = makeReadOnly,
   setStoredTracksOrder = isOpenMW and OMWSetStoredTracksOrder,
+  trackPath = trackPath,
 }
 
 return utilModule

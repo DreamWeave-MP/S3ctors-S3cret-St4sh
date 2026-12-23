@@ -12,7 +12,7 @@ local Assert, SetMetatable, TableRemove, Type = assert, setmetatable, table.remo
 local WeakValues = { __mode = 'v' }
 
 local Directions = { up = true, down = true, left = true, right = true }
-local Others = { activate = true, cancel = true }
+local Others = { activate = true, cancel = true, remove = true, use = true }
 
 -- A row asked for may hold nothing that takes focus; this bounds how many rows a single move will
 -- build while looking for one that does.
@@ -49,6 +49,7 @@ local function new(registry)
         end
       end
       surface.held.layout = layout
+      if surface.onFocus then surface.onFocus(layout) end
       if entry and intents.notify(entry.layout, true) and entry.record.invalidate then
         entry.record.invalidate()
       end
@@ -340,6 +341,15 @@ local function new(registry)
     return manager.intent(top, intent)
   end
 
+  ---Offer a press of a key or button to the surface on top, before it becomes an intent.
+  ---@param device H3UI.InputBindingDevice
+  ---@param button integer
+  ---@return boolean taken
+  function manager.press(device, button)
+    local top = manager.top()
+    return top ~= nil and top.onPress ~= nil and top.onPress(device, button) == true
+  end
+
   ---Note that some scope redrew, so held focus may sit on a layout that was replaced.
   ---@return nil
   function manager.touch() touched = true end
@@ -361,7 +371,7 @@ local function new(registry)
   function manager.intent(surface, intent)
     Assert(
       Directions[intent] or Others[intent],
-      'H3 UI intent must be up, down, left, right, activate or cancel'
+      'H3 UI intent must be up, down, left, right, activate, cancel, use or remove'
     )
 
     local entries = recall(surface)
@@ -415,20 +425,46 @@ local function new(registry)
       surface.onCancel()
       return true
     end
+    if (intent == 'use' or intent == 'remove') and surface.onIntent then
+      ---@cast intent 'use'|'remove'
+      return surface.onIntent(intent) == true
+    end
 
     return false
   end
 
   ---@param root fun(): openmw.ui.Layout?
   ---@param onCancel? fun(): nil
+  ---@param onIntent? fun(intent: 'use'|'remove'): boolean?
+  ---@param onPress? fun(device: H3UI.InputBindingDevice, button: integer): boolean?
+  ---@param onFocus? fun(layout?: openmw.ui.Layout)
   ---@return H3UI.FocusSurface
-  function manager.surface(root, onCancel)
+  function manager.surface(root, onCancel, onIntent, onPress, onFocus)
     Assert(Type(root) == 'function', 'H3 UI focus surface requires a root function')
     Assert(
       onCancel == nil or Type(onCancel) == 'function',
       'H3 UI surface onCancel must be a function'
     )
-    return { root = root, onCancel = onCancel, held = SetMetatable({}, WeakValues) }
+    Assert(
+      onIntent == nil or Type(onIntent) == 'function',
+      'H3 UI surface onIntent must be a function'
+    )
+    Assert(
+      onPress == nil or Type(onPress) == 'function',
+      'H3 UI surface onPress must be a function'
+    )
+    Assert(
+      onFocus == nil or Type(onFocus) == 'function',
+      'H3 UI surface onFocus must be a function'
+    )
+    return {
+      root = root,
+      onCancel = onCancel,
+      onIntent = onIntent,
+      onPress = onPress,
+      onFocus = onFocus,
+      held = SetMetatable({}, WeakValues),
+    }
   end
 
   return manager

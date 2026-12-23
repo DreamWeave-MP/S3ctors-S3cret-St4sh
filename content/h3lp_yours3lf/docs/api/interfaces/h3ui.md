@@ -288,6 +288,31 @@ local surface = ui.surface {
 }
 ```
 
+`'use'` and `'remove'` are for what is selected in the window, such as a song in a list. They are offered to the focused control first, and then to the surface's `onIntent`, which returns whether it did anything:
+
+```lua
+local surface = ui.surface {
+    onIntent = function(intent)
+        if intent == 'use' then return playSelected() end
+        return removeSelected()
+    end,
+}
+```
+
+`onPress` is offered every key and button that is pressed while the surface is on top, before it becomes an intent. Return `true` to keep the press. That is how a window lets the player pick a key:
+
+```lua
+local surface = ui.surface {
+    onPress = function(device, button)
+        if not picking then return false end
+        bind(device, button)
+        return true
+    end,
+}
+```
+
+`onFocus` is given the layout of the control that gets focus, or `nil` when none has it. Use it to say more about that control, for players who have no pointer to rest on it. The layout is a new one after a redraw, so look up what belongs to it rather than keep it.
+
 A `collapsible` is one stop, at its header, and the controls in its open body are stops of their own below it.
 
 ### Which surface receives intents
@@ -311,7 +336,7 @@ A scope's own redraws find the focused control again by themselves. After replac
 
 ### Input from the player
 
-H3 turns button presses into intents and delivers them to the top surface. The buttons are the six bindings on the H3UI page of the settings: W, A, S, D, Enter and Backspace on the keyboard and the D-pad, A and B on a controller, until the player changes them. A binding the player cleared does nothing.
+H3 turns button presses into intents and delivers them to the top surface. The buttons are the eight bindings on the H3UI page of the settings: W, A, S, D, Enter, Backspace, Space for Use and Delete for Remove on the keyboard, and the D-pad, A, B, X for Use and Y for Remove on a controller, until the player changes them. A binding the player cleared does nothing.
 
 Menu scripts and player scripts each have their own H3UI and their own surfaces. The menu's receives presses while the main menu is up, with or without the options window over it. The player's receives them in any other interface mode. Neither receives them during play, so a HUD is not navigated by the movement keys.
 

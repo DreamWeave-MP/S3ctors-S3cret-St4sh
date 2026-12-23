@@ -223,6 +223,8 @@ local function new()
     style = { props = { visible = true } },
   }
 
+  -- Before the rules for what is selected, which looks selected whatever its tone.
+  addToneRules(rules)
   addSelectedTextRule(rules, 'iconButton', 'label', 'color.active')
   addSelectedTextRule(rules, 'listItem', 'label', 'color.active')
   addSelectedTextRule(rules, 'listItem', 'secondary', 'color.active')
@@ -242,7 +244,6 @@ local function new()
   addSelectedStateTextRule(rules, 'listItem', 'label', 'pressed', 'color.activePressed')
   addSelectedStateTextRule(rules, 'listItem', 'secondary', 'pressed', 'color.activePressed')
 
-  addToneRules(rules)
   return rules
 end
 

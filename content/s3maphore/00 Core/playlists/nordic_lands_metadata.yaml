@@ -1,0 +1,27 @@
+set:
+  id: nordic-lands
+  title: "Nordic Lands"
+  description: "Nordic music for Skyrim and Solstheim."
+  needs:
+    - name: "Nordic Lands"
+      link: "https://www.nexusmods.com/morrowind/mods/46222"
+  enabled: false
+  replaces: [songbook-of-the-north, provincial-music, vindsvept-solstheim]
+
+playlists:
+  "Nordic Lands - Towns": { title: "Nordic Lands - Towns", artist: "Adrian von Ziegler, Juan Carlos Hernández Suárez and Rytelier", source: "Nordic Lands" }
+  "Nordic Lands - Skyrim Regions": { title: "Nordic Lands - Skyrim Regions", artist: "Adrian von Ziegler, Juan Carlos Hernández Suárez and Rytelier", source: "Nordic Lands" }
+  "Nordic Lands - Solstheim Regions": { title: "Nordic Lands - Solstheim Regions", artist: "Adrian von Ziegler, Juan Carlos Hernández Suárez and Rytelier", source: "Nordic Lands" }
+
+tracks:
+  "music/ms/cell/nordtown/secity2.mp3": { title: "Town 2", source: "Nordic Lands" }
+  "music/ms/cell/nordtown/secity4.mp3": { title: "Town 4", source: "Nordic Lands" }
+  "music/ms/region/nd10_himinbjörg.mp3": { title: "Himinbjörg", source: "Nordic Lands" }
+  "music/ms/region/nd1_njol.mp3": { title: "Njol", source: "Nordic Lands" }
+  "music/ms/region/nd2_utanlands.mp3": { title: "Utanlands", source: "Nordic Lands" }
+  "music/ms/region/nd3_draumr.mp3": { title: "Draumr", source: "Nordic Lands" }
+  "music/ms/region/nd4_jata.mp3": { title: "Jata", source: "Nordic Lands" }
+  "music/ms/region/nd5_ginnung01.mp3": { title: "Ginnung 1", source: "Nordic Lands" }
+  "music/ms/region/nd6_ginnung02.mp3": { title: "Ginnung 2", source: "Nordic Lands" }
+  "music/ms/region/nd7_jafnan.mp3": { title: "Jafnan", source: "Nordic Lands" }
+  "music/ms/region/nd9_ek_elska_thik.mp3": { title: "Ek Elska Thik", source: "Nordic Lands" }

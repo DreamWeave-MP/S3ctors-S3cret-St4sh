@@ -1,0 +1,22 @@
+set:
+  id: better-music-system-redone
+  title: "Better Music System Redone"
+  description: "Music for guild halls, temples, shops, smiths, mines and camps."
+  needs:
+    - name: "Better Music System Redone"
+      link: "https://www.nexusmods.com/morrowind/mods/46312"
+  enabled: false
+  replaces: [tamriel-rebuilt, project-cyrodiil, muse-cities, muse-empire, muse-hlaalu, muse-redoran, muse-telvanni, muse-temple]
+
+playlists:
+  "ms/cell/mines": "Mines"
+  "ms/cell/traders": "Traders"
+  "ms/cell/temples": "Temples"
+  "ms/cell/camps": "Camps"
+  "ms/cell/mages": "Mages Guild"
+  "ms/cell/ghostgate": "Ghostgate"
+  "ms/cell/smiths": "Smiths"
+  "ms/cell/ebonheart": "Ebonheart"
+  "ms/cell/fighters": "Fighters Guild"
+  "ms/cell/morag tong": "Morag Tong"
+  "ms/cell/pelagiad": "Pelagiad"

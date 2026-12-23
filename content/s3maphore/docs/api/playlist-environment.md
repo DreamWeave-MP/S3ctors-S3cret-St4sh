@@ -10,7 +10,13 @@ kind = "api"
 
 S3maphore loads every Lua file under its `Playlists/` VFS directory inside a dedicated `PlaylistEnvironment`. These names are available at the top level of the file; do not require them or prefix them with a module name.
 
-The most important binding is the capitalized `Playback` value. Validity callbacks in playlist files should take no formal parameter and close over this binding:
+## `When`
+
+`When` makes the `condition` of a playlist: `When.region { 'grazelands region' }`. See [Say When a Playlist Plays](@/s3maphore/docs/playlist-authoring/when.md).
+
+## Callbacks
+
+A playlist that decides with a function of its own uses the capitalized `Playback` value. Validity callbacks in playlist files should take no formal parameter and close over this binding:
 
 ```lua
 local Cells = {
@@ -83,12 +89,10 @@ Use these named values rather than copying numbers. Their current values and ord
 
 `Ayleid`, `Barrows`, `Cave`, `Crypt`, `Daedric`, `Dwemer`, and `Ice`.
 
-Pass one of these maps to [presence rules](@/s3maphore/docs/api/rules/presence.md), normally through `Playback.rules.objectExact`:
+Pass one of these maps to [presence rules](@/s3maphore/docs/api/rules/presence.md), normally through `objectExact`:
 
 ```lua
-isValidCallback = function()
-    return Playback.rules.objectExact(Tilesets.Dwemer)
-end
+condition = When.objectExact(Tilesets.Dwemer),
 ```
 
 ## `I`
@@ -122,16 +126,12 @@ return {
     {
         id = 'my-mod/explore',
         priority = PlaylistPriority.Explore,
-        isValidCallback = function()
-            return not Playback.state.isInCombat
-        end,
+        condition = When.isInCombat(false),
     },
     {
         id = 'my-mod/battle',
         priority = PlaylistPriority.BattleMod,
-        isValidCallback = function()
-            return Playback.state.isInCombat
-        end,
+        condition = When.isInCombat(),
     },
 }
 ```

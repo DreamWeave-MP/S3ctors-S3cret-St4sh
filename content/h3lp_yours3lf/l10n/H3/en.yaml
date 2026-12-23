@@ -152,6 +152,10 @@ H3UIInputActivateName: Activate
 H3UIInputActivateDescription: Use the selected control.
 H3UIInputCancelName: Cancel
 H3UIInputCancelDescription: Back out of the current control or window.
+H3UIInputUseName: Use
+H3UIInputUseDescription: Do the main thing with what is selected, such as playing a song.
+H3UIInputRemoveName: Remove
+H3UIInputRemoveDescription: Take away what is selected.
 settings_reset_field: Default
 settings_reset_group: Reset to defaults
 input_binding_listening: Press a button...
