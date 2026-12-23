@@ -53,7 +53,7 @@ local function world(records)
     if name:find '^scripts%.s3%.music' or name:find '^openmw' then package.loaded[name] = nil end
   end
 
-  local game = { actors = {}, looks = 0, now = 0, position = at(0) }
+  local game = { actors = {}, clock = 0, looks = 0, now = 0, position = at(0) }
   local types = recordStores(records)
   types.NPC.objectIsInstance = function(actor) return actor.isPerson end
   types.Actor.isDead = function(actor) return actor.isDead == true end
@@ -61,6 +61,10 @@ local function world(records)
   package.loaded['openmw.types'] = types
   package.loaded['openmw.nearby'] = { actors = game.actors }
   package.loaded['openmw.core'] = {
+    getRealTime = function()
+      game.clock = game.clock + 0.2
+      return game.clock
+    end,
     getSimulationTime = function() return game.now end,
     l10n = require('support.l10n').l10n,
   }
@@ -399,6 +403,22 @@ local function testMusicFollows()
   require('openmw.self').position = at(3000)
   game.tick(60)
   assertEqual(game.music.track, 'music/explore.mp3', 'and ends behind it')
+
+  -- Nothing is picked while it is quiet, so what is near then has to be known when it no longer is.
+  for frames = 1, 14 do
+    require('openmw.self').position = at(3000)
+    game.tick(60 + frames)
+    assertEqual(game.music.track, 'music/explore.mp3', 'away again')
+
+    local played = #game.music.played
+    require('scripts.s3.music.silenceManager').time = 5
+    game.music.track = nil
+    game.tick(60)
+    assertEqual(#game.music.played, played, 'it is quiet')
+    require('openmw.self').position = at(4500)
+    game.tick(600)
+    assertEqual(game.music.played[played + 1], 'music/azura.mp3', 'the first song after silence')
+  end
 end
 
 ---@return nil
