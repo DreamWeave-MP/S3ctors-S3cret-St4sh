@@ -12,6 +12,16 @@ Metadata is separate from playlist behavior. A Lua playlist file defines what ca
 
 Put a `.yaml` or `.yml` file under the same VFS `Playlists/` directory as the Lua playlist files. S3maphore loads both formats automatically.
 
+A Lua file can also hold the metadata itself, as a comment at its very end. That is what **Share** in the [playlist window](@/s3maphore/docs/getting-started/playlist-editor.md#sharing-a-playlist) writes:
+
+```lua
+--[==[ Names and credits
+playlists:
+  "my-mod/explore":
+    title: "My Mod Explore Music"
+]==]
+```
+
 ## Metadata file format
 
 Metadata is divided into `playlists` and `tracks`:
@@ -54,7 +64,7 @@ playlist.
 `license` is recorded only when the exact license or usage terms are known;
 S3maphore does not infer licenses from a source or artist.
 
-The playlist key is the playlist's `id`. The track key is the track's full VFS path. Both keys are normalized before lookup, so use the same paths and IDs you use in the playlist definition.
+The playlist key is the playlist's `id`. The track key is the track's VFS path, with or without the leading `music/`. Both keys are normalized before lookup, so use the same paths and IDs you use in the playlist definition.
 
 String values are shorthand for a title-only metadata table:
 
@@ -113,7 +123,46 @@ Playlist IDs and track paths are normalized to lowercase, forward-slash paths wi
 
 If multiple YAML files define the same normalized playlist ID or track path, the later-loaded entry replaces the earlier one and S3maphore logs an override message. Keep one metadata owner per key unless an intentional override is part of the mod's design.
 
-Malformed playlist or metadata files abort S3maphore initialization. S3maphore does not continue with a partially loaded music configuration. A metadata table without a string `title` is invalid.
+A metadata file that cannot be read is skipped, with a message on screen and the error in `openmw.log`. What was read before the mistake stays. A metadata table without a string `title` is invalid.
+
+## Sets
+
+A set is a group of playlists that players switch on or off as one, on the **Add-ons** page of S3maphore's window. A `set` at the top of a metadata file puts every playlist the file names into it:
+
+```yaml
+set:
+  id: my-harbor-music
+  title: "Harbor Music"
+  description: "Sea shanties for every harbor on Vvardenfell."
+  needs:
+    - name: "Sea Shanties by Example"
+      link: "https://www.nexusmods.com/morrowind/mods/00000"
+  replaces: [muse-regions]
+
+playlists:
+  "harbors/day": "Harbors by Day"
+  "harbors/night": "Harbors by Night"
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string, required | What the player's choice is saved under. Never change it. |
+| `title` | string, required | What the page calls it. |
+| `description` | string | What it plays and where, in a sentence. |
+| `needs` | list | The mods or folders its music can come from. Any one of them is enough. Each has a `name`, and a `link` that players can copy. |
+| `enabled` | boolean | Whether it is on until the player says otherwise. True if left out. |
+| `group` | string | A heading to list it under, with other sets of the same group. |
+| `replaces` | list of set IDs | The sets it plays instead of when both are on. This only tells the player; priority still decides. |
+
+To put the playlists of another file into the same set, write its ID instead: `set: my-harbor-music`.
+
+A playlist in no set always may play. A playlist in a set that is off is loaded and can be edited, but never plays.
+
+## Changes made in the game
+
+Players can change names and credits in the [playlist window](@/s3maphore/docs/getting-started/playlist-editor.md). The changes are kept in their saved game, take the place of what the YAML files say, and are what the functions below return. The files are not touched. **Share** writes a playlist's metadata as a YAML file.
+
+Each change sends [`S3maphoreMetadataChanged`](@/s3maphore/docs/api/events.md) to the player.
 
 ## Reading metadata from Lua
 
@@ -135,12 +184,13 @@ The registry also provides iterators for tooling and UI:
 | Method | Result |
 | --- | --- |
 | `getPlaylistDisplayName(id)` | Metadata title, or the original ID when no metadata exists. |
+| `getTrackDisplayName(path)` | Metadata title, or the file name without its extension. |
 | `getPlaylistMetadata(id)` | Playlist metadata table, or `nil`. |
 | `getTrackMetadata(path)` | Track metadata table, or `nil`. |
 | `iterPlaylists()` | Iterator over normalized playlist IDs and metadata. |
 | `iterTracks()` | Iterator over normalized VFS paths and metadata. |
 | `loadYamlFile(path)` | Loads or reloads one metadata file. Advanced, loader-facing operation; malformed input raises an error. Ordinary integrations should let S3maphore discover metadata automatically. |
 
-`I.S3maphore.getCurrentTrackInfo()` returns the metadata for the current playlist and track as two values. The track banner appears only when both metadata entries are available and track information is enabled; it does not fall back to the playlist ID or track path. See [I.S3maphore](@/s3maphore/docs/api/interface.md) for the interface method and [Events](@/s3maphore/docs/api/events.md) for track-change notifications.
+`I.S3maphore.getCurrentTrackInfo()` returns the metadata for the current playlist and track as two values. The track banner appears whenever track information is enabled. A playlist or track without metadata is shown by its ID or file name. See [I.S3maphore](@/s3maphore/docs/api/interface.md) for the interface method and [Events](@/s3maphore/docs/api/events.md) for track-change notifications.
 
 Metadata is not a localization file. The registry stores the values supplied by YAML and does not choose translations for them. If a music pack needs localized display text, it must provide that behavior separately rather than assuming metadata keys are passed through OpenMW's l10n system.

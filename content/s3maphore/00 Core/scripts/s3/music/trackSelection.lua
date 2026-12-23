@@ -3,6 +3,7 @@
 
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
+local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
 local musicUtil = require 'scripts.s3.music.util'
 local randomGen = require 'scripts.s3.randomGen'
@@ -10,12 +11,10 @@ local randomGen = require 'scripts.s3.randomGen'
 local error, next, Remove, StrFormat = error, next, table.remove, string.format
 
 --- Maximum depth for recursive fallback resolution.
---- Fallback chains are validated eagerly at startup in core.lua, so the hot path
---- never needs to check registration — just pick one, check active, recurse or return.
 local MAX_FALLBACK_DEPTH = 10
 
 --- Resolve a playlist ID through its fallback chain.
---- Startup validation guarantees all fallback playlist IDs exist in registeredPlaylists.
+--- A fallback playlist that is missing, switched off or empty is passed over.
 ---@param newPlaylist S3maphorePlaylist
 ---@param depth integer? internal recursion depth counter
 local function getPlaylistIdForTrackSelection(newPlaylist, depth)
@@ -43,8 +42,15 @@ local function getPlaylistIdForTrackSelection(newPlaylist, depth)
   local selectedPlaylistId = fallbackData.playlists[selectedPlaylistIndex]
   local selectedPlaylist = MusicManager.registeredPlaylists[selectedPlaylistId]
 
-  -- Skip inactive fallback playlists
-  if not selectedPlaylist.active then return newPlaylist.id end
+  -- An edit can bring back a reference that was dropped at startup.
+  if
+    not selectedPlaylist
+    or not selectedPlaylist.active
+    or next(selectedPlaylist.tracks) == nil
+    or not PlaylistSets.allows(selectedPlaylistId)
+  then
+    return newPlaylist.id
+  end
 
   -- Recurse into nested fallback chains
   local fallback = selectedPlaylist.fallback
@@ -70,12 +76,13 @@ local function selectTrackFromPlaylist(playlistId)
   if not next(playlistOrder) then
     playlistOrder = musicUtil.initTracksOrder(playlist.tracks, playlist.randomize)
 
-    if not playlist.cycleTracks then playlist.deactivateAfterEnd = true end
+    if not playlist.cycleTracks then MusicManager.finishedPlaylists[playlist] = true end
 
     -- If next track for randomized playist will be the same as one we want to play, swap it with random track.
-    if playlist.randomize and #playlistOrder > 1 and playlistOrder[1] == nextTrackIndex then
-      local index = randomGen.range(2, #playlistOrder, true)
-      playlistOrder[1], playlistOrder[index] = playlistOrder[index], playlistOrder[1]
+    local count = #playlistOrder
+    if playlist.randomize and count > 1 and playlistOrder[count] == nextTrackIndex then
+      local index = randomGen.range(1, count - 1, true)
+      playlistOrder[count], playlistOrder[index] = playlistOrder[index], playlistOrder[count]
     end
 
     MusicManager.playlistsTracksOrder[playlist.id] = playlistOrder
@@ -107,8 +114,8 @@ local function switchPlaylist(newPlaylist, playbackParams)
   local resolvedPlaylist = MusicManager.registeredPlaylists[resolvedPlaylistId]
   local nextTrack = selectTrackFromPlaylist(resolvedPlaylistId)
 
-  -- playOneTrack/deactivateAfterEnd still governed by the original playlist's intent
-  if newPlaylist.playOneTrack then newPlaylist.deactivateAfterEnd = true end
+  -- playOneTrack is still governed by the original playlist's intent
+  if newPlaylist.playOneTrack then MusicManager.finishedPlaylists[newPlaylist] = true end
 
   if MusicManager.currentPlaylist and resolvedPlaylist.id == MusicManager.currentPlaylist.id then
     SilenceManager:updateSilenceParams(resolvedPlaylist)

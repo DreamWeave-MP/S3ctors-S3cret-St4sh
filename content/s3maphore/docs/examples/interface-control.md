@@ -21,7 +21,7 @@ local QuestStages = {
 I.S3maphore.registerPlaylist {
     id = 'my-mod/quest-moment',
     priority = PlaylistPriority.Special,
-    tracks = { 'music/my-mod/quest-moment.mp3' },
+    tracks = { 'my-mod/quest-moment.mp3' },
     playOneTrack = true,
     isValidCallback = function(playback)
         return playback.rules.journal(QuestStages)

@@ -4,6 +4,7 @@ local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local appearance = require 'scripts.h3.ui.appearance'
+local chrome = require 'scripts.h3.ui.chrome'
 local image = require 'scripts.h3.components.image'
 
 local Assert, Next, Type = assert, next, type
@@ -19,7 +20,8 @@ local WhiteTexture = UiTexture { path = 'white' }
 local function divider(options)
   options = options or {}
   local orientation = options.orientation or 'horizontal'
-  local thickness = options.thickness or 1
+  local skin = options.textured and appearance.chrome 'frame.thin' or nil
+  local thickness = options.thickness or skin and skin.thickness or 1
   local length = options.length
   Assert(
     orientation == 'horizontal' or orientation == 'vertical',
@@ -30,9 +32,15 @@ local function divider(options)
     Assert(Type(length) == 'number' and length >= 0, 'H3 divider length must be non-negative')
   end
 
-  local props = {
-    color = options.color or appearance.token 'color.chromeBorder',
-  }
+  local props = {}
+  if not skin or skin.tintable then
+    props.color = options.color or appearance.token 'color.chromeBorder'
+  end
+  if skin then
+    props.alpha = appearance.token 'transparency.chrome'
+    props.tileH = orientation == 'horizontal'
+    props.tileV = orientation == 'vertical'
+  end
   if orientation == 'horizontal' then
     props.size = UtilVector2(length or 0, thickness)
     if not length then props.relativeSize = FullWidth end
@@ -48,7 +56,8 @@ local function divider(options)
 
   return image {
     name = options.name,
-    resource = WhiteTexture,
+    resource = skin and chrome.skinPart(skin, orientation == 'horizontal' and 'top' or 'left')
+      or WhiteTexture,
     props = props,
     external = options.external,
     events = options.events,

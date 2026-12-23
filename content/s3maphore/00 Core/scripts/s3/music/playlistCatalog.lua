@@ -9,46 +9,46 @@ local playback = {
   rules = require('scripts.s3.music.playlistRules').rules,
   state = require 'scripts.s3.music.playlistState',
 }
-local ready = false
+local ready, revision = false, 0
 local decks = { Manager.explorePlaylists, Manager.battlePlaylists, Manager.specialPlaylists }
 local copy, equals = Reconciler.copy, Reconciler.equals
+
+---@return nil
+local function changed()
+  revision = revision + 1
+  if not ready then return end
+  for i = 1, #decks do
+    table.sort(decks[i], Manager.priorityThenRegistration)
+  end
+  gameSelf:sendEvent('S3maphoreCatalogChanged', {})
+end
+
 local catalog = Reconciler.new {
   playback = playback,
   prepare = function(p) musicUtil.initMissingPlaylistFields(p, Manager.INTERRUPT) end,
   register = function(p) Manager.registerPlaylist(p) end,
   remove = Manager.unregisterPlaylist,
-  changed = function()
-    if not ready then return end
-    for i = 1, #decks do
-      table.sort(decks[i], Manager.priorityThenRegistration)
-    end
-    gameSelf:sendEvent('S3maphoreCatalogChanged', {})
-  end,
+  changed = changed,
   report = function(message) print('[ S3MAPHORE editor ]: ' .. message) end,
 }
-local finishLoading, save, draft, info, list, documentDiagnostic =
-  catalog.finishLoading,
-  catalog.save,
-  catalog.draft,
-  catalog.info,
-  catalog.list,
-  catalog.documentDiagnostic
+local finishLoading, view = catalog.finishLoading, catalog.view
+---@diagnostic disable-next-line: duplicate-set-field
 function catalog.finishLoading()
   finishLoading()
   ready = true
 end
 
-function catalog.save() return save() end
-
-function catalog.draft(id) return draft(id) end
+---Take note of a change to the playlists that was made elsewhere.
+---@return nil
+function catalog.touch() changed() end
 
 function catalog.copy(value) return copy(value) end
 
 function catalog.equals(a, b) return equals(a, b) end
 
-function catalog.info(id) return info(id) end
-
-function catalog.documentDiagnostic() return documentDiagnostic() end
+---A number that is another one after every change to the playlists.
+---@return integer
+function catalog.revision() return revision end
 
 function catalog.category(priority)
   if priority <= PlaylistPriority.Special then return 'Special' end
@@ -57,7 +57,7 @@ function catalog.category(priority)
 end
 
 function catalog.categoryFor(id)
-  local record = catalog.info(id)
+  local record = view(id)
   if not record then return end
 
   local transient = record.transientPlaylist
@@ -74,7 +74,7 @@ end
 ---@param id string
 ---@return 'Explore'|'Battle'|'Special'|'Missing'|nil
 function catalog.section(id)
-  local record = catalog.info(id)
+  local record = view(id)
   if not record then return end
 
   local entry = record.entry
@@ -84,51 +84,52 @@ function catalog.section(id)
 end
 
 function catalog.canEdit(id)
-  local info = catalog.info(id)
+  local record = view(id)
   return not catalog.documentDiagnostic()
-    and info ~= nil
-    and not info.transient
-    and info.diagnostic == nil
-    and (info.source ~= nil or info.entry ~= nil)
+    and record ~= nil
+    and not record.transient
+    and record.diagnostic == nil
+    and (record.source ~= nil or record.entry ~= nil)
 end
 
-function catalog.canCreate(id) return not catalog.documentDiagnostic() and catalog.info(id) == nil end
+function catalog.canCreate(id) return not catalog.documentDiagnostic() and view(id) == nil end
 
-function catalog.rows(category)
-  local result = {}
-  local records = list()
-  for i = 1, #records do
-    local record = records[i]
-    local source = record.source
-    local entry = record.entry
-    local transient = record.transientPlaylist
-    local rowCategory = catalog.section(record.id)
-    local properties = entry and type(entry) == 'table' and entry.properties
-    local priority = transient and transient.priority
-      or source and source.playlist.priority
-      or type(properties) == 'table' and properties.priority
-    if rowCategory == category then
-      result[#result + 1] = {
-        id = record.id,
-        playlist = transient
-          or source and source.playlist
-          or { id = record.id, priority = priority },
-        selectable = source ~= nil or entry ~= nil or transient ~= nil,
-        editable = catalog.canEdit(record.id),
-        status = catalog.documentDiagnostic() and 'Read-only'
-          or record.diagnostic and 'Unavailable'
-          or rowCategory == 'Missing' and 'Missing'
-          or record.transient and 'Runtime-only'
-          or nil,
-      }
+---Every playlist by the section it is listed in, for reading only. Its status is what a message
+---of the l10n file is named after.
+---@return table<string, S3maphorePlaylistRow[]>
+function catalog.sections()
+  local result = { Explore = {}, Battle = {}, Special = {}, Missing = {} }
+  local ids, readOnly = catalog.ids(), catalog.documentDiagnostic() ~= nil
+
+  for i = 1, #ids do
+    local id = ids[i]
+    local record, section = view(id), catalog.section(id)
+    ---@cast record -nil
+    ---@cast section -nil
+    local source, entry, transient = record.source, record.entry, record.transientPlaylist
+    local playlist = transient or source and source.playlist
+    local properties = type(entry) == 'table' and entry.properties
+    local active = playlist and playlist.active
+    if type(properties) == 'table' and type(properties.active) == 'boolean' then
+      active = properties.active
     end
+    local registered = Manager.registeredPlaylists[id]
+
+    local rows = result[section]
+    rows[#rows + 1] = {
+      id = id,
+      isNew = source == nil,
+      status = readOnly and 'ReadOnly'
+        or record.diagnostic and 'Unavailable'
+        or section == 'Missing' and 'Missing'
+        or record.transient and 'Added'
+        or registered and next(registered.tracks) == nil and 'NoMusic'
+        or active == false and 'Off'
+        or entry and source and 'Edited'
+        or '',
+    }
   end
-  table.sort(result, function(a, b)
-    local aPriority = type(a.playlist.priority) == 'number' and a.playlist.priority or math.huge
-    local bPriority = type(b.playlist.priority) == 'number' and b.playlist.priority or math.huge
-    if aPriority == bPriority then return a.id < b.id end
-    return aPriority < bPriority
-  end)
+
   return result
 end
 return catalog

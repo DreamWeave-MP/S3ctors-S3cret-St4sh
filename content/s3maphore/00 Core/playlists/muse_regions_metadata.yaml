@@ -1,0 +1,20 @@
+set:
+  id: muse-regions
+  group: "MUSE"
+  title: "Regions and caves"
+  description: "Music for each region of Vvardenfell, for Solstheim, and for caves."
+  needs:
+    - name: "Morrow Winds"
+      link: "https://www.nexusmods.com/morrowind/mods/51734"
+    - name: "the CaptainCreepy Music Pack"
+      link: "https://www.nexusmods.com/morrowind/mods/51769"
+
+playlists:
+  "ms/region/ashlands pack": "Ashlands Region"
+  "ms/region/ascadian isles region": "Ascadian Isles Region"
+  "ms/region/azura's coast region": "Azura's Coast Region"
+  "ms/region/bitter coast region": "Bitter Coast Region"
+  "ms/region/grazelands region": "Grazelands Region"
+  "ms/region/red mountain region": "Red Mountain Region"
+  "ms/region/sheogorad region": "Sheogorad Region"
+  "ms/region/west gash region": "West Gash Region"

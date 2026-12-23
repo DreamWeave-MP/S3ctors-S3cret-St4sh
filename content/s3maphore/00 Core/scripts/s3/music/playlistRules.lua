@@ -591,6 +591,20 @@ function PlaylistRules.combatTargetMatch(validTargetPatterns)
   return result
 end
 
+local toldFlexTagMissing = false
+
+---Whether FlexTag is there to ask. The log is told once if it is not.
+---@return boolean
+local function hasFlexTag()
+  if Interfaces.FlexTagL then return true end
+
+  if not toldFlexTagMissing then
+    toldFlexTagMissing = true
+    print '[ S3MAPHORE ]: FlexTag is not installed, so no rule about tags ever matches.'
+  end
+  return false
+end
+
 --- Returns true if any current combat target has a recordId with any of the given FlexTags.
 --- Iterates PlaylistState.combatTargets once, checking objectHasTag per target.
 ---
@@ -600,10 +614,7 @@ end
 ---@param tagTable string[]
 ---@return boolean
 function PlaylistRules.combatTargetTagged(tagTable)
-  if not Interfaces.FlexTagL then
-    print '[ S3MAPHORE ]: FlexTag not installed — combatTargetTagged returning false'
-    return false
-  end
+  if not hasFlexTag() then return false end
 
   local currentCombatTargetsCache = ensureCombatCache()
   if currentCombatTargetsCache then
@@ -716,10 +727,7 @@ end
 ---@param tagTable string[]
 ---@return boolean
 function PlaylistRules.cellHasTag(tagTable)
-  if not Interfaces.FlexTagL then
-    print '[ S3MAPHORE ]: FlexTag not installed — cellHasTag returning false'
-    return false
-  end
+  if not hasFlexTag() then return false end
 
   local cellName = PlaylistState.cellName
   local cellCache = ensureCellCache(cellName)
@@ -742,10 +750,7 @@ end
 ---@param tagTable string[]
 ---@return boolean
 function PlaylistRules.cellContainsTagged(tagTable)
-  if not Interfaces.FlexTagL then
-    print '[ S3MAPHORE ]: FlexTag not installed — cellContainsTagged returning false'
-    return false
-  end
+  if not hasFlexTag() then return false end
 
   local cellName = PlaylistState.cellName
   local cellCache = ensureCellCache(cellName)
@@ -776,10 +781,7 @@ end
 ---@param tagTable string[]
 ---@return boolean
 function PlaylistRules.contentTag(tagTable)
-  if not Interfaces.FlexTagL then
-    print '[ S3MAPHORE ]: FlexTag not installed — contentTag returning false'
-    return false
-  end
+  if not hasFlexTag() then return false end
 
   local cellName = PlaylistState.cellName
   local cellCache = ensureCellCache(cellName)
@@ -831,11 +833,14 @@ end
 --- Example usage:
 ---
 --- playlistRules.timeOfDay(8, 12)
+---
+--- A minHour after the maxHour goes past midnight: 20 and 6 are the night.
 ---@param minHour integer
 ---@param maxHour integer
 ---@return boolean
 function PlaylistRules.timeOfDay(minHour, maxHour)
   local gameHour = Floor(GetGameTime() / 3600) % 24
+  if minHour > maxHour then return gameHour >= minHour or gameHour < maxHour end
   return gameHour < maxHour and gameHour >= minHour
 end
 
@@ -871,21 +876,12 @@ function PlaylistRules.exteriorGrid(gridRules)
   local currentGrid = PlaylistState.currentGrid
   if not currentGrid then return false end
 
-  local exteriorGridCache = S3maphoreGlobalCache[PlaylistState.cellId]
-  if exteriorGridCache ~= nil then return exteriorGridCache end
-
-  local result = false
   for i = 1, #gridRules do
     local gridRule = gridRules[i]
-    if gridRule.x == currentGrid.x and gridRule.y == currentGrid.y then
-      result = true
-      break
-    end
+    if gridRule.x == currentGrid.x and gridRule.y == currentGrid.y then return true end
   end
 
-  S3maphoreGlobalCache[PlaylistState.cellId] = result
-
-  return result
+  return false
 end
 
 local S3maphoreJournalCache = {}

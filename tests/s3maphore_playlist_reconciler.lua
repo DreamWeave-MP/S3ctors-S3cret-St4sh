@@ -235,4 +235,15 @@ loadCoreData {
 catalog.registerSource(sourcePlaylist 'mod/a', 'mod.lua')
 assert(registered['mod/a'].active == true, 'legacy ID-only activation state was resurrected')
 
+-- Clearing a fade a playlist file sets leaves it to the player's setting.
+local fading = sourcePlaylist 'mod/fades'
+fading.fadeOut = 3
+catalog.registerSource(fading, 'mod.lua')
+local cleared = catalog.draft 'mod/fades'
+cleared.properties.fadeOut = nil
+catalog.commit('mod/fades', catalog.delta('mod/fades', cleared))
+assert(registered['mod/fades'].fadeOut == nil, 'a cleared fade came back')
+assert(catalog.draft('mod/fades').properties.fadeOut == nil, 'and so did its field')
+assert(catalog.delta('mod/fades', catalog.draft 'mod/fades').properties.fadeOut == false)
+
 print 'S3maphore playlist reconciler torture tests passed'

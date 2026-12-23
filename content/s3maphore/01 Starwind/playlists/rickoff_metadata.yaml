@@ -1,0 +1,19 @@
+set:
+  id: rickoff
+  title: "Rickoff"
+  description: "Six songs by Rickoff for Starwind, for the Outer Rim and Club Arkngthand. The music is included."
+  needs:
+    - name: "Starwind"
+      link: "https://www.nexusmods.com/morrowind/mods/48909"
+
+playlists:
+  "Rickoff/The Outer Rim": { title: "Rickoff - The Outer Rim", artist: "Rickoff" }
+  "Rickoff/Club Arkngthand": { title: "Rickoff - Club Arkngthand", artist: "Rickoff" }
+
+tracks:
+  "music/rickoff/club arkngthand/decimator.mp3": { title: "DECIMATOR", artist: "Rickoff" }
+  "music/rickoff/club arkngthand/futurdawa.mp3": { title: "FUTURDAWA", artist: "Rickoff" }
+  "music/rickoff/club arkngthand/trigonometrie.mp3": { title: "TRIGONOMETRIE", artist: "Rickoff" }
+  "music/rickoff/the outer rim/city 2964.mp3": { title: "CITY 2964", artist: "Rickoff" }
+  "music/rickoff/the outer rim/time switch.mp3": { title: "TIME SWITCH", artist: "Rickoff" }
+  "music/rickoff/the outer rim/walk_in_space.mp3": { title: "Walk in Space", artist: "Rickoff" }

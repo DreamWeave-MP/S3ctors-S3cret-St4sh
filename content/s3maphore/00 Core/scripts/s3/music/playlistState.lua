@@ -8,6 +8,7 @@ local gameSelf = require 'openmw.self'
 local PlaylistState = {
   cellHasWater = false,
   cellIsExterior = false,
+  cellIsWilderness = false,
   cellName = '',
   normalizedHealth = 1.0,
   normalizedMagicka = 1.0,
@@ -73,6 +74,7 @@ function PlaylistState.updateCellMetadata()
   PlaylistState.cellHasWater = thisCell.hasWater
   PlaylistState.cellWaterLevel = thisCell.waterLevel
   PlaylistState.cellIsExterior = thisCell.isExterior or HasTag(thisCell, 'QuasiExterior')
+  PlaylistState.cellIsWilderness = thisCell.isExterior and not shouldUseName
   PlaylistState.cellName = StrLower(shouldUseName and thisCell.name or thisCell.id)
   PlaylistState.cellId = thisCell.id
 

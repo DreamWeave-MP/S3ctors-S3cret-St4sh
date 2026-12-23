@@ -1,14 +1,20 @@
+---@module 'doc.s3maphoreTypes'
 ---@omw-context player
+
+---A playlist as a file for someone else, which their playlist window can read and change too.
+
 local Conditions = require 'scripts.s3.music.playlistConditions'
 local Reconciler = require 'scripts.s3.music.playlistReconciler'
-local fields = {
+
+local MathHuge, StrFormat, TableConcat = math.huge, string.format, table.concat
+
+local Fields = {
   'id',
   'priority',
   'active',
   'randomize',
   'cycleTracks',
   'playOneTrack',
-  'deactivateAfterEnd',
   'interruptMode',
   'fadeOut',
   'tracks',
@@ -16,41 +22,42 @@ local fields = {
   'silenceBetweenTracks',
   'exclusions',
 }
+
+---@param id string
+---@param entry S3maphorePlaylistEditorWorking
+---@param source? { playlist: S3maphorePlaylist }
+---@return string lua
 return function(id, entry, source)
   Reconciler.validateEntry(id, entry)
-  assert(
-    entry.condition,
-    'Replace its own Lua condition before exporting.'
-  )
   local playlist = source and Reconciler.copy(source.playlist) or { id = id }
-  for k, v in pairs(entry.properties) do
-    playlist[k] = v
+  for index = 1, #Reconciler.properties do
+    local key = Reconciler.properties[index]
+    playlist[key] = entry.properties[key]
   end
-  local declarations, callback = Conditions.emit(Conditions.deserialize(entry.condition))
+
   local lines = {
-    '-- S3maphore playlist module: place under Playlists/ in an OpenMW data directory.',
-    declarations,
+    '-- S3maphore playlist: paste it under New playlist, or put it in a Playlists folder.',
     'return {',
     '  {',
   }
-  for i = 1, #fields do
-    local key = fields[i]
+  for index = 1, #Fields do
+    local key = Fields[index]
     local value = playlist[key]
-    if value ~= nil then
-      if key == 'tracks' then
-        lines[#lines + 1] = '    tracks = {'
-        for i = 1, #value do
-          lines[#lines + 1] = '      ' .. Conditions.literal(value[i]) .. ','
-        end
-        lines[#lines + 1] = '    },'
-      else
-        local rendered = value == math.huge and 'math.huge' or Conditions.literal(value)
-        lines[#lines + 1] = '    ' .. key .. ' = ' .. rendered .. ','
+    if key == 'tracks' and value then
+      lines[#lines + 1] = '    tracks = {'
+      for position = 1, #value do
+        lines[#lines + 1] = StrFormat('      %s,', Conditions.literal(value[position]))
       end
+      lines[#lines + 1] = '    },'
+    elseif value ~= nil then
+      local rendered = value == MathHuge and 'math.huge' or Conditions.literal(value)
+      lines[#lines + 1] = StrFormat('    %s = %s,', key, rendered)
     end
   end
-  lines[#lines + 1] = '    isValidCallback = ' .. callback:gsub('\n', '\n    ') .. ','
+
+  local condition = Conditions.source(Conditions.deserialize(entry.condition), '    ')
+  lines[#lines + 1] = StrFormat('    condition = %s,', condition)
   lines[#lines + 1] = '  },'
   lines[#lines + 1] = '}'
-  return table.concat(lines, '\n')
+  return TableConcat(lines, '\n')
 end

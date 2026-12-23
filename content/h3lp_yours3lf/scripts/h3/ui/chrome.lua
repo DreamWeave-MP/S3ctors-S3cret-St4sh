@@ -680,6 +680,7 @@ return {
   frame = frameLayout,
   backgroundChildren = backgroundChildren,
   frameChildren = frameChildren,
+  skinPart = skinPart,
   cacheKey = cacheKey,
   nineSlice = nineSliceLayout,
   applyCompatibleSkin = applyCompatibleSkin,

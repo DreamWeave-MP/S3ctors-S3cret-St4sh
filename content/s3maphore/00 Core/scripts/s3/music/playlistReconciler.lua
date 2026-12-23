@@ -23,9 +23,10 @@ PlaylistReconciler.properties = {
   'randomize',
   'cycleTracks',
   'playOneTrack',
-  'deactivateAfterEnd',
   'interruptMode',
   'fadeOut',
+  'silenceBetweenTracks',
+  'fallback',
   'tracks',
 }
 
@@ -33,6 +34,9 @@ local propertySet = {}
 for i = 1, #PlaylistReconciler.properties do
   propertySet[PlaylistReconciler.properties[i]] = true
 end
+
+-- What a playlist file may set, and an edit may leave out again. False stands for that.
+local Clearable = { 'fadeOut', 'silenceBetweenTracks', 'fallback' }
 
 local function finite(n) return type(n) == 'number' and n == n and math.abs(n) ~= math.huge end
 
@@ -59,6 +63,25 @@ end
 
 PlaylistReconciler.equals = equal
 
+local function validateSilence(silence)
+  assert(type(silence) == 'table', 'Silence must be a table')
+  local least, most, chance = silence.min or 0, silence.max or 30, silence.chance or 1
+  assert(finite(least) and finite(most) and least >= 0 and most >= least, 'Invalid silence range')
+  assert(finite(chance) and chance >= 0 and chance <= 1, 'Silence chance must be from 0 to 1')
+end
+
+local function validateFallback(fallback)
+  assert(type(fallback) == 'table', 'Fallback must be a table')
+  local chance = fallback.playlistChance or 0.5
+  assert(finite(chance) and chance >= 0 and chance <= 1, 'Fallback chance must be from 0 to 1')
+  for _, key in ipairs { 'playlists', 'tracks' } do
+    assert(fallback[key] == nil or type(fallback[key]) == 'table', 'Fallback must list ' .. key)
+    for _, value in ipairs(fallback[key] or {}) do
+      assert(type(value) == 'string' and value ~= '', 'Invalid name in fallback ' .. key)
+    end
+  end
+end
+
 local function validateProperties(p)
   assert(type(p) == 'table', 'Playlist properties must be a table')
   for k, v in pairs(p) do
@@ -78,7 +101,12 @@ local function validateProperties(p)
     elseif k == 'priority' then
       assert((finite(v) and v <= 1000) or v == math.huge, 'Priority must be <= 1000, or Never')
     elseif k == 'fadeOut' then
-      assert(finite(v) and v >= 0, 'Fade out must be finite and nonnegative')
+      -- False leaves out what the playlist file sets.
+      assert(v == false or finite(v) and v >= 0, 'Fade out must be finite and nonnegative')
+    elseif k == 'silenceBetweenTracks' then
+      if v ~= false then validateSilence(v) end
+    elseif k == 'fallback' then
+      if v ~= false then validateFallback(v) end
     elseif k == 'interruptMode' then
       assert(v == 0 or v == 1 or v == 2 or v == 3, 'Invalid interrupt mode')
     else
@@ -106,9 +134,13 @@ local function validateEntry(id, entry)
     assert(entry.source == nil, 'User playlist cannot have external source')
   end
   validateProperties(entry.properties)
-  if entry.condition ~= nil then PlaylistConditions.deserialize(entry.condition) end
+  local condition = entry.condition ~= nil and PlaylistConditions.deserialize(entry.condition)
   if entry.kind == 'user' then
-    assert(entry.condition ~= nil, 'User playlist requires a condition')
+    assert(condition, 'User playlist requires a condition')
+    assert(
+      not PlaylistConditions.usesOwn(condition),
+      'User playlist has no playlist file to take a condition from'
+    )
     assert(
       entry.properties.priority ~= nil and entry.properties.tracks ~= nil,
       'User playlist requires priority and tracks'
@@ -117,6 +149,9 @@ local function validateEntry(id, entry)
 end
 
 PlaylistReconciler.validateEntry = validateEntry
+
+-- What a playlist file with a callback of its own is taken to say.
+local OwnCondition = PlaylistConditions.serialize(PlaylistConditions.own())
 
 function PlaylistReconciler.new(adapter)
   local sources, entries, diagnostics, transients = {}, {}, {}, {}
@@ -141,6 +176,9 @@ function PlaylistReconciler.new(adapter)
     for k, v in pairs(entry.properties) do
       playlist[k] = copy(v)
     end
+    for i = 1, #Clearable do
+      if playlist[Clearable[i]] == false then playlist[Clearable[i]] = nil end
+    end
     if source then
       assert(
         deck(playlist.priority) == deck(source.playlist.priority),
@@ -151,7 +189,8 @@ function PlaylistReconciler.new(adapter)
       playlist.isValidCallback = PlaylistConditions.compile(
         PlaylistConditions.deserialize(entry.condition),
         adapter.playback,
-        adapter.loadCode
+        adapter.loadCode,
+        source and source.playlist.isValidCallback
       )
     end
     if adapter.prepare then adapter.prepare(playlist) end
@@ -193,13 +232,50 @@ function PlaylistReconciler.new(adapter)
     end
   end
 
+  ---Turn the condition a playlist declares into the callback that playback asks.
+  ---@return S3maphoreStoredCondition condition What the editor shows for it.
+  local function adoptCondition(playlist)
+    if playlist.condition == nil then return OwnCondition end
+    assert(
+      playlist.isValidCallback == nil,
+      'A playlist can have a condition or an isValidCallback, but not both'
+    )
+    local root = PlaylistConditions.validate(playlist.condition)
+    assert(not PlaylistConditions.usesOwn(root), 'A condition cannot refer to itself')
+    playlist.isValidCallback = PlaylistConditions.compile(root, adapter.playback, adapter.loadCode)
+    playlist.condition = nil
+    return PlaylistConditions.serialize(root)
+  end
+
+  ---What a playlist file says, as a playlist of the player's own.
+  ---@param playlist S3maphorePlaylist
+  ---@return S3maphorePlaylistEditorWorking
+  function reconciler.adopt(playlist)
+    local source = copy(playlist)
+    local condition = adoptCondition(source)
+    if adapter.prepare then adapter.prepare(source) end
+    local working = { kind = 'user', properties = {}, condition = condition }
+    for i = 1, #PlaylistReconciler.properties do
+      local key = PlaylistReconciler.properties[i]
+      working.properties[key] = source[key]
+    end
+    validateProperties(working.properties)
+    return working
+  end
+
   function reconciler.registerSource(playlist, owner)
     assert(type(owner) == 'string' and owner ~= '', 'Source owner required')
     assert(playlist.id ~= 'Special', 'Special is reserved for runtime playback')
     local source = copy(playlist)
+    local condition = adoptCondition(source)
     if adapter.prepare then adapter.prepare(source) end
-    sources[source.id] = { owner = owner, playlist = source }
-    reconciler.reconcile(source.id)
+    local previous = sources[source.id]
+    sources[source.id] = { condition = condition, owner = owner, playlist = source }
+    local ok, failure = pcall(reconciler.reconcile, source.id)
+    if not ok then
+      sources[source.id] = previous
+      error(failure, 0)
+    end
   end
 
   function reconciler.removeSource(id)
@@ -208,8 +284,10 @@ function PlaylistReconciler.new(adapter)
   end
 
   function reconciler.registerTransient(playlist)
-    transients[playlist.id] = copy(playlist)
-    publish(copy(playlist))
+    local transient = copy(playlist)
+    adoptCondition(transient)
+    transients[playlist.id] = transient
+    publish(copy(transient))
   end
 
   function reconciler.load(document)
@@ -237,7 +315,8 @@ function PlaylistReconciler.new(adapter)
   function reconciler.finishLoading()
     local ids = {}
     for id in pairs(entries) do
-      if type(id) == 'string' then ids[#ids + 1] = id end
+      -- Registering a source already reconciled its entry.
+      if type(id) == 'string' and not sources[id] then ids[#ids + 1] = id end
     end
     table.sort(ids)
     for i = 1, #ids do
@@ -319,7 +398,7 @@ function PlaylistReconciler.new(adapter)
       kind = source and 'override' or 'user',
       source = source and source.owner,
       properties = properties,
-      condition = entry and copy(entry.condition),
+      condition = copy(entry and entry.condition or source and source.condition),
     }
   end
 
@@ -330,6 +409,13 @@ function PlaylistReconciler.new(adapter)
       for k, v in pairs(result.properties) do
         if equal(v, source.playlist[k]) then result.properties[k] = nil end
       end
+      for i = 1, #Clearable do
+        local key = Clearable[i]
+        if draft.properties[key] == nil and source.playlist[key] ~= nil then
+          result.properties[key] = false
+        end
+      end
+      if equal(result.condition, source.condition) then result.condition = nil end
       if next(result.properties) == nil and result.condition == nil then return end
     end
     return result
@@ -356,7 +442,21 @@ function PlaylistReconciler.new(adapter)
     }
   end
 
-  function reconciler.list()
+  ---What `info` gives, without copying any of it. For reading only.
+  function reconciler.view(id)
+    local source, entry, transient = sources[id], entries[id], transients[id]
+    if not source and not entry and not transient then return end
+    return {
+      id = id,
+      source = source,
+      entry = entry,
+      diagnostic = diagnostics[id],
+      transient = transient ~= nil,
+      transientPlaylist = transient,
+    }
+  end
+
+  function reconciler.ids()
     local ids, seen = {}, {}
     for id in pairs(sources) do
       ids[#ids + 1], seen[id] = id, true
@@ -372,11 +472,7 @@ function PlaylistReconciler.new(adapter)
       end
     end
     table.sort(ids)
-    local result = {}
-    for i = 1, #ids do
-      result[i] = reconciler.info(ids[i])
-    end
-    return result
+    return ids
   end
   return reconciler
 end

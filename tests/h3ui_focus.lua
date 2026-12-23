@@ -195,9 +195,15 @@ local function newWorld()
   end
 
   -- A surface over a root that can be swapped, as an Element's layout is on a redraw.
-  function world.surface(root, onCancel)
+  function world.surface(root, onCancel, onIntent, onPress, onFocus)
     local holder = { root = root }
-    local surface = world.manager.surface(function() return holder.root end, onCancel)
+    local surface = world.manager.surface(
+      function() return holder.root end,
+      onCancel,
+      onIntent,
+      onPress,
+      onFocus
+    )
     world.manager.open(surface)
     return surface, holder
   end
@@ -545,6 +551,19 @@ local function testActivateAndCancel()
   local guarded = world.surface(world.column { greedy }, function() cancelled = cancelled + 1 end)
   world.go(guarded, 'down', 'cancel')
   assertEqual(cancelled, 2, 'a control that uses Cancel keeps it from the surface')
+
+  -- Use and Remove go the same way, to a handler of their own.
+  assertEqual(world.go(plain, 'use'), false, 'a surface without onIntent leaves Use unused')
+  local heard, eager = {}, world.button 'eager'
+  intents.set(eager, function(intent) return intent == 'use' end)
+  local listening = world.surface(world.column { eager }, nil, function(intent)
+    heard[#heard + 1] = intent
+    return intent == 'remove'
+  end)
+  assertEqual(world.go(listening, 'use'), false, 'the surface says whether it used one')
+  assertEqual(world.go(listening, 'remove'), true, 'and is asked with nothing focused')
+  world.go(listening, 'down', 'use')
+  assertEqual(#heard, 2, 'a control that uses Use keeps it from the surface')
 end
 
 local function testControlsUseTheirOwnIntents()
@@ -677,6 +696,43 @@ local function listOf(world, count, extra)
     end
   end
   return world.build('list', args)
+end
+
+local function testTheTopSurfaceMayTakeAPress()
+  local world = newWorld()
+  local taking, seen = false, nil
+  local function onPress(device, button)
+    seen = string.format('%s %d', device, button)
+    return taking
+  end
+  assertEqual(world.manager.press('keyboard', 5), false, 'nothing is open')
+
+  world.surface(world.column { world.button 'under' }, nil, nil, onPress)
+  assertEqual(world.manager.press('keyboard', 5), false, 'a press it leaves goes on')
+  assertEqual(seen, 'keyboard 5', 'and it was offered')
+  taking = true
+  assertEqual(world.manager.press('controller', 7), true, 'one it takes does not')
+
+  local cover = world.surface(world.column { world.button 'over' })
+  assertEqual(world.manager.press('keyboard', 5), false, 'one beneath another is not asked')
+  world.manager.close(cover)
+  assertEqual(world.manager.press('keyboard', 5), true, 'until it is on top again')
+end
+
+local function testASurfaceHearsWhereFocusIs()
+  local world = newWorld()
+  local seen = {}
+  local surface = world.surface(
+    world.column { world.button 'a', world.button 'b' },
+    nil,
+    nil,
+    nil,
+    function(layout) seen[#seen + 1] = layout and layout.name or 'none' end
+  )
+  world.go(surface, 'down', 'down')
+  world.manager.refresh(surface)
+  world.manager.focus(surface, nil)
+  assertEqual(table.concat(seen, ' '), 'a b none', 'each change once, and nothing in between')
 end
 
 local function testFocusWalksAListBuiltOnDemand()
@@ -882,6 +938,8 @@ testFocusSurvivesReplacedContent()
 testActivateAndCancel()
 testControlsUseTheirOwnIntents()
 testTheTopSurfaceReceivesIntents()
+testTheTopSurfaceMayTakeAPress()
+testASurfaceHearsWhereFocusIs()
 testFocusWalksAListBuiltOnDemand()
 testTheWheelCanTakeTheFocusedRowAway()
 testAStaticScrollingListScrollsToo()

@@ -8,8 +8,37 @@ local root = source:match '^@(.+)/tests/s3maphore_playlist_editor_session%.lua$'
 package.path = table.concat({
   StrFormat('%s/content/s3maphore/00 Core/?.lua', root),
   StrFormat('%s/content/s3maphore/00 Core/?/init.lua', root),
+  StrFormat('%s/tests/?.lua', root),
   package.path,
 }, ';')
+
+local decodeYaml = require('support.yaml').decode
+
+---@param code string
+---@param environment table
+---@return function
+local function loadCode(code, environment)
+  local chunk = assert(loadstring(code))
+  setfenv(chunk, environment)
+  return chunk
+end
+
+package.loaded['openmw.core'] = { l10n = require('support.l10n').l10n }
+package.loaded['openmw.util'] = { loadCode = loadCode }
+package.loaded['openmw.markup'] = {
+  decodeYaml = decodeYaml,
+  loadYaml = function()
+    return {
+      playlists = { ['mod/a'] = { artist = 'Someone', title = 'A' } },
+      tracks = { ['a.mp3'] = { artist = 'Someone', title = 'Song', year = 2002 } },
+    }
+  end,
+}
+package.loaded['scripts.s3.music.util'] = {
+  debugLog = function() end,
+  makeReadOnly = function(value) return value end,
+  trackPath = function(path) return path:find '^music/' and path or 'music/' .. path end,
+}
 
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local Reconciler = require 'scripts.s3.music.playlistReconciler'
@@ -21,11 +50,7 @@ local registered, refuse = {}, nil
 local function newCatalog()
   local catalog = Reconciler.new {
     playback = { state = {}, rules = {} },
-    loadCode = function(code, environment)
-      local chunk = assert(loadstring(code))
-      setfenv(chunk, environment)
-      return chunk
-    end,
+    loadCode = loadCode,
     prepare = function(playlist)
       playlist.interruptMode = playlist.interruptMode or 0
       if playlist.active == nil then playlist.active = true end
@@ -63,12 +88,25 @@ end
 
 local catalog = newCatalog()
 catalog.registerSource(sourcePlaylist 'mod/a', 'mod.lua')
-local session = newSession(catalog)
+package.loaded['scripts.s3.normalizePath'] = string.lower
+package.loaded['openmw.self'] = { sendEvent = function() end }
+local Registry = require 'scripts.s3.music.musicMetadata'
+local session = newSession(catalog, Registry)
 
 -- A playlist from a file: edit, save, revert.
 session.open 'mod/a'
 assert(not session.dirty() and not session.canRevert(), 'an untouched playlist has edits')
-assert(session.condition() == nil, 'a Lua condition was shown as editable')
+assert(session.condition().kind == 'own', 'a callback is one rule that cannot be opened')
+assert(not session.conditionDiffers(), 'an untouched playlist has other rules')
+assert(select(2, session.export()):find 'own file', 'a callback cannot be shared')
+
+-- Rules go around what the file decides, which still has its say.
+session.setCondition(PlaylistConditions.not_(session.condition()))
+assert(session.conditionDiffers() and session.save())
+assert(registered['mod/a'].isValidCallback() == true, 'the playlist\'s own check was not asked')
+session.restoreCondition()
+assert(session.save() and catalog.entry 'mod/a' == nil, 'its own rules left an edit behind')
+
 session.working.properties.active = false
 assert(session.dirty() and session.canRevert(), 'a change was not noticed')
 assert(session.save())
@@ -89,12 +127,65 @@ assert(session.dirty() and not saved and problem == 'Enter a number.', 'an inval
 session.setInvalid('priority', nil)
 assert(not session.dirty(), 'a corrected field still counts')
 
-assert(session.parsePriority '800' == 800)
-assert(select(2, session.parsePriority 'high'), 'priority that is not a number')
-assert(select(2, session.parsePriority '1001'), 'priority over the limit')
-assert(select(2, session.parsePriority '100'), 'priority in another category')
-assert(session.parsePriority ' Never ' == math.huge, 'the Never priority')
-assert(select(2, session.parseFadeOut '-1') and session.parseFadeOut '1.5' == 1.5)
+assert(session.lockedCategory() == 'Explore', 'a playlist file\'s edits may change its category')
+assert(select(2, session.parseSeconds '-1') and session.parseSeconds '1.5' == 1.5)
+assert(session.parseSeconds '' == nil and select(2, session.parseSeconds '') == nil)
+
+-- Names and credits: a playlist's own, and those of its songs.
+Registry.loadYamlFile 'playlists/a.yaml'
+session.open 'mod/a'
+assert(session.details.playlist.title == 'A' and not session.dirty(), 'details are there to edit')
+session.details.playlist.artist = nil
+session.details.playlist.description = 'For "a"\nand b'
+session.song('music/a.mp3').title = 'Another'
+assert(session.dirty() and session.songDiffers 'music/a.mp3', 'details count as edits')
+registered['mod/a'] = nil
+assert(session.save())
+assert(registered['mod/a'] == nil, 'a new name does not register the playlist again')
+assert(Registry.getPlaylistMetadata('mod/a').artist == nil, 'a cleared field stays cleared')
+assert(Registry.getTrackDisplayName 'music/a.mp3' == 'Another')
+assert(Registry.getTrackMetadata('music/a.mp3').year == 2002, 'what was not edited is as it was')
+
+session.setCondition(PlaylistConditions.all {})
+local yaml = session.export()
+session.restoreCondition()
+assert(yaml:find('description: "For \\"a\\"\\nand b"', 1, true), 'text is quoted')
+assert(
+  yaml:find('"music/a.mp3":\n    title: "Another"\n    artist: "Someone"\n    year: 2002', 1, true)
+)
+
+-- They are kept by the saved game, and nothing else in it is.
+local kept = Registry.save()
+kept = Reconciler.copy(kept)
+kept.tracks['music/b.mp3'] = { nonsense = 'x', title = 5 }
+session.restoreSong 'music/a.mp3'
+assert(session.save() and not Registry.isEdited('tracks', 'music/a.mp3'), 'a song goes back')
+assert(session.canRevert() and session.revert() == nil)
+assert(session.details.playlist.artist == 'Someone', 'and so does the playlist')
+Registry.load(kept)
+assert(Registry.getTrackDisplayName 'music/a.mp3' == 'Another')
+assert(Registry.getTrackMetadata 'music/b.mp3' == nil)
+session.open 'mod/a'
+session.revert()
+
+-- Silence and borrowing can be taken out of what a file says, and put back.
+local quiet = sourcePlaylist 'mod/quiet'
+quiet.silenceBetweenTracks = { min = 1, max = 2 }
+quiet.fallback = { playlists = { 'mod/a' }, playlistChance = 0.2 }
+catalog.registerSource(quiet, 'mod.lua')
+session.open 'mod/quiet'
+session.working.properties.silenceBetweenTracks = nil
+session.working.properties.fallback.playlists[2] = 'mod/b'
+assert(session.save())
+assert(registered['mod/quiet'].silenceBetweenTracks == nil, 'silence was not cleared')
+assert(#registered['mod/quiet'].fallback.playlists == 2)
+session.setCondition(PlaylistConditions.all {})
+assert(not session.export():find('silenceBetweenTracks', 1, true), 'Share has what was cleared')
+session.working.properties.silenceBetweenTracks = { min = 5, max = 1 }
+assert(not session.save(), 'a range the wrong way round was saved')
+session.revert()
+assert(registered['mod/quiet'].silenceBetweenTracks.max == 2)
+session.open 'mod/a'
 
 -- A new playlist: names, saving, deleting.
 assert(session.idProblem '' and session.idProblem 'Special' and session.idProblem 'mod/a')
@@ -102,15 +193,74 @@ assert(session.create('mod/a', 'Explore'), 'a name in use was accepted')
 assert(session.id == 'mod/a', 'a refused name closed the open playlist')
 assert(session.create('mine', 'Battle') == nil)
 assert(session.dirty() and session.revertDeletes(), 'a new playlist is unsaved')
-assert(session.working.properties.priority == 190)
+assert(session.working.properties.priority < 190, 'a new playlist loses to an installed one')
 session.discard()
 assert(session.id == nil and catalog.info 'mine' == nil, 'discarding kept a new playlist')
 
-assert(session.create('mine', 'Explore') == nil)
+assert(session.create('mine', 'Explore', nil, 'For me') == nil)
+assert(
+  session.details.playlist.description == 'For me' and session.details.playlist.title == 'mine'
+)
 session.setCondition(PlaylistConditions.state('isInCombat', 'eq', true))
 assert(session.save() and registered.mine, 'a new playlist was not registered')
-assert(session.parsePriority '100' == 100, 'a playlist of the player\'s own may change category')
+assert(session.lockedCategory() == nil, 'a playlist of the player\'s own may change category')
 assert(session.export():find('isInCombat', 1, true), 'export')
+
+-- What was shared opens as the same playlist for someone who does not have it.
+session.working.properties.tracks = { 'music/A.mp3', 'music/odd #1 ]==].mp3' }
+session.details.playlist.title = 'Mine ]==] #1'
+session.song('music/odd #1 ]==].mp3').artist = 'Someone "else"'
+assert(session.save())
+local shared = session.export()
+assert(shared, 'the playlist can be shared')
+assert(not shared:find '#', 'a text field would take that for a color')
+local savedMine = catalog.entry 'mine'
+session.revert()
+Registry.setDetails('tracks', 'music/odd #1 ]==].mp3', {})
+assert(session.paste(shared) == nil, 'and pasted')
+assert(session.id == 'mine' and session.dirty(), 'it is open, and not saved')
+assert(catalog.equals(session.working, savedMine), 'it is the same playlist')
+assert(session.details.playlist.title == 'Mine ]==] #1', 'its name came along')
+assert(session.details.playlist.description == 'For me')
+assert(session.song('music/odd #1 ]==].mp3').artist == 'Someone "else"', 'so did its credits')
+assert(session.save() and registered.mine)
+
+-- Another one of that name is not replaced.
+assert(session.paste((shared:gsub('\n', '\r\n'))) == nil, 'other line endings are fine')
+assert(session.id == 'mine 2' and session.details.playlist.title == 'Mine ]==] #1 2')
+session.discard()
+
+-- Changes to an installed playlist are changes to it here too.
+session.open 'mod/a'
+session.working.properties.randomize = true
+session.setCondition(PlaylistConditions.state('isInCombat', 'eq', true))
+local changes = session.export()
+session.discard()
+assert(session.paste(changes) == nil)
+assert(session.id == 'mod/a' and session.working.kind == 'override' and session.dirty())
+assert(session.working.properties.randomize and session.condition().id == 'isInCombat')
+session.discard()
+assert(not session.dirty(), 'nothing counts until it is saved')
+
+-- Anything else is turned down, and gets nowhere near the game.
+for _, text in ipairs {
+  '',
+  'hello',
+  'return 5',
+  'return {}',
+  'return { { id = "x" } }',
+  'return { { id = "Special", priority = 700, tracks = {}, condition = When.all {} } }',
+  'return { { id = "x", priority = 700, tracks = { 5 }, condition = When.all {} } }',
+  'local reached = require "openmw.self" return { { id = "x", priority = 700, tracks = {} } }',
+} do
+  assert(session.paste(text), text)
+  assert(session.id == 'mod/a', 'the open playlist stays open')
+end
+local own = 'return { { id = "x", priority = 700, tracks = {}, isValidCallback = math.huge } }'
+assert(session.paste(own))
+own = own:gsub('math.huge', 'function() end')
+assert(session.paste(own):find '%.lua', 'code goes in a file')
+session.open 'mine'
 
 -- A save the game refuses says why and loses nothing.
 session.working.properties.randomize = true
@@ -123,6 +273,7 @@ assert(session.save())
 
 assert(session.revert() == nil)
 assert(session.id == nil and registered.mine == nil, 'delete')
+assert(not Registry.isEdited('playlists', 'mine'), 'its name was left behind')
 
 -- Catalog changes made elsewhere reach a clean playlist and leave unsaved work alone.
 session.open 'mod/a'

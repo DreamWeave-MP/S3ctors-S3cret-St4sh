@@ -1,0 +1,70 @@
+set:
+  id: tamriel-rebuilt
+  title: "Tamriel Rebuilt"
+  description: "Music for the regions, cities, caves and tombs of the Morrowind mainland."
+  needs:
+    - name: "Tamriel Rebuilt - Original Soundtrack"
+      link: "https://www.nexusmods.com/morrowind/mods/47254"
+
+playlists:
+  "ms/region/aanthirin": { title: "Aanthirin Region", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "Tamriel Rebuilt - Thirr": { title: "Thirr Valley", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/armun ashlands region": { title: "Armun Ashlands Region", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/grey meadows region": { title: "Grey Meadows Region", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/alt orethan region": { title: "Alt Orethan Region", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/lan orethan": { title: "Lan Orethan Region", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/interior/tr dwemer": { title: "Tamriel Rebuilt - Dwemer Ruins", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/interior/tr cave": { title: "Tamriel Rebuilt - Caves", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/interior/tr tomb": { title: "Tamriel Rebuilt - Tombs", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/mournhold hills": { title: "Mournhold Hills Region", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/cell/imperialcity": { title: "Tamriel Rebuilt - Imperial Settlements", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/cell/mourncity": { title: "Tamriel Rebuilt - Indoril Settlements", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/telvanni isles": { title: "Port Telvannis", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/cell/telcity": { title: "Tamriel Rebuilt - Telvanni Settlements", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/sacred lands region": { title: "Sacred Lands Region - Settlements", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "sacred lands region fallback": { title: "Sacred Lands Region - Wilds", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/seas": { title: "Seas around Morrowind", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/telvannis": { title: "Telvannis Region", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "ms/region/velothis upper": { title: "Upper Velothis Region", artist: "Rytelier and ASKII", source: "Tamriel Rebuilt - Original Soundtrack" }
+
+tracks:
+  "music/ms/cell/imperialcity/beacon of cyrodiil.mp3": { title: "Beacon Of Cyrodiil", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/cell/mourncity/indoril settlement.mp3": { title: "Indoril Settlement", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/cell/telcity/telvanni settlement.mp3": { title: "Telvanni Settlement", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/general/tr dungeon/darkness.mp3": { title: "Darkness", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/general/trairdepths/dreamy athmospheres 1.mp3": { title: "Dreamy Atmospheres 1", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/general/trairdepths/dreamy athmospheres 2.mp3": { title: "Dreamy Atmospheres 2", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/interior/tr cave/cave 1.mp3": { title: "Cave 1", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/interior/tr cave/cave 2.mp3": { title: "Cave 2", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/interior/tr dwemer/dwemer ruins.mp3": { title: "Dwemer Ruins", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/interior/tr dwemer/resonance.mp3": { title: "Resonance", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/interior/tr tomb/tombs.mp3": { title: "Tombs", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/aanthirin/aanthirin 1.mp3": { title: "Aanthirin 1", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/aanthirin/aanthirin 2.mp3": { title: "Aanthirin 2", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/aanthirin/thirr 1.mp3": { title: "Thirr 1", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/aanthirin/thirr 2.mp3": { title: "Thirr 2", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/aanthirin/thirr.mp3": { title: "Thirr", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/alt orethan region/mournhold explore.mp3": { title: "Mournhold Explore", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/alt orethan region/mournhold fields.mp3": { title: "Mournhold Fields", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/alt orethan region/road to mournhold.mp3": { title: "Road To Mournhold", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/armun ashlands region/ashlands.mp3": { title: "Ashlands", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/grey meadows region/grey meadows 1.mp3": { title: "Grey Meadows 1", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/grey meadows region/grey meadows 2.mp3": { title: "Grey Meadows 2", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/lan orethan/lan orethan.mp3": { title: "Lan Orethan", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/lan orethan/mournhold explore.mp3": { title: "Mournhold Explore", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/lan orethan/road to mournhold.mp3": { title: "Road To Mournhold", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/mournhold hills/mournhold athmospheres 1.mp3": { title: "Mournhold Atmospheres 1", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/mournhold hills/mournhold athmospheres 2.mp3": { title: "Mournhold Atmospheres 2", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/mournhold hills/mournhold explore.mp3": { title: "Mournhold Explore", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/mournhold hills/mournhold fields.mp3": { title: "Mournhold Fields", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/sacred lands region/sacred lands 1.mp3": { title: "Sacred Lands 1", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/sacred lands region/sacred lands 2.mp3": { title: "Sacred Lands 2", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/sacred lands region/sacred lands 3.mp3": { title: "Sacred Lands 3", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/sacred lands region/sacred lands 4.mp3": { title: "Sacred Lands 4", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/seas/dreamy athmospheres 1.mp3": { title: "Dreamy Atmospheres 1", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/seas/dreamy athmospheres 2.mp3": { title: "Dreamy Atmospheres 2", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/telvanni isles/port telvannis.mp3": { title: "Port Telvannis", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/telvannis/tellvannis 1.mp3": { title: "Telvannis 1", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/telvannis/tellvannis 2.mp3": { title: "Telvannis 2", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/telvannis/telvannis fields.mp3": { title: "Telvannis Fields", source: "Tamriel Rebuilt - Original Soundtrack" }
+  "music/ms/region/velothis upper/through the mountains.mp3": { title: "Through The Mountains", source: "Tamriel Rebuilt - Original Soundtrack" }

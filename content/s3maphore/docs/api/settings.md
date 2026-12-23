@@ -8,7 +8,7 @@ api_docs = true
 kind = "settings"
 +++
 
-S3maphore settings live in the OpenMW **Music** settings page. The main group is permanent player storage under `SettingsS3Music`; silence settings are stored under `SettingsS3MusicSilenceConfig`.
+The player changes these under **Settings** in the [playlist window](@/s3maphore/docs/getting-started/playlist-editor.md#settings). The main group is permanent player storage under `SettingsS3Music`; silence settings are stored under `SettingsS3MusicSilenceConfig`.
 
 ## Playback settings
 

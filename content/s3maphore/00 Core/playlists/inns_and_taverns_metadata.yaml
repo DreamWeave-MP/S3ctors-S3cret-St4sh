@@ -1,0 +1,30 @@
+set:
+  id: inns-and-taverns
+  title: "Inns and Taverns"
+  description: "Tavern music for inns, clubs and tradehouses."
+  needs:
+    - name: "Inns and Taverns for Dynamic Music"
+      link: "https://www.nexusmods.com/morrowind/mods/55294"
+    - name: "the taverns of the CaptainCreepy Music Pack"
+      link: "https://www.nexusmods.com/morrowind/mods/51769"
+  enabled: false
+  replaces: [tamriel-rebuilt, project-cyrodiil, muse-cities, muse-empire, muse-hlaalu, muse-redoran, muse-telvanni]
+
+playlists:
+  "ms/cell/taverns": "Inns and Taverns - CaptainCreepy"
+  "ms/cell/tavern": "Inns and Taverns"
+  "ms/cell/special/taverns": "Inns and Taverns - Skyrim Songs"
+
+tracks:
+  "music/ms/cell/special/taverns/a winter's tale (skyrim).mp3":
+    title: "A Winter's Tale"
+    artist: "Jeremy Soule"
+    composer: "Jeremy Soule"
+    album: "The Elder Scrolls V: Skyrim Soundtrack"
+    source: "The Elder Scrolls V: Skyrim"
+  "music/ms/cell/special/taverns/out of the cold (skyrim).mp3":
+    title: "Out of the Cold"
+    artist: "Jeremy Soule"
+    composer: "Jeremy Soule"
+    album: "The Elder Scrolls V: Skyrim Soundtrack"
+    source: "The Elder Scrolls V: Skyrim"

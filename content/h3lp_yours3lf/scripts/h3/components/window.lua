@@ -355,6 +355,7 @@ local function window(options)
       pinned = options.pinned,
       onPin = options.onPin,
       closable = options.closable,
+      onPointer = options.onPointer,
       onClose = options.onClose,
       textProps = options.captionTextProps,
       props = captionProps,

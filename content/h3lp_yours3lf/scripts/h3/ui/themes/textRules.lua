@@ -175,7 +175,6 @@ local function new()
     { 'listItem', 'secondary' },
     { 'selector', 'label' },
     { 'tabs', 'label' },
-    { 'tabs', 'selectedLabel' },
     { 'toggle', 'label' },
     { 'collapsible', 'headerLabel' },
     { 'itemSlot', 'count' },
@@ -186,6 +185,7 @@ local function new()
     local target = slotTextTargets[index]
     addSlotTextRule(rules, target[1], target[2], 'color.text', 'textSize.normal')
   end
+  addSlotTextRule(rules, 'tabs', 'selectedLabel', 'color.active', 'textSize.normal')
 
   local stateComponents = { 'button', 'iconButton', 'listItem', 'toggle' }
   for index = 1, #stateComponents do
@@ -223,6 +223,8 @@ local function new()
     style = { props = { visible = true } },
   }
 
+  -- Before the rules for what is selected, which looks selected whatever its tone.
+  addToneRules(rules)
   addSelectedTextRule(rules, 'iconButton', 'label', 'color.active')
   addSelectedTextRule(rules, 'listItem', 'label', 'color.active')
   addSelectedTextRule(rules, 'listItem', 'secondary', 'color.active')
@@ -242,7 +244,6 @@ local function new()
   addSelectedStateTextRule(rules, 'listItem', 'label', 'pressed', 'color.activePressed')
   addSelectedStateTextRule(rules, 'listItem', 'secondary', 'pressed', 'color.activePressed')
 
-  addToneRules(rules)
   return rules
 end
 

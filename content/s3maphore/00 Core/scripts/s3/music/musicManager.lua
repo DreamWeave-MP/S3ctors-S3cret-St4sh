@@ -64,6 +64,9 @@ local MusicManager = {
   end,
   currentPlaylist = nil,
   currentTrack = nil,
+  -- Playlists that have started their last track, to be switched off when it ends.
+  ---@type table<S3maphorePlaylist, true>
+  finishedPlaylists = setmetatable({}, { __mode = 'k' }),
   forceSkip = false,
   playlistMetadata = MetadataRegistry,
   playlistsTracksOrder = musicUtil.getStoredTracksOrder(),
@@ -145,7 +148,7 @@ function MusicManager.registerPlaylist(playlist)
   local fallback = playlist.fallback
   if fallback and fallback.tracks then
     for i = 1, #fallback.tracks do
-      playlist.tracks[#playlist.tracks + 1] = 'music/' .. fallback.tracks[i]
+      playlist.tracks[#playlist.tracks + 1] = fallback.tracks[i]
     end
   end
   for i = #playlist.tracks, 1, -1 do
@@ -277,11 +280,15 @@ end
 ---@return ReadOnlyTable playlistFiles
 function MusicManager.listPlaylistFiles() return ReadOnlyPlaylistFileList end
 
---- Stops the currently playing track, if any.
+--- Stops the currently playing track, if any, and any silence that would follow it.
 --- The onFrame handler will naturally switch to the next track or playlist
 function MusicManager.skipTrack()
+  SilenceManager.time = 0
   if IsMusicPlaying() then StopMusic() end
 end
+
+--- Goes on to the next song at the start of the next frame, as the key to skip a song does.
+function MusicManager.requestSkip() SendEvent(gameSelf, 'S3maphoreSkipTrack') end
 
 --- Tells whether or not music playback is completely disabled
 ---@return boolean canPlayMusic
@@ -384,14 +391,31 @@ local function OMWPlaylistTimeOfDay()
   return MusicManager.TIME_MAP[dayPortion]
 end
 
-function MusicManager.updateBanner()
-  local playlistMetadata, trackMetadata = MusicManager.getCurrentTrackInfo()
-  local playlistName = playlistMetadata and playlistMetadata.title
+-- What was last started, special tracks included, which are never the current playlist.
+---@type S3maphoreNowPlaying
+local NowPlaying = {}
 
-  if playlistName and trackMetadata and MusicSettings.BannerEnabled then
+---@param eventData S3maphorePlaybackChangeEventData
+---@return nil
+function MusicManager.setNowPlaying(eventData)
+  NowPlaying.playlistId = eventData.playlistId
+  NowPlaying.trackName = eventData.trackName
+  NowPlaying.reason = eventData.reason
+end
+
+---@return S3maphoreNowPlaying
+function MusicManager.getNowPlaying() return NowPlaying end
+
+function MusicManager.updateBanner()
+  local track = NowPlaying.trackName
+
+  if track and MusicSettings.BannerEnabled then
     MusicBanner.layout.props.visible = true
-    MusicBanner.layout.content[1].props.text =
-      StrFormat('%s\n\n%s', playlistName, trackMetadata.title)
+    MusicBanner.layout.content[1].props.text = StrFormat(
+      '%s\n\n%s',
+      MetadataRegistry.getPlaylistDisplayName(NowPlaying.playlistId),
+      MetadataRegistry.getTrackDisplayName(track)
+    )
   else
     MusicBanner.layout.props.visible = false
   end

@@ -8,3 +8,7 @@ Playback = Playback
 PlaylistPriority = PlaylistPriority
 ---@type table<string, table<string, boolean>>
 Tilesets = Tilesets
+---@type S3maphoreWhen
+When = When
+---@type InterruptModes
+INTERRUPT = INTERRUPT

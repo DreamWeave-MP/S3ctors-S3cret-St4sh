@@ -35,6 +35,7 @@ ui.selector {
 | `items` | table | Strings or `{ label, value }` entries. |
 | `selected` | integer? | Initial selected index. |
 | `onSelect` | function? | Receives the index and original item. |
+| `wrap` | boolean? | Lets the arrows go on from either end to the other. Off by default. Left and Right on a keyboard or controller still stop at the ends, so that focus can leave. |
 | `emptyLabel` | string? | Text shown when there are no items. |
 | `buttonProps` | table? | Properties for previous and next buttons. |
 | `iconProps` | table? | Properties for arrow icons. |

@@ -8,8 +8,35 @@ local root = source:match '^@(.+)/tests/s3maphore_playlist_editor_conditions%.lu
 package.path = table.concat({
   StrFormat('%s/content/s3maphore/00 Core/?.lua', root),
   StrFormat('%s/content/s3maphore/00 Core/?/init.lua', root),
+  StrFormat('%s/tests/?.lua', root),
   package.path,
 }, ';')
+
+local function records(...)
+  local result = { ... }
+  for index = 1, #result do
+    result[result[index].id] = result[index]
+  end
+  return result
+end
+
+package.loaded['openmw.core'] = {
+  contentFiles = { list = { 'Morrowind.esm' } },
+  dialogue = { journal = { records = records { id = 'a1_1', questName = 'Report to Caius' } } },
+  factions = { records = records { id = 'hlaalu', name = 'Great House Hlaalu' } },
+  l10n = require('support.l10n').l10n,
+  regions = {
+    records = records(
+      { id = 'west gash region', name = 'West Gash' },
+      { id = 'ashlands region', name = 'Ashlands' }
+    ),
+  },
+  weather = { records = records { id = 'rain', recordId = 'rain', name = 'Rain' } },
+}
+package.loaded['openmw.types'] =
+  { NPC = { classes = { records = records { id = 'guard', name = 'Guard' } } } }
+local PlaylistState = { cellId = 'balmora, guild of mages', cellName = 'balmora, guild of mages' }
+package.loaded['scripts.s3.music.playlistState'] = PlaylistState
 
 local ConditionTree = require 'scripts.s3.music.playlistEditor.conditionTree'
 local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
@@ -36,7 +63,11 @@ for index = 1, #Registry.ordered do
   for position = 1, #fields do
     local field = fields[position]
     local value = field.value
-    if field.kind == 'text' then value = assert(field.parse(tostring(value))) end
+    if field.kind == 'text' then
+      local reason
+      value, reason = field.parse(value == nil and '' or tostring(value))
+      assert(reason == nil, reason)
+    end
     field.store(again, value)
   end
   assert(PlaylistConditions.equals(PlaylistConditions.validate(again), node), spec.id)
@@ -57,11 +88,11 @@ assertEqual(ConditionTree.at(wrapped, wrappedPath).id, 'weatherType', 'beside a 
 -- Negating is one step there and one step back, and reads as part of the condition.
 local negated = ConditionTree.negate(added, { 1 })
 assertEqual(negated.children[1].kind, 'not', 'negate')
-assertEqual(ConditionTree.summary(negated.children[1]), 'NOT In combat: yes', 'negated summary')
+assertEqual(ConditionTree.summary(negated.children[1]), 'You are not fighting', 'negated summary')
 assert(PlaylistConditions.equals(ConditionTree.negate(negated, { 1 }), added), 'negate twice')
 
 local none = PlaylistConditions.not_(PlaylistConditions.any { combat, rain })
-assertEqual(ConditionTree.summary(none), 'None of these match', 'negated group')
+assertEqual(ConditionTree.summary(none), 'None of these are true', 'negated group')
 
 -- Rows: a NOT shares the row of what it negates, and each group ends with a row to add to it.
 local rows = ConditionTree.rows(PlaylistConditions.all { combat, none })
@@ -89,7 +120,7 @@ assert(either.kind == 'or' and #either.children == 2, 'group kind')
 
 -- A change that is not valid is refused with a reason.
 local hours = PlaylistConditions.rule('timeOfDay', 6, 18)
-assertEqual(ConditionTree.summary(hours), 'Hour is from 6 up to 18', 'hours')
+assertEqual(ConditionTree.summary(hours), 'The hour is from 6 up to 18', 'hours')
 local refused, problem = ConditionTree.update(hours, {}, function(node) node.args[1] = 99 end)
 assert(refused == nil and problem and problem:find 'hour', 'an impossible hour was stored')
 local hourField = ConditionTree.fields(hours)[1]
@@ -102,17 +133,119 @@ local weather = ConditionTree.fields(rain)[1]
 local stored = assert(
   ConditionTree.update(rain, {}, function(node) weather.store(node, { ' Rain ', '', 'ash' }) end)
 )
-assertEqual(ConditionTree.summary(stored), 'Weather is: rain, ash', 'list values')
+assertEqual(ConditionTree.summary(stored), 'The weather is Rain or ash', 'list values')
 local many = PlaylistConditions.rule('region', { 'a', 'b', 'c', 'd', 'e' })
-assertEqual(ConditionTree.summary(many), 'Region is: a, b, c and 2 more', 'long list')
+assertEqual(ConditionTree.summary(many), 'The region is A, B, C and 2 more', 'long list')
 
 -- A comparison the editor would not write reads the same and is stored the plain way.
 local outside = PlaylistConditions.state('cellIsExterior', 'ne', false)
-assertEqual(ConditionTree.summary(outside), 'Cell is exterior: yes', 'double negative')
+assertEqual(ConditionTree.summary(outside), 'You are outdoors', 'double negative')
 assertEqual(ConditionTree.fields(outside)[1].value, true, 'double negative field')
 
 -- A value that is not on the list of choices is offered, not replaced.
 local odd = PlaylistConditions.state('movementMode', 'eq', 'levitating')
 assertEqual(ConditionTree.fields(odd)[2].choices[1], 'levitating', 'unknown choice')
+
+-- What each kind of rule says, and its opposite, in words that hold for both.
+local Tilesets = require 'doc.tilesets'
+local When = require 'scripts.s3.music.playlistConditions.when'
+local isNot = PlaylistConditions.not_
+
+---@param node S3maphoreConditionNode
+---@param expected string
+---@return nil
+local function says(node, expected) assertEqual(ConditionTree.summary(node), expected, node.kind) end
+
+says(When.normalizedHealth('<', 0.5), 'Your health: less than 50%')
+says(isNot(When.normalizedHealth('<', 0.5)), 'Your health: 50% or more')
+says(When.cellNameExact { 'balmora', 'azura\'s coast' }, 'The place is Balmora or Azura\'s Coast')
+says(isNot(When.region { 'ashlands region' }), 'The region is not Ashlands')
+says(
+  When.cellNameMatch { allowed = { 'mine' }, disallowed = { 'camp' } },
+  'The place name contains mine, but not camp'
+)
+
+-- Why a playlist does not play says only what is wrong with the place the player is in.
+local mine = When.cellNameMatch { allowed = { 'mine' }, disallowed = { 'camp', 'fort' } }
+assertEqual(
+  ConditionTree.whyNot(mine, 'balmora'),
+  'The place name does not contain mine',
+  'another place'
+)
+assertEqual(
+  ConditionTree.whyNot(mine, 'old mine, fort'),
+  'The place name contains fort',
+  'a place left out'
+)
+assertEqual(
+  ConditionTree.whyNot(When.isInCombat(), 'balmora'),
+  'You are not fighting',
+  'any other rule'
+)
+
+says(
+  When.localMerchantType { Armor = true, Repair = true },
+  'Someone here offers armor and repairs'
+)
+says(
+  When.combatTargetFaction { hlaalu = { min = 1 } },
+  'The enemy belongs to Great House Hlaalu (1 or more)'
+)
+says(
+  When.journal { a1_1 = { max = 50, min = 10 } },
+  'The quest is under way: Report to Caius (stage 10 to 50)'
+)
+says(
+  When.combatTargetLevelDifference { absolute = { min = 5 } },
+  'The enemy\'s level is yours plus 5 or more'
+)
+says(When.dynamicStatThreshold { health = { max = 0.25 } }, 'Every enemy has health (25% or less)')
+says(When.exteriorGrid { { x = -2, y = 3 } }, 'The map square is -2, 3')
+says(When.typeCount { max = 10, type = 'Door' }, 'Objects here of the kind door: 10 or less')
+says(When.objectExact(Tilesets.Cave), 'The place is built from Cave pieces')
+says(PlaylistConditions.own(), 'This playlist\'s own check')
+
+-- Rows of a rule keep what was typed until it is stored, and drop those without a name.
+local ranks = ConditionTree.fields(When.combatTargetFaction { hlaalu = { min = 1 } })[1]
+local faction = PlaylistConditions.rule('combatTargetFaction', {})
+ranks.store(faction, { { name = ' Redoran ', max = 3 }, ranks.blank() })
+assert(
+  PlaylistConditions.equals(
+    PlaylistConditions.validate(faction),
+    When.combatTargetFaction { redoran = { max = 3 } }
+  )
+)
+
+-- Whether a tree matches everywhere or nowhere, where its shape says so.
+local everywhere, blank = PlaylistConditions.all {}, PlaylistConditions.rule('region', {})
+assertEqual(ConditionTree.settled(everywhere), true, 'no rules')
+assertEqual(ConditionTree.settled(PlaylistConditions.all { combat, blank }), false, 'a blank rule')
+assertEqual(ConditionTree.settled(PlaylistConditions.any { combat, blank }), nil, 'one of two')
+assertEqual(
+  ConditionTree.settled(PlaylistConditions.any { combat, isNot(blank) }),
+  true,
+  'not blank'
+)
+assertEqual(ConditionTree.settled(PlaylistConditions.any {}), false, 'none of nothing')
+assertEqual(ConditionTree.settled(When.timeOfDay(0, 24)), true, 'the whole day')
+assertEqual(ConditionTree.settled(PlaylistConditions.own()), nil, 'a callback')
+assertEqual(
+  ConditionTree.sentence(PlaylistConditions.all { combat, rain, rain, rain, rain }),
+  'You are fighting; The weather is Rain; The weather is Rain; and 2 more rules',
+  'a long sentence'
+)
+
+-- Where the player is. The wilderness has a map square, and no name.
+local Choices = require 'scripts.s3.music.playlistEditor.choices'
+assertEqual(Choices.here 'place', 'balmora, guild of mages', 'indoors')
+assertEqual(Choices.here 'grid', nil, 'no square indoors')
+PlaylistState.cellId, PlaylistState.cellName = 'Esm3ExteriorCell:1:2', 'esm3exteriorcell:1:2'
+PlaylistState.currentGrid = { x = 1, y = 2 }
+assertEqual(Choices.here 'place', nil, 'the wilderness')
+assertEqual(Choices.here('grid').y, 2, 'its square')
+
+local regions = Choices.list 'Region'
+assertEqual(regions[1].label, 'Ashlands', 'choices are in order of name')
+assertEqual(regions[1].detail, 'ashlands region', 'with the ID that tells them apart')
 
 print 'S3maphore playlist editor condition tests passed'

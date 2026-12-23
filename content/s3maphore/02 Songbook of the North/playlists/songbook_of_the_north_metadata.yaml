@@ -1,0 +1,61 @@
+set:
+  id: songbook-of-the-north
+  title: "Songbook of the North"
+  description: "Music for the towns, wilds and battles of Skyrim. The music is included."
+  needs:
+    - name: "Skyrim: Home of the Nords, for its places"
+      link: "https://www.nexusmods.com/morrowind/mods/44921"
+
+playlists:
+  "shotn/city":
+    title: "Songbook of the North - Towns"
+    source: "Songbook of the North"
+    artist: "Ancestral Warchants"
+    composer: "Juan Carlos Hernández Suárez"
+  "shotn/wilds":
+    title: "Songbook of the North - Wilds"
+    source: "Songbook of the North"
+    artist: "Ancestral Warchants"
+    composer: "Juan Carlos Hernández Suárez"
+  "shotn/combat-city":
+    title: "Songbook of the North - Town Battles"
+    source: "Songbook of the North"
+    artist: "Ancestral Warchants"
+    composer: "Juan Carlos Hernández Suárez"
+  "shotn/combat-wilds":
+    title: "Songbook of the North - Wilds Battles"
+    source: "Songbook of the North"
+    artist: "Ancestral Warchants"
+    composer: "Juan Carlos Hernández Suárez"
+
+tracks:
+  "music/shotn/city/northern blood.mp3":
+    title: "Northern Blood"
+    source: "Songbook of the North"
+    artist: "Ancestral Warchants"
+    composer: "Juan Carlos Hernández Suárez"
+    license: "Creative Commons Attribution-ShareAlike"
+  "music/shotn/city/warchants.mp3":
+    title: "Warchants"
+    source: "Songbook of the North"
+    artist: "Ancestral Warchants"
+    composer: "Juan Carlos Hernández Suárez"
+    license: "Creative Commons Attribution-ShareAlike"
+  "music/shotn/wilds/beneath the permafrost.mp3":
+    title: "Beneath the Permafrost"
+    source: "Songbook of the North"
+    artist: "Ancestral Warchants"
+    composer: "Juan Carlos Hernández Suárez"
+    license: "Creative Commons Attribution-ShareAlike"
+  "music/shotn/wilds/throat of the world.mp3":
+    title: "Throat of the World"
+    source: "Songbook of the North"
+    artist: "Ancestral Warchants"
+    composer: "Juan Carlos Hernández Suárez"
+    license: "Creative Commons Attribution-ShareAlike"
+  "music/shotn/wilds/under the northern stars.mp3":
+    title: "Under the Northern Stars"
+    source: "Songbook of the North"
+    artist: "Ancestral Warchants"
+    composer: "Juan Carlos Hernández Suárez"
+    license: "Creative Commons Attribution-ShareAlike"

@@ -152,6 +152,16 @@ local environment = {
     rules = {},
   },
 }
+local Samples = {
+  count = { max = 3, min = 1, type = 'Door' },
+  grids = { { x = -2, y = 3 } },
+  hour = 0,
+  level = { max = 5, min = 0, mode = 'absolute' },
+  objects = { tileset = 'Cave' },
+  patterns = { allowed = { 'x' }, disallowed = {} },
+  ranges = { { min = 1, name = 'Hlaalu' } },
+  stats = { health = { max = 0.5 } },
+}
 local calls = {}
 for ruleId, ruleSpec in pairs(ConditionRegistry.rules) do
   environment.Playback.rules[ruleId] = function(...)
@@ -161,13 +171,7 @@ for ruleId, ruleSpec in pairs(ConditionRegistry.rules) do
   local args = {}
   for argumentIndex = 1, #ruleSpec.arguments do
     local kind = ruleSpec.arguments[argumentIndex]
-    if kind == 'hour' then
-      args[argumentIndex] = 0
-    elseif kind == 'patterns' then
-      args[argumentIndex] = { allowed = { 'x' }, disallowed = {} }
-    else
-      args[argumentIndex] = { 'X' }
-    end
+    args[argumentIndex] = Samples[kind] or { 'X' }
   end
   local leaf = PlaylistConditions.rule(ruleId, unpack(args))
   local callback = PlaylistConditions.compile(leaf, environment.Playback, loadCode)
@@ -176,6 +180,72 @@ for ruleId, ruleSpec in pairs(ConditionRegistry.rules) do
 end
 assert(calls.cellNameExact[1].x == true, 'nameSet was not emitted as a presence map')
 assert(calls.combatTargetMatch[1][1] == 'x', 'lowerList was not canonicalized')
+assert(calls.localMerchantType[1].X == true, 'services keep the case the rule asks for')
+assert(calls.combatTargetFaction[1].hlaalu.min == 1, 'ranges were not emitted by name')
+assert(calls.combatTargetLevelDifference[1].absolute.max == 5, 'level was not emitted by mode')
+assert(calls.dynamicStatThreshold[1].health.max == 0.5, 'stats were not emitted')
+assert(calls.exteriorGrid[1][1].x == -2, 'map squares were not emitted')
+assert(
+  calls.objectExact[1] == require('doc.tilesets').Cave,
+  'a tileset must stay the one table rules keep their answers by'
+)
+assertError(
+  function() PlaylistConditions.rule('objectExact', { tileset = 'Cheese' }) end,
+  'unknown tileset'
+)
+assertError(
+  function() PlaylistConditions.rule('combatTargetLevelDifference', { mode = 'sideways' }) end,
+  'absolute or relative'
+)
+
+-- What a playlist file writes with When is the same tree, in whichever way its names are listed.
+local When = require 'scripts.s3.music.playlistConditions.when'
+local written = When.all {
+  When.isInCombat(false),
+  When.isNot(When.region { ['west gash region'] = true, ['ashlands region'] = true }),
+  When.cellNameMatch { allowed = { 'mine' } },
+  When.objectExact(require('doc.tilesets').Cave),
+  When.normalizedHealth('<', 0.5),
+  When.combatTargetLevelDifference { relative = { min = 2 } },
+}
+assert(PlaylistConditions.equals(
+  written,
+  PlaylistConditions.all {
+    PlaylistConditions.state('isInCombat', 'eq', false),
+    PlaylistConditions.not_(
+      PlaylistConditions.rule('region', { 'ashlands region', 'west gash region' })
+    ),
+    PlaylistConditions.rule('cellNameMatch', { allowed = { 'mine' }, disallowed = {} }),
+    PlaylistConditions.rule('objectExact', { tileset = 'Cave' }),
+    PlaylistConditions.state('normalizedHealth', 'lt', 0.5),
+    PlaylistConditions.rule('combatTargetLevelDifference', { min = 2, mode = 'relative' }),
+  }
+))
+assert(
+  PlaylistConditions.equals(
+    loadCode(
+      'return ' .. PlaylistConditions.source(written),
+      { Tilesets = require 'doc.tilesets', When = When }
+    )(),
+    written
+  ),
+  'what is written out does not read back the same'
+)
+assertError(function() return When.cheese end, 'no condition named "cheese"')
+assertError(function() When.region { ['x'] = false } end, 'must be true')
+assertError(function() When.normalizedHealth('under', 1) end, 'cannot compare')
+
+-- The playlist's own check is asked like any other rule.
+local answer = false
+local around = PlaylistConditions.compile(
+  PlaylistConditions.not_(PlaylistConditions.own()),
+  environment.Playback,
+  loadCode,
+  function() return answer end
+)
+assert(around() == true, 'the own check was not asked')
+answer = true
+assert(around() == false, 'the own check was asked only once')
 
 local stateCallback = PlaylistConditions.compile(
   PlaylistConditions.state('cellIsExterior', 'ne', true),
@@ -202,7 +272,7 @@ assert(not callbackSource:find('evaluateAst', 1, true))
 
 for registryIndex = 1, #ConditionRegistry.ordered do
   local registryEntry = ConditionRegistry.ordered[registryIndex]
-  assert(registryEntry.id and registryEntry.label and registryEntry.category)
+  assert(registryEntry.id and registryEntry.question)
   if registryEntry.kind == 'rule' then
     for argumentIndex = 1, #registryEntry.arguments do
       assert(registryEntry.arguments[argumentIndex])

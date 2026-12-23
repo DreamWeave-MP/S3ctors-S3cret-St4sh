@@ -34,6 +34,22 @@ package.preload['scripts.s3.music.musicSettings'] = function() return musicSetti
 
 local PlaylistState = require 'scripts.s3.music.playlistState'
 
+for _, case in
+  next,
+  {
+    { name = '', isExterior = true, expected = true },
+    { name = 'Balmora', isExterior = true, expected = false },
+    { name = 'Addamasartus', isExterior = false, expected = false },
+  }
+do
+  local cell = { id = case.name, isExterior = case.isExterior, name = case.name }
+  function cell.hasTag() return false end
+  gameSelf.cell = cell
+  PlaylistState.updateCellMetadata()
+  assert(PlaylistState.cellIsWilderness == case.expected, 'wilderness is outdoors without a name')
+end
+gameSelf.cell = { id = 'exterior', isExterior = true }
+
 local function readOnlyMap(values)
   return setmetatable({}, {
     __newindex = function() error 'read-only storage proxy' end,
