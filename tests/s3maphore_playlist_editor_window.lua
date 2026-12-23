@@ -180,7 +180,12 @@ local modules = {
     showMessage = function(text) messages[#messages + 1] = text end,
     texture = function(value) return value end,
   },
-  ['openmw.types'] = { NPC = { classes = { records = {} } } },
+  ['openmw.types'] = require 'support.recordStores' {
+    Activator = { { id = 'active_shrine', name = 'Shrine' } },
+    Creature = { { id = 'vivec_god', name = 'Vivec' } },
+    NPC = { { id = 'caius cosades', name = 'Caius Cosades' } },
+    Static = { 'ex_dae_azura' },
+  },
   ['openmw.util'] = {
     clamp = function(value, low, high) return math.max(low, math.min(value, high)) end,
     color = {
@@ -219,8 +224,10 @@ local modules = {
     thickBorder = 4,
     whiteTexture = {},
   },
+  ['scripts.s3.music.nearby.lookedAt'] = function() return 'ex_dae_azura' end,
   ['scripts.s3.music.playlistRules'] = { rules = {} },
   ['scripts.s3.music.playlistState'] = {
+    objectsByRecord = { active_shrine = 1, fargoth = 1 },
     cellId = 'balmora, guild of mages',
     cellName = 'balmora, guild of mages',
     nearestRegion = 'west gash region',
@@ -514,6 +521,29 @@ local function testListValues()
   assert(shows 'The region is Ashlands or West Gash', 'and so is where the player is')
 end
 
+local function testObjectsNearby()
+  addRule('object is near you, by', 'nearObject')
+  assert(shows '2000 units', 'a distance is there from the start')
+  local fields
+  walk(function(layout, path)
+    if layout.name == 'here' and path:find '/c%d' then fields = path:match '/(c[^/]+)/here$' end
+  end)
+  click(StrFormat('%s/here', fields))
+  assert(shows 'You are within 2000 units of ex_dae_azura', 'what the player looks at')
+  click(StrFormat('%s/choose', fields))
+  assert(shows 'Shrine', 'what is around is offered, by name too')
+  assert(not shows 'fargoth', 'but not who walks off')
+  click 'h3ui_scroll_content/active_shrine'
+  press 'cancel'
+  assert(shows 'units of ex_dae_azura or active_shrine', 'and picked')
+
+  click(StrFormat('%s/addValue', fields))
+  typeIn(StrFormat('%s_3/value', fields), 'ex_dae_azurra')
+  assert(shows 'No object has the ID ex_dae_azurra.', 'a typo is pointed out')
+  typeIn(StrFormat('%s_3/value', fields), 'ex_dae_azura')
+  assert(not shows 'No object has the ID', 'until it is right')
+end
+
 local function testLeavingAsks()
   click 'h3ui_scroll_content/Fields'
   assert(shows 'Unsaved changes', 'leaving unsaved work asks first')
@@ -687,6 +717,67 @@ local function testPickingKeys()
   assertEqual(bindings[skip].button, 65, 'and Reset brings them all back')
   assertEqual(bindings['S3maphoreSkipSong.controller'], nil, 'and leaves no trace of the others')
   click 'views/tab_1'
+end
+
+local function testMakingAStinger()
+  assert(not find 'category/tab_4', 'there are no stingers to list')
+  click 'new/new'
+  typeIn('playlistName', 'Fanfare')
+  click 'category/previous'
+  assert(shows 'As a short cue' and shows 'Finding a new place', 'what sets it off is asked')
+  click 'trigger/next'
+  assert(shows 'Gaining a level', 'one is picked')
+  click 'actions/create'
+  click 'h3ui_scroll_content/music/explore/one.mp3'
+  click 'browser/done'
+  click 'actions/save'
+  assertEqual(listed 'Stinger', 'Fanfare', 'it is saved without being asked about everywhere')
+  assertEqual(listed 'Explore', 'Fields Halls', 'and apart from other playlists')
+  assert(find 'category/tab_4' and find 'h3ui_scroll_content/Fanfare', 'the list has them now')
+  click 'tabs/tab_3'
+  assert(not find 'priorityTier/open' and not find 'borrow/pick', 'nothing here is of no use to it')
+  click 'trigger/previous'
+  click 'trigger/next'
+  assert(shows 'It waits for: Gaining a level.', 'the line under its name says for what')
+  assert(not find 'fadeOut', 'one over the music fades nothing out')
+  click 'trigger/next'
+  click 'stingerMode/next'
+  assert(find 'fadeOut', 'one instead of the music does')
+  typeIn('stingerCooldown', '-1')
+  assert(shows 'Must be 0 or more.', 'a mistake is named')
+  typeIn('stingerCooldown', '30')
+  click 'actions/save'
+  local properties = Catalog.entry('Fanfare').properties
+  assertEqual(properties.trigger, 'questStarted', 'the trigger')
+  assertEqual(properties.stinger.mode, 'replace', 'the mode')
+  assertEqual(properties.stinger.cooldown, 30, 'the time after it')
+
+  click 'actions/share'
+  assert(shows 'trigger = "questStarted"', 'its Lua says so too')
+  local shared = find('lua/text').props.text
+  press 'cancel'
+  click 'actions/revert'
+  click 'Dialog/confirm'
+  assertEqual(listed 'Stinger', '', 'it is gone')
+
+  click 'new/new'
+  click 'actions/paste'
+  typeIn('shared', shared)
+  click 'actions/open'
+  click 'actions/save'
+  assertEqual(listed 'Stinger', 'Fanfare', 'a shared one is a stinger again')
+  assertEqual(Catalog.entry('Fanfare').properties.stinger.cooldown, 30, 'as it was')
+
+  click 'tabs/tab_1'
+  addRule('talking to...', 'talkingTo')
+  click 'values1/choose'
+  assert(shows 'Vivec' and shows 'Caius Cosades', 'people, and creatures one can talk to')
+  click 'h3ui_scroll_content/vivec_god'
+  click 'chooser/done'
+  assert(shows 'You are talking to Vivec', 'by name')
+  click 'actions/revert'
+  click 'Dialog/confirm'
+  click 'category/tab_1'
 end
 
 local function testProperties()
@@ -964,6 +1055,27 @@ local function testMakingAPlaylist()
   assert(shows 'title: "Caverns"', 'its name goes along')
   assert(shows 'Needs 1 music file', 'and what else a friend needs')
   local shared = find('lua/text').props.text
+  click 'share/songbook'
+  assert(shows 'Name: Caverns', 'or the text of a book')
+  assert(not shows 'condition =' and shows 'into a book in OpenMW-CS')
+  click 'share/songbook'
+  assertEqual(find('lua/text').props.text, shared, 'and back')
+  click 'share/songbook'
+  click 'share/close'
+  click 'actions/share'
+  assertEqual(find('lua/text').props.text, shared, 'the next one starts as a playlist file')
+
+  -- One that a songbook cannot hold.
+  local Reconciler = require 'scripts.s3.music.playlistReconciler'
+  local validateEntry = Reconciler.validateEntry
+  Reconciler.validateEntry = function() error('A songbook cannot say it', 0) end
+  click 'share/songbook'
+  Reconciler.validateEntry = validateEntry
+  assert(shows 'A songbook cannot say it', 'the page says why')
+  assertEqual(find('lua/text').props.text, shared, 'and what is there stays')
+  assert(shows 'to paste under New playlist', 'with what to do with it')
+  click 'share/songbook'
+  assert(shows 'Name: Caverns' and not shows 'A songbook cannot say it', 'until it can be')
   press 'cancel'
 
   click 'actions/revert'
@@ -1216,6 +1328,7 @@ testWindowOpensOnAPlaylist()
 testEditsSurviveChangesToTheTree()
 testInvalidValuesCannotBeSaved()
 testListValues()
+testObjectsNearby()
 testLeavingAsks()
 testSwitchingOff()
 testTracks()
@@ -1231,6 +1344,7 @@ testListIsInOrderOfName()
 testLongNamesWrap()
 testCardsNest()
 testMakingAPlaylist()
+testMakingAStinger()
 testDetails()
 testPlaying()
 testMissingPlaylists()

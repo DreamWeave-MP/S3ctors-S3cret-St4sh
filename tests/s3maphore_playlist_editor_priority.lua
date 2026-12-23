@@ -48,7 +48,7 @@ splits(650, 'CellMatch', -50)
 splits(699.5, 'CellMatch', -0.5)
 splits(0, 'Special', -50)
 -- The nearest number is in another category, where the playlist is not.
-splits(201, 'Marker', -49)
+splits(201, 'Theme', -29)
 splits(51, 'BattleMarker', -99)
 
 for priority = -20, 1000 do
