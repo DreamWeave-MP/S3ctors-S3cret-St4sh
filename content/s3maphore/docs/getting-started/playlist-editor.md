@@ -22,6 +22,7 @@ The bar shows the song that is playing, who made it, and the playlist it is from
 
 | Button | What it does |
 | --- | --- |
+| Go to playlist | Opens the playlist that is playing, where you can see why it plays and change it. |
 | Previous | Goes back to the song before. |
 | Next | Goes on to another song. |
 | Music | Switches all music on or off. |

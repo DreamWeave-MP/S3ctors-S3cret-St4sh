@@ -979,6 +979,12 @@ local function testPlaying()
     'Halls',
     'the strip says where the song is from'
   )
+  click 'h3ui_scroll_content/Fields'
+  click 'tabs/tab_3'
+  click 'category/tab_2'
+  click 'player/halves/buttons/playlist'
+  assert(find 'h3ui_scroll_content/Halls', 'the strip leads to the list it is in')
+  assert(shows 'Playing', 'and opens it')
 
   heard.track, silence.time = nil, 11.5
   follow()

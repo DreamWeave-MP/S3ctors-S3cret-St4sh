@@ -6,6 +6,7 @@
 local openmwUi = require 'openmw.ui'
 local util = require 'openmw.util'
 
+local Catalog = require 'scripts.s3.music.playlistCatalog'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
 local Player = require 'scripts.s3.music.player'
@@ -17,8 +18,8 @@ local TableInsert = table.insert
 local UiAlignment, UtilVector2 = openmwUi.ALIGNMENT, util.vector2
 
 local Padding = 6
--- Room for the four buttons, in letters of the text size.
-local ButtonsWidth = 22
+-- Room for the five buttons, in letters of the text size.
+local ButtonsWidth = 30
 
 ---What the two lines say: the song and its playlist, or why there is none.
 ---@return string title
@@ -46,8 +47,9 @@ local function describe()
   return song, playlist or ''
 end
 
+---@param context S3maphorePlaylistEditorContext
 ---@return S3maphorePlaylistEditorStrip
-return function()
+return function(context)
   -- What is on show, for telling whether anything changed.
   ---@type S3maphorePlaylistEditorStripState
   local shown = {}
@@ -78,7 +80,15 @@ return function()
     ---@return openmw.ui.Layout[]
     local function buttons(scope)
       local enabled = MusicSettings.MusicEnabled
+      local _, playlistId = Player.current()
+      local canGo = playlistId ~= nil and Catalog.section(playlistId) ~= nil
       local row = {
+        Widgets.action(scope, {
+          name = 'playlist',
+          label = Text 'GoToPlaylist',
+          enabled = canGo,
+          onActivate = function() context.show(playlistId) end,
+        }),
         Widgets.action(scope, {
           name = 'previous',
           label = Text 'PreviousSong',

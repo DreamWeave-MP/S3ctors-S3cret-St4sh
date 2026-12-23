@@ -115,7 +115,7 @@ local context = {
 
 local addons = makeAddons(context)
 local playlistList = makePlaylistList(context)
-local strip = makePlayerStrip()
+local strip = makePlayerStrip(context)
 ---@type S3maphorePlaylistEditorPage[]
 local pages = {
   makeConditions(context),
@@ -355,12 +355,19 @@ end
 ---@param id string
 ---@return nil
 function context.show(id)
-  leaving(function()
-    session.open(id)
+  ---@return nil
+  local function open()
+    if id ~= session.id then session.open(id) end
     resetPages()
     playlistList.reveal(id)
-    setView(1)
-  end)
+    view, tab = 1, 1
+    rebuildAll()
+  end
+  if id == session.id and not mode then
+    open()
+  else
+    leaving(open)
+  end
 end
 
 ---@return nil
@@ -913,7 +920,7 @@ function PlaylistEditor.show()
   session.refresh()
   if not session.id then
     local _, playing = Player.current()
-    local first = playing and Catalog.source(playing) and playing or playlistList.first()
+    local first = playing and Catalog.section(playing) and playing or playlistList.first()
     if first then
       session.open(first)
       playlistList.reveal(first)
