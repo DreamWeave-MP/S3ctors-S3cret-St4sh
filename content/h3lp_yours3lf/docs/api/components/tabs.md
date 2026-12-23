@@ -39,7 +39,7 @@ ui.column {
 | `items` | table | Tab labels or value entries. |
 | `selected` | integer? | Initial selected index. |
 | `onSelect` | function? | Receives the index and selected item. |
-| `onHover` | function? | Receives the index of the tab the pointer is on, or `nil` when it leaves. |
+| `joined` | boolean? | Draw the tabs as equal cells of one thinly framed box, with a line of the same border between them. Requires `props.size` in pixels. |
 | `buttonProps` | table? | Base button properties. |
 | `selectedProps` | table? | Properties merged onto the selected button. |
 | `labelProps` | table? | Base label properties. |

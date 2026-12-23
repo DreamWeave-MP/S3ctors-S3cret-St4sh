@@ -65,6 +65,7 @@ package.preload['openmw.ui'] = function()
       Container = 'Container',
       Flex = 'Flex',
       Image = 'Image',
+      Text = 'Text',
       TextEdit = 'TextEdit',
       Widget = 'Widget',
     },
@@ -112,12 +113,14 @@ package.preload['scripts.h3.ui.appearance'] = function()
       if path == 'textSize.normal' then return 16 end
       if path == 'transparency.chrome' then return 0.75 end
       if path == 'spacing.padding' then return 2 end
+      if path:find '^color%.' then return path end
       return nil
     end,
   }
 end
 
 local I = require 'openmw.interfaces'
+local appearance = require 'scripts.h3.ui.appearance'
 local bookFrame = require 'scripts.h3.components.bookFrame'
 local chrome = require 'scripts.h3.ui.chrome'
 local chromeAssets = require 'scripts.h3.ui.themes.chromeAssets'
@@ -141,6 +144,7 @@ local token = require 'scripts.h3.ui.token'
 local tooltip = require 'scripts.h3.components.tooltip'
 local ui = require 'openmw.ui'
 local updateQueue = require 'scripts.h3.ui.updateQueue'
+local util = require 'openmw.util'
 local window = require 'scripts.h3.components.window'
 
 local registry = newRegistry {
@@ -737,11 +741,11 @@ local function testTabStyleRetention()
 end
 
 local function testTabsShowThePointer()
-  local token = require('scripts.h3.ui.appearance').token
+  local token = appearance.token
   local hovers = 0
   local layout = tabs {
     items = { 'First', 'Second' },
-    onHover = function() hovers = hovers + 1 end,
+    onPointer = function() hovers = hovers + 1 end,
   }
   local first, second = layout.content[1], layout.content[2]
 
@@ -766,12 +770,12 @@ local function testTabsShowThePointer()
 
   -- The engine may tell the tab gained before it tells the one that was left.
   first.events.focusGain(nil, first)
-  shows(second, 'color.active', 'left while selected')
   second.events.focusLoss(nil, second)
+  shows(second, 'color.active', 'left while selected')
   shows(first, 'color.textHover', 'still under the pointer')
   first.events.focusLoss(nil, first)
   shows(first, 'color.text', 'left')
-  assert(hovers == 5, 'each change is told once')
+  assert(hovers == 6, 'each change is told once')
 end
 
 local function testTabbedWindowControlledSelection()
@@ -808,6 +812,93 @@ local function testTabbedWindowControlledSelection()
   onSelect(1)
   assert(selectedIndex == 1)
   assert(body.options.children[2].options.children[1] == advanced)
+end
+
+local function testInnerButtonsShowThePointer()
+  local window = require 'scripts.h3.components.window'
+  local size = util.vector2(400, 300)
+  local redraws, closed, cleared = 0, false, false
+  local function redraw() redraws = redraws + 1 end
+
+  local holders = {
+    clear = searchInput {
+      onPointer = redraw,
+      onChange = function() cleared = true end,
+    },
+    close = window {
+      title = 'Window',
+      closable = true,
+      size = size,
+      onPointer = redraw,
+      onClose = function() closed = true end,
+    },
+  }
+  for name, holder in next, holders do
+    local control =
+      assert(findDescendant(holder, function(child) return child.name == name end), name)
+    local label = assert(findDescendant(control, function(child) return child.type == 'Text' end))
+    redraws = 0
+    assert(label.props.textColor == 'text-color')
+    control.events.focusGain(nil, control)
+    assert(label.props.textColor == 'color.textHover', 'under the pointer')
+    control.events.mousePress({ button = 1 }, control)
+    assert(label.props.textColor == 'color.textPressed', 'held down')
+    control.events.mouseRelease({ button = 1 }, control)
+    control.events.mouseClick(nil, control)
+    control.events.focusLoss(nil, control)
+    assert(label.props.textColor == 'text-color', 'left')
+    assert(redraws == 4, 'and it is drawn again each time')
+  end
+  assert(closed and cleared, 'and they still work')
+end
+
+local function testSelectorWrapsWhenAsked()
+  ---@param wrap? boolean
+  ---@param side 1|3
+  ---@return integer? picked
+  local function clickFrom(wrap, side, selected)
+    local picked
+    local layout = selector {
+      items = { 'a', 'b', 'c' },
+      selected = selected,
+      wrap = wrap,
+      onSelect = function(index) picked = index end,
+    }
+    local arrow = layout.content[side]
+    arrow.events.mouseClick(nil, arrow)
+    return picked
+  end
+
+  assert(clickFrom(nil, 1, 1) == nil and clickFrom(nil, 3, 3) == nil, 'it stops at the ends')
+  assert(clickFrom(true, 1, 1) == 3 and clickFrom(true, 3, 3) == 1, 'or goes round')
+  assert(clickFrom(true, 3, 1) == 2, 'and steps by one between them')
+
+  local empty = selector { items = {}, wrap = true }
+  empty.content[1].events.mouseClick(nil, empty.content[1])
+end
+
+local function testJoinedTabsFillTheirBox()
+  local size = util.vector2(101, 26)
+  local layout = tabs { items = { 'a', 'b', 'c' }, joined = true, props = { size = size } }
+  local cells = {}
+  local lines = 0
+  local line = appearance.chrome('frame.thin').thickness
+  local at = line
+  for index = 1, #layout.content do
+    local child = layout.content[index]
+    assert(child.props.position.x == at, 'nothing overlaps and nothing is left out')
+    at = at + child.props.size.x
+    if child.type == ui.TYPE.Image then
+      lines = lines + 1
+    else
+      cells[#cells + 1] = child
+    end
+  end
+  assert(at == size.x - line and #cells == 3 and lines == 2, 'three cells and two lines fill it')
+
+  cells[2].events.mouseClick(nil, cells[2])
+  assert(labelProps(cells[2]).textColor == appearance.token 'color.active')
+  assert(not pcall(tabs, { items = { 'a' }, joined = true }), 'a box needs a size')
 end
 
 local function testSelectorAlignment()
@@ -1597,6 +1688,9 @@ testToggleLabelMutation()
 testTabStyleRetention()
 testTabsShowThePointer()
 testTabbedWindowControlledSelection()
+testInnerButtonsShowThePointer()
+testSelectorWrapsWhenAsked()
+testJoinedTabsFillTheirBox()
 testSelectorAlignment()
 testSearchInputHeight()
 testItemSlotChrome()

@@ -136,6 +136,7 @@
 ---@field name? string
 ---@field onClose? fun()
 ---@field onPin? fun(pinned: boolean)
+---@field onPointer? fun() Told when a button in it has a new color under the pointer. H3UI redraws on it.
 ---@field pinnable? boolean
 ---@field pinned? boolean
 ---@field pinProps? table
@@ -193,7 +194,8 @@
 ---@field name? string
 ---@field orientation? 'horizontal'|'vertical' Defaults to `horizontal`.
 ---@field props? table
----@field thickness? number Defaults to `1`.
+---@field textured? boolean Draws the theme's thin border texture instead of a flat line.
+---@field thickness? number Defaults to `1`, or to the thickness of the border with `textured`.
 ---@field userData? H3.UserData
 
 ---@class H3.EngineUserdata
@@ -423,6 +425,7 @@
 ---@field name? string
 ---@field onChange? fun(value: string, layout: openmw.ui.Layout): boolean?
 ---@field onCommit? fun(value: string, layout: openmw.ui.Layout): boolean? Runs when editing focus is released.
+---@field onPointer? fun() Told when a button in it has a new color under the pointer. H3UI redraws on it.
 ---@field props? table
 ---@field template? openmw.ui.Template
 ---@field userData? H3.UserData
@@ -446,10 +449,10 @@
 ---@field props? table
 ---@field selected? number
 ---@field userData? H3.UserData
+---@field wrap? boolean Whether the arrows go from either end to the other. Off by default.
 
 ---@class H3.ScrollController
 ---@field content openmw.ui.Layout The widget that holds the scrolled children.
----@field wrap? boolean Whether the arrows go from either end to the other. Off by default.
 ---@field horizontal boolean
 ---@field maxOffset fun(): number
 ---@field reveal fun(start: number, length: number): boolean Scrolls just far enough to show a span of the content. Returns whether the offset changed.
@@ -514,9 +517,10 @@
 ---@field events? table
 ---@field external? table
 ---@field items? (string|H3.TabItem)[]
+---@field joined? boolean Draws the tabs as equal cells of one thinly framed box; requires `props.size`.
 ---@field labelProps? table
 ---@field name? string
----@field onHover? fun(index?: integer) Receives the tab the pointer is on, or nil when it leaves.
+---@field onPointer? fun() Told when a button in it has a new color under the pointer. H3UI redraws on it.
 ---@field onSelect? fun(index: number, item: string|H3.TabItem)
 ---@field props? table
 ---@field selected? number
@@ -609,6 +613,7 @@
 ---@field onClose? fun()
 ---@field onMove? fun(position: openmw.util.Vector2)
 ---@field onPin? fun(pinned: boolean)
+---@field onPointer? fun() Told when a button in it has a new color under the pointer. H3UI redraws on it.
 ---@field onResize? fun(size: openmw.util.Vector2, position: openmw.util.Vector2)
 ---@field padding? number Empty space between the frame and the body on all four sides. Defaults to `8`.
 ---@field pinnable? boolean
