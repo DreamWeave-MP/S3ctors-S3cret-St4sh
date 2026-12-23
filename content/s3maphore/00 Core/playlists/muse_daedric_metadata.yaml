@@ -1,3 +1,10 @@
+set:
+  id: muse-daedric
+  group: "MUSE"
+  title: "Daedric ruins"
+  description: "Music for Daedric ruins, and fights with Daedra."
+  needs: "MUSE Expansion - Daedric, nexusmods.com/morrowind/mods/51993"
+
 playlists:
   "ms/cell/daedric": "MUSE - Daedric Ruins"
   "ms/combat/daedric": "MUSE - Daedric Enemies"

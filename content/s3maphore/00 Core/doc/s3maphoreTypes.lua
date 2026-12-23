@@ -506,6 +506,20 @@ tes3 = tes3
 
 ---@class S3maphorePlaylistMetadata: S3maphoreMusicMetadataBase
 
+---A set of playlists that is switched on or off as one, described by the `set` of a metadata file.
+---@class S3maphorePlaylistSet
+---@field id string
+---@field title string
+---@field description? string What it plays and where, in a sentence.
+---@field enabled? boolean Whether it is on until the player says otherwise. True if left out.
+---@field group? string The heading it is listed under, with other sets of the same group.
+---@field needs? string The mod or folder its music comes from, and where to find it.
+---@field replaces? string[] The IDs of sets it plays instead of when both are on.
+
+---@class S3maphorePlaylistSetsSave
+---@field announced table<string, boolean> sets the player was told are off with their music installed
+---@field switches table<string, boolean> what the player chose, by set ID
+
 ---@class S3maphoreLoadProblem
 ---@field detail? string the error, on one line
 ---@field file string
@@ -521,6 +535,9 @@ tes3 = tes3
 ---@field slots S3maphoreKeySlot[]
 
 ---@class S3maphoreMusicMetadataRegistry
+---@field getPlaylistSet fun(playlistId: string): string?
+---@field getSet fun(setId: string): S3maphorePlaylistSet?
+---@field iterSets fun(): fun(state: table<string, S3maphorePlaylistSet>, key: string?): string, S3maphorePlaylistSet
 ---@field getPlaylistDisplayName fun(id: string): string
 ---@field getTrackDisplayName fun(path: string): string
 ---@field getPlaylistMetadata fun(id: string): S3maphorePlaylistMetadata?

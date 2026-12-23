@@ -1,8 +1,8 @@
 ---@module 'doc.s3maphoreTypes'
 ---@omw-context player
 
-local error, floor, pairs, next, print, Remove, StrFormat, TableSort, type =
-  error, math.floor, pairs, next, print, table.remove, string.format, table.sort, type
+local error, floor, pairs, next, print, Remove, StrFormat, TableConcat, TableSort, type =
+  error, math.floor, pairs, next, print, table.remove, string.format, table.concat, table.sort, type
 
 local ModInfo = require 'scripts.s3.music.modInfo'
 
@@ -39,6 +39,7 @@ local PlaylistState, updateCellMetadata, refreshObjectPresenceScope =
   require 'scripts.s3.music.playlistState'
 local PlaylistCatalog = require 'scripts.s3.music.playlistCatalog'
 local PlaylistEditor = require 'scripts.s3.music.playlistEditor'
+local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
 local TrackSelection = require 'scripts.s3.music.trackSelection'
 local musicUtil = require 'scripts.s3.music.util'
@@ -209,7 +210,8 @@ local function realResolvePlaylist()
   local newPlaylist = musicUtil.getActivePlaylistByPriority(
     MusicManager.specialPlaylists,
     PlaylistEnv.Playback,
-    MusicManager.activePlaydeck
+    MusicManager.activePlaydeck,
+    PlaylistSets.allows
   )
 
   if newPlaylist == desiredPlaylist then return end
@@ -265,6 +267,21 @@ local function announceLoading()
       )
     )
   end
+
+  local unused = PlaylistSets.takeUnused()
+  if #unused == 0 then return end
+
+  local titles = {}
+  for index = 1, #unused do
+    titles[index] = unused[index].title
+  end
+  ui.showMessage(
+    StrFormat(
+      'You have music for %s, which S3maphore leaves switched off. %s',
+      TableConcat(titles, ', '),
+      howToOpen 'switch it on under Add-ons'
+    )
+  )
 end
 
 StateMachine:state('init_player', function()
@@ -589,6 +606,7 @@ local scriptInterface = {
     onSave = function()
       return {
         playlistEditor = PlaylistCatalog.save(),
+        playlistSets = PlaylistSets.save(),
         deathTrack = MusicManager.getDeathTrack(),
       }
     end,
@@ -597,6 +615,7 @@ local scriptInterface = {
       if not data then return end
 
       PlaylistCatalog.load(data.playlistEditor)
+      PlaylistSets.load(data.playlistSets)
 
       if data.deathTrack then MusicManager.setDeathTrack(data.deathTrack) end
     end,
@@ -607,6 +626,11 @@ local scriptInterface = {
       playbackEpoch = playbackEpoch + 1
       resolvePlaylist()
       PlaylistEditor.refresh()
+
+      local current = MusicManager.currentPlaylist
+      if MusicSettings.MusicEnabled and current and not PlaylistSets.allows(current.id) then
+        MusicManager.skipTrack()
+      end
     end,
     Died = function()
       SendEvent(

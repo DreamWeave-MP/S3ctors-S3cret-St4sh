@@ -1,3 +1,11 @@
+set:
+  id: daggerfall-guild-themes
+  title: "Daggerfall Guild Themes"
+  description: "The guild themes of Daggerfall, for the halls of the Fighters and Mages Guilds."
+  needs: "Dynamic Music - Daggerfall Guild Themes, nexusmods.com/morrowind/mods/53569"
+  enabled: false
+  replaces: [tamriel-rebuilt, project-cyrodiil, muse-cities, muse-hlaalu, muse-redoran, muse-telvanni]
+
 playlists:
   "Daggerfall Guild Themes FG":
     title: "Daggerfall Guild Themes — Fighters Guild"

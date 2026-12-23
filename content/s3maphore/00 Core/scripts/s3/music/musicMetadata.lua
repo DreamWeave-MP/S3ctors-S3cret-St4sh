@@ -6,7 +6,8 @@ local normalizePath = require 'scripts.s3.normalizePath'
 
 local musicUtil = require 'scripts.s3.music.util'
 
-local error, next, StrFormat, StrMatch, type = error, next, string.format, string.match, type
+local error, next, StrFormat, StrMatch, type, unpack =
+  error, next, string.format, string.match, type, unpack or table.unpack
 
 ---@type table<string, S3maphoreTrackMetadata>
 --- Keys are lowercased VFS paths.
@@ -15,6 +16,51 @@ local Tracks = {}
 ---@type table<string, S3maphorePlaylistMetadata>
 --- Keys are lowercased playlist IDs.
 local Playlists = {}
+
+---@type table<string, S3maphorePlaylistSet>
+--- Keys are set IDs.
+local Sets = {}
+
+---@type table<string, string>
+--- The set each playlist belongs to. Keys are lowercased playlist IDs.
+local SetOfPlaylist = {}
+
+---@type { [1]: string, [2]: type, [3]: boolean? }[]
+local SetFields = {
+  { 'id', 'string', true },
+  { 'title', 'string', true },
+  { 'description', 'string' },
+  { 'enabled', 'boolean' },
+  { 'group', 'string' },
+  { 'needs', 'string' },
+  { 'replaces', 'table' },
+}
+
+--- Read which set a file's playlists belong to: a table that describes it, or the ID of one that
+--- another file describes.
+---@param rawSet any
+---@param yamlFile string
+---@return string? setId
+local function loadSet(rawSet, yamlFile)
+  if rawSet == nil or type(rawSet) == 'string' then return rawSet end
+
+  if type(rawSet) ~= 'table' then
+    error(StrFormat('Invalid metadata file %s: set must be a table or the ID of a set', yamlFile))
+  end
+
+  for index = 1, #SetFields do
+    local field, fieldType, required = unpack(SetFields[index])
+    local value = rawSet[field]
+    if value == nil and required or value ~= nil and type(value) ~= fieldType then
+      error(
+        StrFormat('Invalid metadata file %s: set \'%s\' must be a %s', yamlFile, field, fieldType)
+      )
+    end
+  end
+
+  Sets[rawSet.id] = musicUtil.makeReadOnly(rawSet)
+  return rawSet.id
+end
 
 --- Normalize a YAML value into a metadata table.
 --- String values become { title = value }.
@@ -57,6 +103,8 @@ local function loadYamlFile(yamlFile)
     )
   end
 
+  local setId = loadSet(data.set, yamlFile)
+
   ---@type table<string, string|table>?
   local playlistSection = data.playlists
   if playlistSection ~= nil and type(playlistSection) ~= 'table' then
@@ -73,6 +121,7 @@ local function loadYamlFile(yamlFile)
       end
 
       Playlists[key] = musicUtil.makeReadOnly(meta, false, false)
+      if setId then SetOfPlaylist[key] = setId end
     end
   end
 
@@ -126,6 +175,22 @@ local function getTrackDisplayName(vfsPath)
   return StrMatch(fileName, '^(.+)%.%w+$') or fileName
 end
 
+--- Look up the set a playlist belongs to.
+---@param playlistId string
+---@return string? setId
+local function getPlaylistSet(playlistId) return SetOfPlaylist[normalizePath(playlistId)] end
+
+--- Look up what describes a set.
+---@param setId string
+---@return S3maphorePlaylistSet?
+local function getSet(setId) return Sets[setId] end
+
+--- Iterate over all sets. Each iteration yields (set ID, set).
+---@return fun(state: table<string, S3maphorePlaylistSet>, key: string?): string, S3maphorePlaylistSet iter
+---@return table<string, S3maphorePlaylistSet> state
+---@return nil initIndex
+local function iterSets() return next, Sets, nil end
+
 --- Iterate over all registered playlists.
 --- Each iteration yields (lowercased playlistId, metadata).
 ---@return fun(state: table<string, S3maphorePlaylistMetadata>, key: string?): string, S3maphorePlaylistMetadata iter
@@ -144,9 +209,12 @@ local function iterTracks() return next, Tracks, nil end
 local MetadataRegistry = {
   getPlaylistDisplayName = getPlaylistDisplayName,
   getPlaylistMetadata = getPlaylistMetadata,
+  getPlaylistSet = getPlaylistSet,
+  getSet = getSet,
   getTrackDisplayName = getTrackDisplayName,
   getTrackMetadata = getTrackMetadata,
   iterPlaylists = iterPlaylists,
+  iterSets = iterSets,
   iterTracks = iterTracks,
   loadYamlFile = loadYamlFile,
 }

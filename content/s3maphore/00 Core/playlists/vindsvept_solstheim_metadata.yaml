@@ -1,3 +1,10 @@
+set:
+  id: vindsvept-solstheim
+  title: "Vindsvept Solstheim"
+  description: "Vindsvept's folk music for the regions and towns of Solstheim."
+  needs: "Vindsvept Solstheim for Dynamic Music, nexusmods.com/morrowind/mods/53597"
+  enabled: false
+
 playlists:
   "Vindswept Solstheim - Lake":
     title: "Vindsvept — Lake"

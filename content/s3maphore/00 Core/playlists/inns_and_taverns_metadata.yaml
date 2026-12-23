@@ -1,3 +1,11 @@
+set:
+  id: inns-and-taverns
+  title: "Inns and Taverns"
+  description: "Tavern music for inns, clubs and tradehouses."
+  needs: "Inns and Taverns for Dynamic Music, nexusmods.com/morrowind/mods/55294, or the taverns of the CaptainCreepy Music Pack, nexusmods.com/morrowind/mods/51769"
+  enabled: false
+  replaces: [tamriel-rebuilt, project-cyrodiil, muse-cities, muse-empire, muse-hlaalu, muse-redoran, muse-telvanni]
+
 playlists:
   "ms/cell/taverns": "Inns and Taverns - Vanilla"
   "ms/cell/tavern": "Inns and Taverns - Vanilla"

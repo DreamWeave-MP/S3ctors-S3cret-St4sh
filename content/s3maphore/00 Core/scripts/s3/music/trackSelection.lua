@@ -3,6 +3,7 @@
 
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
+local PlaylistSets = require 'scripts.s3.music.playlistSets'
 local SilenceManager = require 'scripts.s3.music.silenceManager'
 local musicUtil = require 'scripts.s3.music.util'
 local randomGen = require 'scripts.s3.randomGen'
@@ -46,6 +47,7 @@ local function getPlaylistIdForTrackSelection(newPlaylist, depth)
     not selectedPlaylist
     or not selectedPlaylist.active
     or next(selectedPlaylist.tracks) == nil
+    or not PlaylistSets.allows(selectedPlaylistId)
   then
     return newPlaylist.id
   end

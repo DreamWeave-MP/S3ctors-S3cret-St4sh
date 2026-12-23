@@ -225,6 +225,138 @@ local function testMusicFilesOnly()
   assertEqual(util.isTrack 'music/a/.gitkeep', false, 'a placeholder')
 end
 
+---@param id string
+---@param enabled boolean
+---@param playlistId string
+---@return table
+local function setFile(id, enabled, playlistId)
+  return {
+    set = { id = id, title = id, enabled = enabled },
+    playlists = { [playlistId] = playlistId },
+  }
+end
+
+---@param saved? table
+---@return table game
+local function bootWithSet(saved)
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = Explore,
+      ['playlists/b.lua'] = playlist('Extra', [[priority = 500, tracks = { 'music/extra.mp3' }]]),
+    },
+    yaml = { ['playlists/b.yaml'] = setFile('extras', false, 'Extra') },
+  }
+  if saved then game.script.engineHandlers.onLoad(saved) end
+  game.start()
+  return game
+end
+
+---A set that is off stays silent, says so once, and is remembered.
+---@return nil
+local function testSetSwitches()
+  local game = bootWithSet()
+  assertEqual(listen(game, 1), 'music/explore.mp3 music/explore.mp3', 'a set that is off')
+  assertEqual(#game.messages, 1, 'a set that is off with its music installed is announced')
+  assert(game.messages[1]:find('extras', 1, true), 'the message names the set')
+
+  local Sets = require 'scripts.s3.music.playlistSets'
+  Sets.switch('extras', true)
+  assertEqual(
+    listen(game, 1),
+    'music/explore.mp3 music/explore.mp3 music/extra.mp3',
+    'a set that was switched on'
+  )
+
+  local saved = game.script.engineHandlers.onSave()
+  game = bootWithSet(saved)
+  assertEqual(game.music.played[1], 'music/extra.mp3', 'the switch is in the save')
+  assertEqual(#game.messages, 0, 'nothing left to announce')
+
+  require('scripts.s3.music.playlistSets').switch('extras', false)
+  game.tick(20)
+  assertEqual(
+    table.concat(game.music.played, ' '),
+    'music/extra.mp3 music/explore.mp3',
+    'switching a set off ends its song'
+  )
+end
+
+---A file with a mistake in it is skipped, and the rest plays.
+---@return nil
+local function testBrokenFilesAreSkipped()
+  local game = boot {
+    plays = true,
+    playlists = {
+      ['playlists/a.lua'] = Explore,
+      ['playlists/b.lua'] = 'return {\n  { id = \n}',
+      ['playlists/c.lua'] = 'return { }, nil + 1',
+      ['playlists/d.lua'] = 'return 7',
+      ['playlists/e.lua'] = [[return {
+        { id = 'Broken' },
+        { id = 'Fine', priority = 500, tracks = { 'music/fine.mp3' },
+          isValidCallback = function() return true end },
+      }]],
+    },
+    yaml = { ['playlists/f.yaml'] = { playlists = 'nothing' } },
+  }
+  game.start()
+  assertEqual(game.music.played[1], 'music/fine.mp3', 'what is not broken still plays')
+
+  local problems = require('scripts.s3.music.loadProblems').all()
+  local files = {}
+  for index = 1, #problems do
+    files[index] = problems[index].file
+    assert(problems[index].reason ~= '', 'every problem has a reason')
+  end
+  assertEqual(
+    table.concat(files, ' '),
+    'playlists/b.lua playlists/c.lua playlists/d.lua playlists/e.lua playlists/f.yaml',
+    'one problem for each broken file'
+  )
+  assert(problems[1].reason:find 'near line %d', 'a mistake in the writing names its line')
+  assert(problems[4].reason:find('"Broken"', 1, true), 'a playlist that cannot be used is named')
+  assertEqual(#game.messages, 1, 'one message on screen for all of them')
+end
+
+---@return nil
+local function testKeys()
+  local toggled, visible = 0, false
+  local game = boot {
+    plays = true,
+    playlists = { ['playlists/a.lua'] = Explore },
+    modules = {
+      ['scripts.s3.music.playlistEditor'] = {
+        init = function() end,
+        isVisible = function() return visible end,
+        refresh = function() end,
+        toggle = function() toggled = toggled + 1 end,
+      },
+    },
+  }
+  game.start()
+
+  game.triggers.S3maphoreOpenPlaylists()
+  assertEqual(toggled, 1, 'the trigger opens the window')
+
+  game.sections.OMWInputBindings['S3maphoreOpenPlaylists.keyboard'] =
+    { device = 'keyboard', button = 97, type = 'trigger', key = 'S3maphoreOpenPlaylists' }
+  visible, game.held[97] = true, true
+  game.triggers.S3maphoreOpenPlaylists()
+  assertEqual(toggled, 1, 'a letter typed in the window does not close it')
+
+  game.triggers.S3maphoreSkipSong()
+  game.tick(20)
+  assertEqual(#game.music.played, 2, 'the trigger skips a song')
+
+  game.held.shift = true
+  game.triggers.S3maphoreSkipSong()
+  assertEqual(game.settings.MusicEnabled, false, 'with Shift it switches music off')
+end
+
+testSetSwitches()
+testBrokenFilesAreSkipped()
+testKeys()
 testOneTrackThenOff()
 testWithoutRepeating()
 testShuffleNeverRepeats()

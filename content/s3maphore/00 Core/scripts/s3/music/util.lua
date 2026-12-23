@@ -364,11 +364,17 @@ end
 
 ---@param deck S3maphorePlaylist[]
 ---@param playback S3maphorePlayback
+---@param allows fun(playlistId: string): boolean
 ---@return S3maphorePlaylist?
-local function firstActivePlaylist(deck, playback)
+local function firstActivePlaylist(deck, playback, allows)
   for i = 1, #deck do
     local playlist = deck[i]
-    if playlist.active and next(playlist.tracks) ~= nil and playlist.isValidCallback(playback) then
+    if
+      playlist.active
+      and next(playlist.tracks) ~= nil
+      and allows(playlist.id)
+      and playlist.isValidCallback(playback)
+    then
       return playlist
     end
   end
@@ -377,10 +383,11 @@ end
 ---@param specialPlaylists S3maphorePlaylist[]
 ---@param playback S3maphorePlayback
 ---@param activePlaydeck S3maphorePlaylist[] sorted deck for the current combat state
+---@param allows fun(playlistId: string): boolean Whether the set a playlist is in is switched on
 ---@return S3maphorePlaylist?
-local function getActivePlaylistByPriority(specialPlaylists, playback, activePlaydeck)
-  return firstActivePlaylist(specialPlaylists, playback)
-    or firstActivePlaylist(activePlaydeck, playback)
+local function getActivePlaylistByPriority(specialPlaylists, playback, activePlaydeck, allows)
+  return firstActivePlaylist(specialPlaylists, playback, allows)
+    or firstActivePlaylist(activePlaydeck, playback, allows)
 end
 
 ---@param groupName string

@@ -1,2 +1,9 @@
+set:
+  id: muse-vampires
+  group: "MUSE"
+  title: "Vampires"
+  description: "Music for fights with vampires."
+  needs: "Vampire Combat from the CaptainCreepy Music Pack, nexusmods.com/morrowind/mods/51769"
+
 playlists:
   "ms/combat/vampire": "Vampire Combat"

@@ -1,3 +1,11 @@
+set:
+  id: redguard
+  title: "Redguard"
+  description: "The Redguard soundtrack, for the coast of Cyrodiil."
+  needs: "Elder Scrolls Adventures Redguard Music for Cyrodiil, nexusmods.com/morrowind/mods/56798"
+  enabled: false
+  replaces: [project-cyrodiil]
+
 playlists:
   "Elder Scrolls Adventures - Redguard: Regions":
     title: "The Elder Scrolls Adventures: Redguard — Regions"

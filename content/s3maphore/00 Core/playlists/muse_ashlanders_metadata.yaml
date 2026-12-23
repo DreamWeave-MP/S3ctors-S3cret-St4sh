@@ -1,3 +1,10 @@
+set:
+  id: muse-ashlanders
+  group: "MUSE"
+  title: "Ashlanders"
+  description: "Music for Ashlander camps, the Cavern of the Incarnate, and fights with Ashlanders."
+  needs: "MUSE Expansion - Ashlander, nexusmods.com/morrowind/mods/51255"
+
 playlists:
   "ms/cell/ashlander": "MUSE - Ashlander Settlement"
   "ms/combat/ashlander": "MUSE - Ashlander Enemies"

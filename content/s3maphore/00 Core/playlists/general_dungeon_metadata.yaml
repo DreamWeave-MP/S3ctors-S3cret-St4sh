@@ -1,3 +1,11 @@
+set:
+  id: general-dungeon
+  title: "General Dungeon"
+  description: "Your own music for any dangerous place indoors, and for the fights there."
+  needs: "Your own music, in the folders music/s3/dungeon and music/s3/dungeon-combat"
+  enabled: false
+  replaces: [muse-daedric, muse-dwemer, muse-sixth-house, muse-tombs, muse-vampires]
+
 playlists:
   "s3/dungeon": "Dungeon"
   "s3/dungeon-combat": "Dungeon-Combat"

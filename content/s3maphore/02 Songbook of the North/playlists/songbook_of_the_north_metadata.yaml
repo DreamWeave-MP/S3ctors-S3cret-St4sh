@@ -1,3 +1,9 @@
+set:
+  id: songbook-of-the-north
+  title: "Songbook of the North"
+  description: "Music for the towns, wilds and battles of Skyrim. The music is included."
+  needs: "Skyrim: Home of the Nords, for its places"
+
 playlists:
   "shotn/city":
     title: "City"

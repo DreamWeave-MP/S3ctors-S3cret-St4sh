@@ -12,19 +12,23 @@ local playback = {
 local ready, revision = false, 0
 local decks = { Manager.explorePlaylists, Manager.battlePlaylists, Manager.specialPlaylists }
 local copy, equals = Reconciler.copy, Reconciler.equals
+
+---@return nil
+local function changed()
+  revision = revision + 1
+  if not ready then return end
+  for i = 1, #decks do
+    table.sort(decks[i], Manager.priorityThenRegistration)
+  end
+  gameSelf:sendEvent('S3maphoreCatalogChanged', {})
+end
+
 local catalog = Reconciler.new {
   playback = playback,
   prepare = function(p) musicUtil.initMissingPlaylistFields(p, Manager.INTERRUPT) end,
   register = function(p) Manager.registerPlaylist(p) end,
   remove = Manager.unregisterPlaylist,
-  changed = function()
-    revision = revision + 1
-    if not ready then return end
-    for i = 1, #decks do
-      table.sort(decks[i], Manager.priorityThenRegistration)
-    end
-    gameSelf:sendEvent('S3maphoreCatalogChanged', {})
-  end,
+  changed = changed,
   report = function(message) print('[ S3MAPHORE editor ]: ' .. message) end,
 }
 local finishLoading, view = catalog.finishLoading, catalog.view
@@ -33,6 +37,10 @@ function catalog.finishLoading()
   finishLoading()
   ready = true
 end
+
+---Take note of a change to the playlists that was made elsewhere.
+---@return nil
+function catalog.touch() changed() end
 
 function catalog.copy(value) return copy(value) end
 

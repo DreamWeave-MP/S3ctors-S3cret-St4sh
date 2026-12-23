@@ -1,3 +1,10 @@
+set:
+  id: muse-hlaalu
+  group: "MUSE"
+  title: "House Hlaalu"
+  description: "Music for Hlaalu towns, and fights with House Hlaalu."
+  needs: "MUSE Expansion - Hlaalu, nexusmods.com/morrowind/mods/54639"
+
 playlists:
   "ms/cell/hlaalu": "MUSE - Hlaalu Settlement"
   "ms/combat/hlaalu": "MUSE - Hlaalu Enemies"

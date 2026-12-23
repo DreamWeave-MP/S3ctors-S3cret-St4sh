@@ -1,3 +1,10 @@
+set:
+  id: muse-redoran
+  group: "MUSE"
+  title: "House Redoran"
+  description: "Music for Redoran towns, and fights with House Redoran."
+  needs: "MUSE Expansion - Redoran, nexusmods.com/morrowind/mods/55082"
+
 playlists:
   "ms/cell/redoran": "MUSE - Redoran Settlement"
   "ms/combat/redoran": "MUSE - Redoran Enemies"
