@@ -323,6 +323,24 @@ local function testValidator()
   refusesRoot(loop, '/content/0: this layout contains itself')
 end
 
+-- Neither format's reader guesses at a version it was not written for, older ones included.
+local function testOnlyTheCurrentVersionIsRead()
+  for _, version in next, { 0, 2, '1' } do
+    local read, problem = pcall(H3UI.deserialize, {
+      h3ui = version,
+      root = { component = 'text' },
+    })
+    local refusal = StrFormat('Unsupported H3 UI document version: %s', version)
+    assert(not read and problem:find(refusal, 1, true), problem)
+
+    assertFails(
+      function() validate { h3ui_layout = version } end,
+      StrFormat('Unsupported H3 UI layout version: %s', version)
+    )
+  end
+  assert(not pcall(H3UI.deserialize, { root = { component = 'text' } }))
+end
+
 testEncoder()
 testEveryKindOfValueRoundTrips()
 testWidgetTypes()
@@ -334,5 +352,6 @@ testWhatCannotBeExported()
 testALayoutUsedTwiceIsWrittenTwice()
 testThePublicCall()
 testValidator()
+testOnlyTheCurrentVersionIsRead()
 
 print 'H3UI layout export tests passed'

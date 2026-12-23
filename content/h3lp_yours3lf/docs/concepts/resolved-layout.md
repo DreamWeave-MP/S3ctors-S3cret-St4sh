@@ -15,6 +15,19 @@ A program that draws H3UI outside the game reads the second. If it started from 
 
 The format is not a way to save an interface's state, and not a way to ship an interface without H3UI. Nothing reads it back into the engine.
 
+## Making one
+
+In the game, `I.H3UI.exportLayout(layout)` gives the document as a plain table, and `I.H3UI.encodeLayout(document)` its JSON. See [Resolved layouts](@/h3lp_yours3lf/docs/api/interfaces/h3ui.md#resolved-layouts).
+
+With no game running, a command in the repository writes the layouts H3UI is tested with:
+
+```sh
+luajit tests/support/exportLayout.lua inventoryPanel morrowind
+luajit tests/support/exportLayout.lua --list
+```
+
+The same files are kept in `tests/golden`, one folder per theme.
+
 ## The document
 
 ```json
@@ -125,3 +138,24 @@ Each of these is an error that names the path:
 - a layout that contains itself.
 
 A layout used in two places is written twice.
+
+## Versions
+
+Both formats carry one whole number, and each has its own. H3UI reads the current version of each and refuses every other, older ones too, instead of guessing.
+
+`h3ui_layout` goes up when a reader of the current version could fail on a new document or draw it wrong:
+
+- a field, widget type, property, event or kind of value is added, removed or renamed;
+- something keeps its name but changes its meaning, its units or how it is written;
+- the bytes for the same layout change.
+
+Readers refuse what they do not know, so adding counts as much as removing. A theme that looks different, or a component built from other widgets, does not change the version. Old documents are not converted: export the layout again.
+
+`h3ui` goes up when a document already written would be refused or would mean something else:
+
+- the shape of the document, or how a vector, colour, token or `UNSET` is written, changes;
+- a component, recipe or option is removed or renamed, or changes its meaning.
+
+A new component, recipe or option does not change it. An older H3UI refuses a component it does not have, by name.
+
+These documents may be written by hand or kept by other programs, so a release that raises `h3ui` says in its notes what changed and how to rewrite an old one.
