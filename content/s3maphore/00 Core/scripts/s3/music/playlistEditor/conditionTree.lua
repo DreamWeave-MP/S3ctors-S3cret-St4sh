@@ -11,11 +11,12 @@ local Text = require 'scripts.s3.music.text'
 
 local Registry = PlaylistConditions.registry
 
-local Assert, MathFloor, MathHuge, PCall, StrFormat, StrGsub, StrUpper, TableConcat, TableInsert, TableRemove, ToNumber, ToString =
+local Assert, MathFloor, MathHuge, PCall, StrFind, StrFormat, StrGsub, StrUpper, TableConcat, TableInsert, TableRemove, ToNumber, ToString =
   assert,
   math.floor,
   math.huge,
   pcall,
+  string.find,
   string.format,
   string.gsub,
   string.upper,
@@ -406,6 +407,27 @@ function ConditionTree.summary(node)
     return Text(StrFormat(negated and 'Group_%s_Not' or 'Group_%s', node.kind))
   end
   return leafSummary(node, negated)
+end
+
+---What is the case while a rule is not met. Of a place name that has to contain one thing and not
+---another, only what is wrong with the name of the place the player is in.
+---@param node S3maphoreConditionNode
+---@param placeName string
+---@return string
+function ConditionTree.whyNot(node, placeName)
+  if node.kind == 'rule' and node.id == 'cellNameMatch' then
+    local patterns = node.args[1]
+    for index = 1, #patterns.disallowed do
+      local pattern = patterns.disallowed[index]
+      if StrFind(placeName, pattern, 1, true) then
+        return ConditionTree.summary(
+          PlaylistConditions.rule('cellNameMatch', { allowed = { pattern }, disallowed = {} })
+        )
+      end
+    end
+    node = PlaylistConditions.rule('cellNameMatch', { allowed = patterns.allowed, disallowed = {} })
+  end
+  return ConditionTree.summary { kind = 'not', child = node }
 end
 
 ---Whether a rule with nothing filled in can never match.

@@ -58,7 +58,7 @@ local function missingRule(id, root)
   end
 
   if node.kind ~= 'or' then
-    return Text('WhyRule', { rule = ConditionTree.summary { kind = 'not', child = node } })
+    return Text('WhyRule', { rule = ConditionTree.whyNot(node, Playback.state.cellName) })
   end
   local rules = {}
   for index = 1, #node.children do

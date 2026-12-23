@@ -164,6 +164,25 @@ says(
   When.cellNameMatch { allowed = { 'mine' }, disallowed = { 'camp' } },
   'The place name contains mine, but not camp'
 )
+
+-- Why a playlist does not play says only what is wrong with the place the player is in.
+local mine = When.cellNameMatch { allowed = { 'mine' }, disallowed = { 'camp', 'fort' } }
+assertEqual(
+  ConditionTree.whyNot(mine, 'balmora'),
+  'The place name does not contain mine',
+  'another place'
+)
+assertEqual(
+  ConditionTree.whyNot(mine, 'old mine, fort'),
+  'The place name contains fort',
+  'a place left out'
+)
+assertEqual(
+  ConditionTree.whyNot(When.isInCombat(), 'balmora'),
+  'You are not fighting',
+  'any other rule'
+)
+
 says(
   When.localMerchantType { Armor = true, Repair = true },
   'Someone here offers armor and repairs'
