@@ -69,11 +69,14 @@ local function create(layout)
   return element
 end
 
-local function section()
+local stored = {}
+local function section(name)
+  stored[name] = stored[name] or {}
+  local values = stored[name]
   return {
-    get = noop,
-    set = noop,
-    asTable = function() return {} end,
+    get = function(_, key) return values[key] end,
+    set = function(_, key, value) values[key] = value end,
+    asTable = function() return values end,
     subscribe = noop,
     setLifeTime = noop,
   }
@@ -138,8 +141,10 @@ local modules = {
     sendGlobalEvent = noop,
   },
   ['openmw.input'] = {
-    CONTROLLER_BUTTON = { LeftShoulder = 1, RightShoulder = 2, Y = 3 },
-    KEY = {},
+    CONTROLLER_BUTTON = { LeftShoulder = 1, RightShoulder = 2, Y = 3, B = 4 },
+    KEY = { Escape = 41, F6 = 63, F7 = 64, F8 = 65 },
+    getKeyName = function(code) return StrFormat('key %d', code) end,
+    isKeyPressed = function() return false end,
     isMouseButtonPressed = function() return false end,
   },
   ['openmw.interfaces'] = Interfaces,
@@ -268,6 +273,20 @@ modules['openmw.markup'] = { loadYaml = function(path) return Yaml[path] end }
 
 for name, module in next, modules do
   package.loaded[name] = module
+end
+
+-- What the menu script gives them the first time. Silence is off, for a start.
+for _, group in ipairs(require 'scripts.s3.music.settingList') do
+  section(group.section)
+  for _, setting in ipairs(group.settings) do
+    stored[group.section][setting.key] = setting.default
+  end
+end
+stored.SettingsS3MusicSilenceConfig.GlobalSilenceToggle = false
+section 'OMWInputBindings'
+for _, trigger in next, require 'scripts.s3.music.keyBindings' do
+  local slot = trigger.slots[1]
+  stored.OMWInputBindings[slot.id] = { button = slot.default, device = 'keyboard' }
 end
 
 local Registry = require 'scripts.s3.music.musicMetadata'
@@ -584,6 +603,70 @@ local function testCopyingASong()
   Catalog.delete 'Fight'
   Editor.refresh()
   click 'category/tab_1'
+end
+
+---Settings are stored as they are changed, and a number only once it can be used.
+---@return nil
+local function testSettings()
+  local music = stored.SettingsS3Music
+  local silence = stored.SettingsS3MusicSilenceConfig
+  click 'views/tab_3'
+  assert(shows 'Play music', 'the first group is open')
+  assert(not find 'actions/reset' or not find('actions/reset').events.mouseClick, 'as it came')
+  click 'BannerEnabled/value'
+  assertEqual(music.BannerEnabled, true, 'a switch is stored')
+  click 'actions/reset'
+  assertEqual(music.BannerEnabled, false, 'and Reset puts it back')
+
+  click 'groups/group4'
+  assert(not find 'GlobalSilenceChance/value', 'what silence is like waits for there to be any')
+  click 'GlobalSilenceToggle/value'
+  typeIn('GlobalSilenceChance/value', '40')
+  assertEqual(silence.GlobalSilenceChance, 0.4, 'a percentage is stored as a share')
+  typeIn('ExploreSilenceMin/value', '500')
+  assert(shows 'The longest must not be shorter', 'the header says what is wrong')
+  assertEqual(silence.ExploreSilenceMin, 0, 'and it is not stored')
+  typeIn('ExploreSilenceMin/value', '5')
+  assert(not shows 'The longest must not be shorter', 'until it is right')
+  assertEqual(silence.ExploreSilenceMin, 5, 'then it is')
+  click 'views/tab_1'
+end
+
+---@return nil
+local function testPickingKeys()
+  local bindings = stored.OMWInputBindings
+  local open, skip = 'S3maphoreOpenPlaylists.keyboard', 'S3maphoreSkipSong.keyboard'
+  click 'views/tab_3'
+  click 'groups/group5'
+  assert(shows 'key 63', 'each key is shown')
+  local clear = find(StrFormat('%s/clear', open)).events
+  assert(not (clear and clear.mouseClick), 'the window keeps its only key')
+  assert(not Focus.press('keyboard', 70), 'a key is only a key')
+
+  click(StrFormat('%s/pick', skip))
+  assert(shows 'Press a key', 'until one is asked for')
+  assert(Editor.isPickingKey(), 'and no trigger goes off meanwhile')
+  assert(Focus.press('controller', 1), 'a button is not a key')
+  assert(Focus.press('keyboard', 64), 'one that is taken')
+  assertEqual(messages[#messages], 'That is already used for: Previous song.', 'is refused')
+  Focus.press('keyboard', 70)
+  frame()
+  assertEqual(bindings[skip].button, 70, 'the next is stored')
+  assert(shows 'key 70' and not shows 'Press a key', 'and shown')
+  assert(Editor.isPickingKey(), 'the press that did it pulls no trigger')
+  Editor.update()
+  assert(not Editor.isPickingKey(), 'but the one after it does')
+
+  click(StrFormat('%s/pick', skip))
+  Focus.press('keyboard', 41)
+  escape()
+  assert(Editor.isVisible() and not shows 'Press a key', 'Escape stops waiting, and no more')
+  click(StrFormat('%s/clear', skip))
+  assertEqual(bindings[skip].button, nil, 'a key can be taken away')
+  click 'actions/reset'
+  assertEqual(bindings[skip].button, 65, 'and Reset brings them all back')
+  assertEqual(bindings['S3maphoreSkipSong.controller'], nil, 'and leaves no trace of the others')
+  click 'views/tab_1'
 end
 
 local function testProperties()
@@ -1102,6 +1185,8 @@ testLeavingAsks()
 testSwitchingOff()
 testTracks()
 testCopyingASong()
+testSettings()
+testPickingKeys()
 testProperties()
 testReverting()
 testInterruptModes()

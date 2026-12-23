@@ -8,9 +8,9 @@ api_docs = true
 kind = "guide"
 +++
 
-Press `F6` in game to open the playlist editor, and again to close it. S3maphore's settings page has a place to pick another key, or a controller button.
+Press `F6` in game to open the playlist editor, and again to close it. You can pick another key, or a controller button, under [Settings](#settings).
 
-The two buttons at the top left switch between your playlists and the [add-ons](#add-ons). The bar across the bottom is the [music player](#the-music-player).
+The three buttons at the top left switch between your playlists, the [add-ons](#add-ons) and the [settings](#settings). The bar across the bottom is the [music player](#the-music-player).
 
 The left side lists the playlists that have music to play. The buttons above the list switch between exploration, battle and event playlists, and the box below them searches by name. Playlists whose music is not installed are left out; **Show hidden** at the bottom lists them. A bright name is a playlist you changed, a dark one is disabled, and a red one has no music. Playlists of an add-on that is off are left out too, and can be opened from the [Add-ons](#add-ons) page. A fourth list, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
 
@@ -31,7 +31,7 @@ The bar shows the song that is playing, who made it, and the playlist it is from
 
 Listening changes nothing in your game. It ends when you press **Stop**, close the window or go somewhere else, and the music that belongs there comes back.
 
-With the window closed, `F7` goes back a song and `F8` skips one. Both keys can be changed on S3maphore's settings page.
+With the window closed, `F7` goes back a song and `F8` skips one. Both keys can be changed under [Settings](#settings).
 
 ## Making a playlist
 
@@ -93,6 +93,12 @@ The playlist's name, its description, and who made its music. The name is what t
 
 If S3maphore could not use a playlist file, **Problems** is at the top of that list. It names the file and says what is wrong with it. Everything else still plays.
 
+## Settings
+
+**Settings** holds what goes for all music. Pick a group on the left. A change counts at once, and is kept for every character. Rest the pointer on a name to read what it does. **Reset** puts the open group back to how it came.
+
+To change a key, click it under **Keys** and press the new one; `Escape` leaves it as it was. **X** takes a key away. The key that opens the window can only be taken away while a controller button does the same.
+
 ## Where edits are kept
 
 Edits, names and credits, new playlists and the on/off switch are part of your saved game. Save the game to keep them. Another character's saves are not affected, and playlist files are never changed.
@@ -105,7 +111,7 @@ Edits, names and credits, new playlists and the on/off switch are part of your s
 
 ## Another language
 
-What the window says is in `l10n/S3maphorePlaylists/en.yaml`. Copy that file to one named after your language, such as `de.yaml`, and translate what is between the quotes. Anything you leave out stays in English.
+What the window says is in `l10n/S3maphorePlaylists/en.yaml`. Copy that file to one named after your language, such as `de.yaml`, and translate what is between the quotes. Anything you leave out stays in English. Swedish has the settings so far.
 
 ## Without a mouse
 

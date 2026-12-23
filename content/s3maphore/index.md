@@ -345,7 +345,7 @@ Press `F6` to open the playlists. There you can see and change what plays where,
 
 Press `F8` to skip the current song, and `F7` to go back to the one before. Hold Shift as well to switch all music on or off.
 
-Both keys can be changed on S3maphore's settings page, where you can also pick a controller button for each. The same page has switches for the song name on screen and for debug messages.
+Both keys can be changed under **Settings** in the same window, where you can also pick a controller button for each. The other settings are there too, such as showing the song name on screen.
 
 S3maphore is in English and partly in Swedish. More translations are greatly welcomed!
 
@@ -355,37 +355,7 @@ The [S3maphore documentation](@/s3maphore/docs/_index.md) covers playlist creati
 
 ### Settings
 
-S3maphore's main settings group is a `Player` scoped storage section called `SettingsS3Music`. It contains the following keys and values:
-
-1. `Enable Debug Messages` - `Checkbox` - Whether or not to use verbose logging. See `openmw.log` for more details. Every line with S3maphore log outputs will start with `[ S3MAPHORE ]:`
-
-1. `Enable Music` - `Checkbox` - Whether or not S3maphore will play music *at all*. Disabling it stops S3maphore playback; re-enabling it resumes normal contextual resolution.
-
-1. `Show Track Info` - `Checkbox` - Whether or not the current playlist and track names will be shown when S3maphore changes songs.
-
-1. `Enable Combat Music` - `Checkbox` - If this is disabled, combat music will never play. Added by request.
-
-1. `Finish Previous Track` - `Checkbox` - Enabled by default, this setting prevents playlist changes with the same interrupt mode from interrupting music playback.
-
-1. `Allow Friendly Interior Playlist Override` - `Checkbox` - disabled by default, this setting allows overriding the finish previous track setting, when entering a friendly interior, such as a tavern.
-
-1. `Allow Dungeon Playlist Override` - `Checkbox`  - enabled by default, overrides the finish previous track setting when entering a dungeon.
-
-1. `Allow Overworld Playlist Override` - `Checkbox` - disabled by default, allows playlist changes while traversing exteriors to override one another. May be removed in a later version as this was the main reason `Finish Previous Track` was implemented in the first place.
-
-1. `Default Fade Duration` - `Number` - Global fadeOut duration used between tracks if a playlist doesn't specify its own.
-
-1. `Enable Silence Tracks` - `Checkbox` - Enabled by default, allows S3maphore to stop music playback for a specified amount of time between track changes in the same playlist.
-
-1. `Global Silence Chance` - `Number` - Defaults to `0.15`, this is the global chance for silence tracks to play. If a playlist specifies this value itself, that is used instead.
-
-1. `Explore Silence Min Duration` - `Number` - Minimum duration for playback to stop between tracks, during Explore playlists. Randomly selected between this and the maximum value.
-
-1. `Explore Silence Max Duration` - `Number` - Maximum duration for playback to stop between tracks, during Explore playlists. Randomly selected between this and the minimum value.
-
-1. `Battle Silence Min Duration` - `Number` - Minimum duration for playback to stop between tracks, during Battle playlists. Randomly selected between this and the maximum value.
-
-1. `Battle Silence Max Duration` - `Number` - Maximum duration for playback to stop between tracks, during Battle playlists. Randomly selected between this and the minimum value.
+The settings are in the playlist window, under **Settings**. [Settings](@/s3maphore/docs/api/settings.md) lists each one, with its default and where it is stored.
 
 Playlist activation is runtime state. `S3maphore.setPlaylistActive(id, state)` can enable or disable a registered playlist during the current session; registration restores the playlist's declared `active` value on the next load. S3maphore does not persist activation independently by playlist ID.
 

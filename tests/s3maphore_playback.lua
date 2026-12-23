@@ -319,13 +319,14 @@ end
 
 ---@return nil
 local function testKeys()
-  local toggled, visible = 0, false
+  local picking, toggled, visible = false, 0, false
   local game = boot {
     plays = true,
     playlists = { ['playlists/a.lua'] = Explore },
     modules = {
       ['scripts.s3.music.playlistEditor'] = {
         init = function() end,
+        isPickingKey = function() return picking end,
         isVisible = function() return visible end,
         refresh = function() end,
         toggle = function() toggled = toggled + 1 end,
@@ -343,6 +344,11 @@ local function testKeys()
   visible, game.held[97] = true, true
   game.triggers.S3maphoreOpenPlaylists()
   assertEqual(toggled, 1, 'a letter typed in the window does not close it')
+
+  game.held[97], picking = nil, true
+  game.triggers.S3maphoreOpenPlaylists()
+  assertEqual(toggled, 1, 'nor does a key that is pressed to be picked')
+  picking = false
 
   game.triggers.S3maphoreSkipSong()
   game.tick(20)

@@ -112,7 +112,7 @@ added = [
   "Playlist files can declare when they play with When, which the window can read. An isValidCallback still works.",
   "Everything the window says can be translated: see l10n/S3maphorePlaylists.",
   "A message on screen and in the log when S3maphore stops making progress, with what it is waiting for.",
-  "The keys can be changed on the settings page, and controller buttons can be picked for them.",
+  "The settings are in that window now, under Settings, instead of in OpenMW's settings menu. Its keys can be changed there, and controller buttons can be picked for them.",
   "A track in a playlist file no longer needs music/ in front of it.",
   "The version is the first thing S3maphore writes to the log.",
 ]

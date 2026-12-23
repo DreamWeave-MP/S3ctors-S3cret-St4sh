@@ -303,11 +303,10 @@ local function announceProblems()
   local problems = LoadProblems.all()
   if #problems == 0 then return end
 
-  local key = Keys.label(Keys.Open)
   ui.showMessage(
     Text(
-      key and 'AnnounceProblems' or 'AnnounceProblemsWithoutKey',
-      { count = #problems, file = problems[1].file, key = key }
+      'AnnounceProblems',
+      { count = #problems, file = problems[1].file, key = Keys.label(Keys.Open) }
     )
   )
 end
@@ -526,18 +525,25 @@ local function reportStalls(dt)
   ui.showMessage(Text('AnnounceStalled', { seconds = stalledSeconds }))
 end
 
+---Whether what pulled a trigger was meant for the playlist window, as text or as the new key to use.
+---@param trigger S3maphoreKeyTrigger
+---@return boolean
+local function isForWindow(trigger)
+  return PlaylistEditor.isVisible() and (PlaylistEditor.isPickingKey() or Keys.isTyping(trigger))
+end
+
 Keys.on(Keys.Open, function()
-  if PlaylistEditor.isVisible() and Keys.isTyping(Keys.Open) then return end
+  if isForWindow(Keys.Open) then return end
   PlaylistEditor.toggle()
 end)
 
 Keys.on(Keys.Previous, function()
-  if PlaylistEditor.isVisible() and Keys.isTyping(Keys.Previous) then return end
+  if isForWindow(Keys.Previous) then return end
   Player.previous()
 end)
 
 Keys.on(Keys.Skip, function()
-  if PlaylistEditor.isVisible() and Keys.isTyping(Keys.Skip) then return end
+  if isForWindow(Keys.Skip) then return end
 
   if input.isShiftPressed() then
     MusicManager.overrideMusicEnabled()

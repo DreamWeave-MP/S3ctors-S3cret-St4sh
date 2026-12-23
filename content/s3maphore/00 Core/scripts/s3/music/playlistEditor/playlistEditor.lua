@@ -29,6 +29,7 @@ local makePlayerStrip = require 'scripts.s3.music.playlistEditor.playerStrip'
 local makePlaylistList = require 'scripts.s3.music.playlistEditor.playlistList'
 local makeProperties = require 'scripts.s3.music.playlistEditor.properties'
 local makeSession = require 'scripts.s3.music.playlistEditor.session'
+local makeSettings = require 'scripts.s3.music.playlistEditor.settings'
 local makeTracks = require 'scripts.s3.music.playlistEditor.tracks'
 
 local MathFloor, MathMax, MathMin, StrFormat, TableConcat =
@@ -63,8 +64,8 @@ local StateTones = {
   Playing = 'positive',
   Waiting = 'positive',
 }
-local ViewNames = { Text 'ViewPlaylists', Text 'ViewAddons' }
-local AddonsView = 2
+local ViewNames = { Text 'ViewPlaylists', Text 'ViewAddons', Text 'ViewSettings' }
+local PlaylistsView, AddonsView, SettingsView = 1, 2, 3
 
 local PlaylistEditor = {}
 
@@ -105,6 +106,7 @@ local context = {
   changed = function() end,
   leavePage = function() end,
   rebuild = function() end,
+  rebuildHeader = function() end,
   rebuildList = function() end,
   refocus = function() end,
   browse = function() end,
@@ -114,6 +116,10 @@ local context = {
 }
 
 local addons = makeAddons(context)
+local settings = makeSettings(context)
+-- What stands in the place of the playlists and the open one.
+---@type table<integer, S3maphorePlaylistEditorAddons|S3maphorePlaylistEditorSettings>
+local otherViews = { [AddonsView] = addons, [SettingsView] = settings }
 local playlistList = makePlaylistList(context)
 local strip = makePlayerStrip(context)
 ---@type S3maphorePlaylistEditorPage[]
@@ -131,6 +137,7 @@ local function resetPages()
   for index = 1, #pages do
     pages[index].reset()
   end
+  settings.reset()
   mode, exported, failure, justSaved = nil, nil, nil, false
 end
 
@@ -176,6 +183,8 @@ local function rebuildHeader()
   if pane.header then pane.header.rebuild() end
 end
 
+context.rebuildHeader = rebuildHeader
+
 ---@return nil
 function context.rebuildList()
   if pane.list then pane.list.rebuild() end
@@ -220,7 +229,7 @@ end
 ---@return string? path
 ---@return string? name
 local function songToCopy()
-  if mode or view == AddonsView or tab ~= SongsTab then return end
+  if mode or view ~= PlaylistsView or tab ~= SongsTab then return end
   return pages[SongsTab].copying()
 end
 
@@ -241,7 +250,7 @@ end
 ---@return nil
 function context.changed()
   failure, justSaved = nil, false
-  if view ~= AddonsView and headerIsOld() then rebuildHeader() end
+  if view == PlaylistsView and headerIsOld() then rebuildHeader() end
 end
 
 ---@param layout openmw.ui.Layout
@@ -369,6 +378,7 @@ end
 local function setView(index)
   if view == index then return end
   view, mode, exported, failure = index, nil, nil, nil
+  settings.reset()
   rebuildAll()
 end
 
@@ -380,7 +390,7 @@ function context.show(id)
     if id ~= session.id then session.open(id) end
     resetPages()
     playlistList.reveal(id)
-    view, tab = 1, 1
+    view, tab = PlaylistsView, 1
     rebuildAll()
   end
   if id == session.id and not mode then
@@ -463,7 +473,8 @@ local function buildList(scope, size)
     },
   }
 
-  local rest = (view == AddonsView and addons.buildList or playlistList.build)(scope, listSize)
+  local other = otherViews[view]
+  local rest = (other and other.buildList or playlistList.build)(scope, listSize)
   for index = 1, #rest do
     children[index + 1] = rest[index]
   end
@@ -487,7 +498,7 @@ end
 ---@param intent 'use'|'remove'
 ---@return boolean handled
 local function onIntent(intent)
-  if view == AddonsView or mode or not session.working then return false end
+  if view ~= PlaylistsView or mode or not session.working then return false end
   local page = pages[tab]
   if page.intent and page.intent(intent) then return true end
   if intent == 'remove' or page.intent then return false end
@@ -499,7 +510,8 @@ end
 ---@param size openmw.util.Vector2
 ---@return openmw.ui.LayoutOrElement[]
 local function buildHeader(scope, size)
-  if view == AddonsView then return addons.buildHeader(scope, size) end
+  local other = otherViews[view]
+  if other then return other.buildHeader(scope, size) end
 
   local working = session.working
   shownDirty, shownProblem = session.dirty(), session.problem()
@@ -698,7 +710,8 @@ end
 ---@param size openmw.util.Vector2
 ---@return openmw.ui.LayoutOrElement[]
 local function buildBody(scope, size)
-  if view == AddonsView then return addons.buildBody(scope, size) end
+  local other = otherViews[view]
+  if other then return other.buildBody(scope, size) end
   if mode == 'new' then return newPage.build(scope, size) end
   if mode == 'export' then return buildExport(scope, size) end
 
@@ -806,7 +819,8 @@ local function stepBack()
     context.rebuild()
     return true
   end
-  return view ~= AddonsView and session.working ~= nil and pages[tab].cancel()
+  if view == SettingsView then return settings.cancel() end
+  return view == PlaylistsView and session.working ~= nil and pages[tab].cancel()
 end
 
 ---@return nil
@@ -882,7 +896,16 @@ local function mount()
 
   buildPanes(scope, windowSize)
   element = ui.create(window)
-  surface = base.surface { onCancel = cancel, onIntent = onIntent }
+  surface = base.surface {
+    onCancel = cancel,
+    onIntent = onIntent,
+    ---@param device H3UI.InputBindingDevice
+    ---@param button integer
+    ---@return boolean
+    onPress = function(device, button)
+      return view == SettingsView and settings.onPress(device, button)
+    end,
+  }
 end
 
 ---@return nil
@@ -900,25 +923,32 @@ function PlaylistEditor.refresh()
   context.rebuildList()
   if view == AddonsView or not session.dirty() and not mode then
     session.refresh()
-    context.rebuild()
+    -- The settings do not show the playlists, and a field may be in use there.
+    if view ~= SettingsView then context.rebuild() end
   end
 end
+
+---Whether the next key or button is the player's pick for one of S3maphore's own.
+---@return boolean
+function PlaylistEditor.isPickingKey() return view == SettingsView and settings.isPickingKey() end
 
 ---Follow the music. Called every frame.
 ---@return nil
 function PlaylistEditor.update()
-  if not element or not strip.update() then return end
+  if not element then return end
+  if view == SettingsView then settings.follow() end
+  if not strip.update() then return end
   for index = 1, #pages do
     if pages[index].follow then pages[index].follow() end
   end
-  if view ~= AddonsView then rebuildHeader() end
+  if view == PlaylistsView then rebuildHeader() end
 end
 
 ---The buttons of a controller that work a music player.
 ---@param button integer
 ---@return nil
 function PlaylistEditor.onControllerButton(button)
-  if not element or Dialog.isOpen() then return end
+  if not element or Dialog.isOpen() or PlaylistEditor.isPickingKey() then return end
   if button == input.CONTROLLER_BUTTON.LeftShoulder then
     Player.previous()
   elseif button == input.CONTROLLER_BUTTON.RightShoulder then
@@ -956,6 +986,7 @@ local function close()
   unmount()
   Player.stop()
   pages[SongsTab].stopCopying()
+  settings.reset()
   mode, exported, failure = nil, nil, nil
   core.sendGlobalEvent 'S3maphorePlaylistEditorClosed'
   Interfaces.UI.removeMode(Interfaces.UI.MODE.Interface)

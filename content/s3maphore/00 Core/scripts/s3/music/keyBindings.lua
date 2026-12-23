@@ -5,31 +5,28 @@
 
 local input = require 'openmw.input'
 
+local StrFormat = string.format
+
+---@param key string
+---@param name string
+---@param help string
+---@param default openmw.input.KeyCode
+---@return S3maphoreKeyTrigger
+local function trigger(key, name, help, default)
+  return {
+    key = key,
+    name = name,
+    help = help,
+    slots = {
+      { id = StrFormat('%s.keyboard', key), device = 'keyboard', default = default },
+      { id = StrFormat('%s.controller', key), device = 'controller' },
+    },
+  }
+end
+
 ---@type table<'Open'|'Previous'|'Skip', S3maphoreKeyTrigger>
 return {
-  Open = {
-    key = 'S3maphoreOpenPlaylists',
-    slots = {
-      { id = 'S3maphoreOpenPlaylists.keyboard', name = 'OpenPlaylistsKey', default = input.KEY.F6 },
-      { id = 'S3maphoreOpenPlaylists.controller', name = 'OpenPlaylistsButton' },
-    },
-  },
-  Previous = {
-    key = 'S3maphorePreviousSong',
-    slots = {
-      {
-        id = 'S3maphorePreviousSong.keyboard',
-        name = 'PreviousSongKey',
-        default = input.KEY.F7,
-      },
-      { id = 'S3maphorePreviousSong.controller', name = 'PreviousSongButton' },
-    },
-  },
-  Skip = {
-    key = 'S3maphoreSkipSong',
-    slots = {
-      { id = 'S3maphoreSkipSong.keyboard', name = 'SkipSongKey', default = input.KEY.F8 },
-      { id = 'S3maphoreSkipSong.controller', name = 'SkipSongButton' },
-    },
-  },
+  Open = trigger('S3maphoreOpenPlaylists', 'KeyOpen', 'KeyOpenHelp', input.KEY.F6),
+  Previous = trigger('S3maphorePreviousSong', 'KeyPrevious', 'KeyPreviousHelp', input.KEY.F7),
+  Skip = trigger('S3maphoreSkipSong', 'KeySkip', 'KeySkipHelp', input.KEY.F8),
 }

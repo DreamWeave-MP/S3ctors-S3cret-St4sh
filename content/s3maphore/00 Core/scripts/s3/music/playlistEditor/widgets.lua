@@ -387,6 +387,20 @@ function Widgets.clipped(ui, text, width, tone)
   }
 end
 
+---The name of something, that says more while the pointer is on it.
+---@param ui H3UI.Scope
+---@param text string
+---@param width number
+---@param events table<string, openmw.async.Callback>
+---@return openmw.ui.Layout
+function Widgets.helped(ui, text, width, events)
+  return ui.text {
+    text = text,
+    props = { autoSize = false, size = UtilVector2(width, Widgets.textSize(ui)) },
+    events = events,
+  }
+end
+
 ---Text in the middle of a fixed width, so that what is beside it stays put when it changes.
 ---@param ui H3UI.Scope
 ---@param text string

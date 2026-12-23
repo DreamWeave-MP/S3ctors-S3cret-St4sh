@@ -285,6 +285,7 @@ tes3 = tes3
 ---@field changed fun() The working copy changed; the header may have something new to say.
 ---@field leavePage fun() Leaves the page that covers the playlist's own.
 ---@field rebuild fun() Draws the page and the header again.
+---@field rebuildHeader fun()
 ---@field rebuildList fun()
 ---@field refocus fun(layout: openmw.ui.Layout) Moves keyboard focus, when the player is using it.
 ---@field select fun(id: string)
@@ -302,6 +303,16 @@ tes3 = tes3
 ---@field buildHeader fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
 ---@field buildList fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
 ---@field reveal fun(setId: string) Opens a set, or the group it is in.
+
+---@class S3maphorePlaylistEditorSettings
+---@field buildBody fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field buildHeader fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field buildList fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
+---@field cancel fun(): boolean Stops waiting for a key. False when it was not.
+---@field follow fun() Called every frame.
+---@field isPickingKey fun(): boolean Whether the next key or button, or the one pressed just now, is to be bound.
+---@field onPress fun(device: H3UI.InputBindingDevice, button: integer): boolean Takes the key or button it waits for.
+---@field reset fun()
 
 ---@class S3maphorePlaylistEditorSelectorOptions
 ---@field events table<string, openmw.async.Callback>?
@@ -734,12 +745,29 @@ tes3 = tes3
 
 ---@class S3maphoreKeySlot
 ---@field default? openmw.input.KeyCode the key that is bound on first install
+---@field device 'keyboard'|'controller' what it takes; a mouse button counts as a key
 ---@field id string the ID of the binding in OpenMW's own list
----@field name string the setting, and the key of its text
 
 ---@class S3maphoreKeyTrigger
+---@field help string the message that says more about it
 ---@field key string the trigger
+---@field name string the message it is called by
 ---@field slots S3maphoreKeySlot[]
+
+---@class S3maphoreSetting
+---@field default boolean|number
+---@field isShare boolean? Whether it is stored from 0 to 1 and shown as a percentage.
+---@field isWhole boolean? Whether it must be a whole number.
+---@field key string
+---@field longest string? The setting it must not go over.
+---@field max number? The most that can be entered. Nothing can be below 0.
+---@field needs string? The setting that has to be on for it to matter.
+---@field shortest string? The setting it must not go under.
+
+---@class S3maphoreSettingGroup
+---@field name string The message it is called by.
+---@field section string The storage section its settings are in.
+---@field settings S3maphoreSetting[]
 
 ---@class S3maphoreMusicMetadataRegistry
 ---@field getDetails fun(kind: S3maphoreMetadataKind, id: string, original?: boolean): S3maphoreDetails A copy to edit, with the player's changes unless `original` is set.

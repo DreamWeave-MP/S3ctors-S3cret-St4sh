@@ -86,6 +86,12 @@ end
 for tier in next, require 'doc.playlistPriority' do
   expect(StrFormat('Tier_%s', tier))
 end
+for _, group in ipairs(require 'scripts.s3.music.settingList') do
+  for _, setting in ipairs(group.settings) do
+    expect(StrFormat('Setting_%s', setting.key))
+    expect(StrFormat('Setting_%s_Help', setting.key))
+  end
+end
 
 local Prefixes = {
   'Category_',
@@ -105,7 +111,7 @@ local Prefixes = {
 for key in next, English do
   local used = built[key] or code:find(StrFormat('\'%s\'', key), 1, true) ~= nil
   -- Two forms of a message that are chosen between by what there is to say.
-  local stem = key:match '^(.-)AtLine$' or key:match '^(.-)WithoutKey$'
+  local stem = key:match '^(.-)AtLine$'
   used = used or stem ~= nil and code:find(StrFormat('\'%s\'', stem), 1, true) ~= nil
   for _, prefix in ipairs(Prefixes) do
     used = used or key:sub(1, #prefix) == prefix
