@@ -8,7 +8,9 @@ api_docs = true
 kind = "guide"
 +++
 
-Press `F4` in game to open the playlist editor, and again to close it. The same key also cycles through OpenMW's own resource statistics.
+Press `F6` in game to open the playlist editor, and again to close it. S3maphore's settings page has a place to pick another key, or a controller button.
+
+The two buttons at the very top switch between your playlists and the [add-ons](#add-ons).
 
 The left side lists every playlist S3maphore knows. The buttons at the top switch between exploration, battle and special playlists, and the box below them searches by name. A fourth, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
 
@@ -41,6 +43,12 @@ Most playlists that come with a mod decide when to play with their own Lua code.
 | Shuffle tracks | Plays the tracks in a random order. |
 | Repeat when all have played | Starts over after the last track. |
 | Play one song, then turn off | Plays a single track, and then nothing until you load a saved game. |
+
+## Add-ons
+
+**Add-ons** lists the sets of playlists that are installed. Each says what it plays, which mod its music comes from, how many of its songs were found, and whether another set plays in the same places. Its switch turns all of its playlists on or off at once, and is part of your saved game.
+
+If S3maphore could not use a playlist file, **Problems** is at the top of that list. It names the file and says what is wrong with it. Everything else still plays.
 
 ## Where edits are kept
 

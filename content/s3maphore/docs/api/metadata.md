@@ -113,7 +113,38 @@ Playlist IDs and track paths are normalized to lowercase, forward-slash paths wi
 
 If multiple YAML files define the same normalized playlist ID or track path, the later-loaded entry replaces the earlier one and S3maphore logs an override message. Keep one metadata owner per key unless an intentional override is part of the mod's design.
 
-Malformed playlist or metadata files abort S3maphore initialization. S3maphore does not continue with a partially loaded music configuration. A metadata table without a string `title` is invalid.
+A metadata file that cannot be read is skipped, with a message on screen and the error in `openmw.log`. What was read before the mistake stays. A metadata table without a string `title` is invalid.
+
+## Sets
+
+A set is a group of playlists that players switch on or off as one, on the **Add-ons** page of S3maphore's window. A `set` at the top of a metadata file puts every playlist the file names into it:
+
+```yaml
+set:
+  id: my-harbor-music
+  title: "Harbor Music"
+  description: "Sea shanties for every harbor on Vvardenfell."
+  needs: "Sea Shanties by Example, nexusmods.com/morrowind/mods/00000"
+  replaces: [muse-regions]
+
+playlists:
+  "harbors/day": "Harbors by Day"
+  "harbors/night": "Harbors by Night"
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string, required | What the player's choice is saved under. Never change it. |
+| `title` | string, required | What the page calls it. |
+| `description` | string | What it plays and where, in a sentence. |
+| `needs` | string | The mod or folder its music comes from, and where to find it. |
+| `enabled` | boolean | Whether it is on until the player says otherwise. True if left out. |
+| `group` | string | A heading to list it under, with other sets of the same group. |
+| `replaces` | list of set IDs | The sets it plays instead of when both are on. This only tells the player; priority still decides. |
+
+To put the playlists of another file into the same set, write its ID instead: `set: my-harbor-music`.
+
+A playlist in no set always may play. A playlist in a set that is off is loaded and can be edited, but never plays.
 
 ## Reading metadata from Lua
 
