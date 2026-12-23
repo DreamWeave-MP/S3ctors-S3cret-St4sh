@@ -1,0 +1,71 @@
+{
+  "schema_version": "2",
+  "document": "lock",
+  "project": "cd195eb1-05e3-4982-bba0-2e23abd9acec",
+  "note": "Written by CI when a release tag is pushed: what each published release's archive contains. Do not edit.",
+  "releases": [
+    {
+      "version": "0.9",
+      "locked_from": "4c618f79dc1935e2348f59b1cbfcfd461ba09c5b",
+      "artifacts": [
+        {
+          "id": "flat",
+          "format": "flat",
+          "filename": "h3lp_yours3lf.zip",
+          "media_type": "application/zip",
+          "size": 52194450,
+          "digests": {
+            "sha256": "7b4fdd1b93f37261e295e3dd845cd2ae775416996eb2dc9a010690a3f3d33247"
+          },
+          "layout": {
+            "release_document": "dreamweave.release.json",
+            "documentation": "h3lp_yours3lf-Documentation/index.html"
+          }
+        }
+      ],
+      "runtimes": {
+        "openmw": ">=0.52"
+      },
+      "platforms": [],
+      "provides": [],
+      "relationships": [],
+      "components": [
+        {
+          "id": "main",
+          "name": "H3lp Yours3lf",
+          "path": ".",
+          "required": true,
+          "default": true,
+          "requires": [],
+          "conflicts": [],
+          "suggested_with": []
+        }
+      ],
+      "groups": [],
+      "extensions": {
+        "openmw": {
+          "components": {
+            "main": {
+              "data_directories": [
+                "."
+              ],
+              "content_files": [
+                "H3lp Yours3lf.esp"
+              ],
+              "groundcover_files": [],
+              "fallback_archives": [],
+              "fallback_entries": {},
+              "config": false,
+              "requires_content": []
+            }
+          },
+          "requires_content": [],
+          "settings": []
+        }
+      },
+      "critical_extensions": [
+        "openmw"
+      ]
+    }
+  ]
+}
