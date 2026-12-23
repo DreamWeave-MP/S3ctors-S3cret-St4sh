@@ -27,33 +27,20 @@ local catalog = Reconciler.new {
   end,
   report = function(message) print('[ S3MAPHORE editor ]: ' .. message) end,
 }
-local finishLoading, save, draft, info, view, documentDiagnostic =
-  catalog.finishLoading,
-  catalog.save,
-  catalog.draft,
-  catalog.info,
-  catalog.view,
-  catalog.documentDiagnostic
+local finishLoading, view = catalog.finishLoading, catalog.view
+---@diagnostic disable-next-line: duplicate-set-field
 function catalog.finishLoading()
   finishLoading()
   ready = true
 end
 
-function catalog.save() return save() end
-
-function catalog.draft(id) return draft(id) end
-
 function catalog.copy(value) return copy(value) end
 
 function catalog.equals(a, b) return equals(a, b) end
 
-function catalog.info(id) return info(id) end
-
 ---A number that is another one after every change to the playlists.
 ---@return integer
 function catalog.revision() return revision end
-
-function catalog.documentDiagnostic() return documentDiagnostic() end
 
 function catalog.category(priority)
   if priority <= PlaylistPriority.Special then return 'Special' end
@@ -109,6 +96,8 @@ function catalog.sections()
   for i = 1, #ids do
     local id = ids[i]
     local record, section = view(id), catalog.section(id)
+    ---@cast record -nil
+    ---@cast section -nil
     local source, entry, transient = record.source, record.entry, record.transientPlaylist
     local playlist = transient or source and source.playlist
     local properties = type(entry) == 'table' and entry.properties
