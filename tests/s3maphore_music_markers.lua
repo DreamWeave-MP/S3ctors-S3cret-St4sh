@@ -59,6 +59,7 @@ local function start(options)
   options.settings = { ForceFinishTrack = false }
   options.activators = activators(options.activators)
   local game = boot(options)
+  game.script.engineHandlers.onLoad(options.saved)
   game.start()
   return game
 end
@@ -464,6 +465,45 @@ local function testATitle()
   assertEqual(game.music.track, 'music/dwemer.mp3', 'its songs play')
 end
 
+---What the player made of it in the window is there again after loading a saved game.
+---@return nil
+local function testSavedEdits()
+  local options = {
+    activators = {
+      { id = 's3m_marker_small_town', name = 'Town' },
+      { id = 's3m_marker_small_mine', name = 'MINE' },
+    },
+    music = { 'music/town/a.mp3', 'music/mine/not this.mp3' },
+  }
+  start(options)
+  local catalog = require 'scripts.s3.music.playlistCatalog'
+  local conditions = require 'scripts.s3.music.playlistConditions'
+
+  local draft = catalog.draft 'Town'
+  draft.properties.priority, draft.properties.tracks = 220, { 'music/other.mp3' }
+  catalog.commit('Town', catalog.delta('Town', draft))
+  catalog.commit('Mine', {
+    condition = conditions.serialize(conditions.all { conditions.rule('region', { 'nowhere' }) }),
+    kind = 'user',
+    properties = { active = true, priority = 900, tracks = { 'music/my own.mp3' } },
+  })
+  options.saved = { playlistEditor = catalog.save() }
+
+  local game = start(options)
+  assertEqual(#problems(), 0, 'nothing is wrong')
+  local made = require('scripts.s3.music.musicManager').registeredPlaylists
+  assertEqual(made.Town.priority, 220, 'an edited playlist')
+
+  goTo(game, outdoors(0, 0), { { recordId = 's3m_marker_small_town', x = 0, y = 0 } }, 0, 0)
+  assertEqual(game.music.track, 'music/other.mp3', 'plays as it was edited')
+  goTo(game, outdoors(9, 9), { { recordId = 's3m_marker_small_mine', x = 0, y = 0 } }, 0, 0)
+  assertEqual(game.music.track, 'music/my own.mp3', 'and a marker can name one the player made')
+
+  require('scripts.s3.music.playlistCatalog').delete 'Mine'
+  game.tick(10)
+  assertEqual(game.music.track, 'music/explore.mp3', 'until they delete it')
+end
+
 ---@return nil
 local function testMistakes()
   local game = start {
@@ -572,6 +612,7 @@ testNoWrongSongFirst()
 testAfterSilence()
 testAPlaylist()
 testATitle()
+testSavedEdits()
 testMistakes()
 testWithoutMarkers()
 testPlaylistsOfOthers()
