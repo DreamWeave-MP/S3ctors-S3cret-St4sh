@@ -33,8 +33,11 @@ package.loaded['openmw.core'] = {
   },
   weather = { records = records { id = 'rain', recordId = 'rain', name = 'Rain' } },
 }
-package.loaded['openmw.types'] =
-  { NPC = { classes = { records = records { id = 'guard', name = 'Guard' } } } }
+package.loaded['openmw.types'] = require 'support.recordStores' {
+  Activator = { { id = 'active_shrine', name = 'Shrine' } },
+  Static = { 'ex_dae_azura', 'in_dwrv_wall00' },
+}
+package.loaded['openmw.types'].NPC.classes = { records = records { id = 'guard', name = 'Guard' } }
 local PlaylistState = { cellId = 'balmora, guild of mages', cellName = 'balmora, guild of mages' }
 package.loaded['scripts.s3.music.playlistState'] = PlaylistState
 
@@ -204,6 +207,54 @@ says(When.exteriorGrid { { x = -2, y = 3 } }, 'The map square is -2, 3')
 says(When.typeCount { max = 10, type = 'Door' }, 'Objects here of the kind door: 10 or less')
 says(When.objectExact(Tilesets.Cave), 'The place is built from Cave pieces')
 says(PlaylistConditions.own(), 'This playlist\'s own check')
+says(When.nearObject({ 'ex_dae_azura' }, 2000), 'You are within 2000 units of ex_dae_azura')
+says(
+  isNot(When.nearObject(Tilesets.Daedric, 3000)),
+  'You are not within 3000 units of Daedric pieces'
+)
+says(
+  When.nearObjectMatch({ allowed = { 'statue' }, disallowed = { 'dae' } }, 1500),
+  'You are within 1500 units of an object whose ID contains statue, but not dae'
+)
+says(When.tilesetShare(Tilesets.Dwemer, 0.55), 'At least 55% of this place is Dwemer pieces')
+says(When.peopleNearby(5, 1000), 'At least 5 people are within 1000 units of you')
+says(isNot(When.peopleNearby(1, 1000)), 'Nobody is within 1000 units of you')
+
+-- Rules with a number have a field for it after the rest, and start with one that makes sense.
+local near = ConditionTree.newNode(Registry.rules.nearObject)
+assertEqual(near.args[2], 2000, 'a new rule has a distance')
+local nearFields = ConditionTree.fields(near)
+local distance = nearFields[#nearFields]
+assertEqual(distance.key, 'distance', 'the distance comes last')
+assertEqual(distance.parse '500', 500, 'distance')
+for _, typed in ipairs { '', 'far', '0', '9000', '1.5' } do
+  assert(select(2, distance.parse(typed)), StrFormat('"%s" is no distance', typed))
+end
+local share = ConditionTree.fields(ConditionTree.newNode(Registry.rules.tilesetShare))[3]
+assertEqual(share.value, 50, 'a share is a percentage')
+assertEqual(share.parse '40', 0.4, 'and stored as a part of one')
+assertEqual(#ConditionTree.fields(When.peopleNearby(5, 1000)), 2, 'people and distance')
+
+assertEqual(nearFields[1].labels.Daedric, 'Daedric', 'a tileset that is there')
+assertEqual(nearFields[1].labels.Ice, 'Ice (not installed)', 'and one that is not')
+
+-- An ID that nothing has is stored all the same, with a word about it.
+local objects = nearFields[2]
+assertEqual(objects.check { ' Ex_Dae_Azura ', '' }, nil, 'an object there is')
+assertEqual(objects.check { 'ex_dae_azurra' }, 'No object has the ID ex_dae_azurra.', 'a typo')
+local parts = ConditionTree.fields(ConditionTree.newNode(Registry.rules.nearObjectMatch))[1]
+assertEqual(parts.check { 'SHRINE' }, nil, 'a part of an ID')
+assertEqual(parts.check { 'cheese' }, 'No object has an ID with cheese.', 'a part of none')
+
+-- What is around the player and stays there is offered, with the name it has in the game.
+local Choices = require 'scripts.s3.music.playlistEditor.choices'
+PlaylistState.objectsByRecord = { active_shrine = 1, ex_dae_azura = 2, fargoth = 1 }
+local around = Choices.list 'NearbyObject'
+assertEqual(#around, 2, 'people walk off')
+assertEqual(around[1].value, 'active_shrine', 'by ID')
+assertEqual(around[1].detail, 'Shrine', 'and name')
+PlaylistState.objectsByRecord = { in_dwrv_wall00 = 1 }
+assertEqual(Choices.list('NearbyObject')[1].value, 'in_dwrv_wall00', 'as they are now')
 
 -- Rows of a rule keep what was typed until it is stored, and drop those without a name.
 local ranks = ConditionTree.fields(When.combatTargetFaction { hlaalu = { min = 1 } })[1]

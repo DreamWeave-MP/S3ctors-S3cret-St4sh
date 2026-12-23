@@ -39,6 +39,7 @@ tes3 = tes3
 ---@field MOVEMENT 2
 ---@field SPELL_SCHOOL 4
 ---@field STANCE 8
+---@field NEARBY 128
 
 ---@class StateChangeReasons: StrictReadOnlyTable
 ---@field Died 'DIED'
@@ -138,7 +139,8 @@ tes3 = tes3
 ---@field valueType 'boolean'|'number'|'string'?
 ---@field choices string[]? Everything a state can be.
 ---@field closed boolean? Nothing can be typed that is not on the list of options.
----@field here 'place'|'region'|'weather'|'grid'? What it takes from where the player is.
+---@field defaults table<string, number>? What a new rule has for its numbers, by the kind of argument.
+---@field here 'place'|'region'|'weather'|'grid'|'object'? What it takes from where the player is.
 ---@field options string? The kind of thing it is filled in with, for `Choices`.
 ---@field percent boolean? A share of 1, shown as a percentage.
 ---@field titled boolean? Its values are names, stored in lower case.
@@ -157,6 +159,10 @@ tes3 = tes3
 ---@field region fun(regions: S3maphoreNames): S3maphoreConditionNode
 ---@field localMerchantType fun(services: ServiceType[]|table<ServiceType, true>): S3maphoreConditionNode
 ---@field exteriorGrid fun(squares: S3maphoreCellGrid[]): S3maphoreConditionNode
+---@field nearObject fun(objects: S3maphoreNames, distance: number): S3maphoreConditionNode Also takes one of the `Tilesets`.
+---@field nearObjectMatch fun(patterns: CellMatchPatterns, distance: number): S3maphoreConditionNode
+---@field tilesetShare fun(objects: S3maphoreNames, share: number): S3maphoreConditionNode Takes one of the `Tilesets`, and a share of 1.
+---@field peopleNearby fun(people: integer, distance: number): S3maphoreConditionNode
 ---@field timeOfDay fun(minHour: integer, maxHour: integer): S3maphoreConditionNode
 ---@field weatherType fun(weathers: S3maphoreNames): S3maphoreConditionNode
 ---@field journal fun(quests: NumericPresenceMap): S3maphoreConditionNode
@@ -200,6 +206,42 @@ tes3 = tes3
 ---@field label string
 ---@field detail string? What tells it from another with the same label.
 
+---An argument of a rule that is one number.
+---@class S3maphoreNumberArgument
+---@field label string The message its field is called by.
+---@field parse fun(text: string): number?, string?
+---@field shown fun(value: number): number What its field says for a stored value.
+---@field spoken fun(value: number): string|number What a summary is filled in with.
+
+---Whether the player is near one of some objects, and what is needed to not ask that too often.
+---@class S3maphoreNearQuestion
+---@field recordIds string[]
+---@field distance number
+---@field isNear boolean
+---@field told boolean The answer playlists were last picked by.
+---@field revision integer Of the placements it was asked for.
+---@field xs number[] Where the objects are.
+---@field ys number[]
+---@field zs number[]
+---@field count integer How many objects there are.
+---@field x number Where the player was.
+---@field y number
+---@field z number
+---@field slack number How far from there the player can go before the answer can change.
+
+---Whether there are enough people within a distance.
+---@class S3maphoreCrowdQuestion
+---@field people integer
+---@field distance number
+---@field leave number
+---@field count integer
+---@field isCrowd boolean
+---@field told boolean The answer playlists were last picked by.
+
+---@class S3maphoreRecordMatches
+---@field count integer How many there are, which can be more than are listed.
+---@field recordIds string[]
+
 ---@class S3maphoreConditionColumn
 ---@field key string
 ---@field label string
@@ -216,7 +258,8 @@ tes3 = tes3
 ---@field choices any[]?
 ---@field closed boolean?
 ---@field columns S3maphoreConditionColumn[]? What each row is made of.
----@field here 'place'|'region'|'weather'|'grid'?
+---@field check (fun(items: string[]): string?)? What is wrong with a list, which can be stored all the same.
+---@field here 'place'|'region'|'weather'|'grid'|'object'?
 ---@field labels table<any, string>? What to call each choice, where that is not its value.
 ---@field options string?
 ---@field rebuilds boolean? Its value decides which other fields there are.

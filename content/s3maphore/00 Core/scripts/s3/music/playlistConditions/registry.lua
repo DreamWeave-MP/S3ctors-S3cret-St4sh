@@ -17,6 +17,7 @@ local ConditionRegistry = {
 
 local ArgumentKinds = {
   count = true,
+  distance = true,
   grids = true,
   hour = true,
   level = true,
@@ -24,8 +25,10 @@ local ArgumentKinds = {
   nameSet = true,
   objects = true,
   patterns = true,
+  people = true,
   ranges = true,
   services = true,
+  share = true,
   stats = true,
   stringList = true,
 }
@@ -66,6 +69,27 @@ add('Where', 'state', {
 add('Where', 'rule', {
   { id = 'localMerchantType', arguments = { 'services' }, closed = true, options = 'Service' },
   { id = 'exteriorGrid', arguments = { 'grids' }, here = 'grid' },
+})
+-- What is around the player, see nearby/.
+add('Where', 'rule', {
+  {
+    id = 'nearObject',
+    arguments = { 'objects', 'distance' },
+    defaults = { distance = 2000 },
+    here = 'object',
+    options = 'NearbyObject',
+  },
+  {
+    id = 'nearObjectMatch',
+    arguments = { 'patterns', 'distance' },
+    defaults = { distance = 2000 },
+  },
+  { id = 'tilesetShare', arguments = { 'objects', 'share' }, defaults = { share = 0.5 } },
+  {
+    id = 'peopleNearby',
+    arguments = { 'people', 'distance' },
+    defaults = { distance = 1000, people = 5 },
+  },
 })
 
 add('When', 'rule', { { id = 'timeOfDay', arguments = { 'hour', 'hour' } } })

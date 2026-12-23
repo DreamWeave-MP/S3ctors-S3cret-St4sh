@@ -25,6 +25,9 @@ local Quests = gameSelf.type.quests(gameSelf)
 local MyLevel = gameSelf.type.stats.level(gameSelf)
 local NearbyActors = nearby.actors
 
+local NearbyObjects = require 'scripts.s3.music.nearby.objects'
+local NearbyPeople = require 'scripts.s3.music.nearby.people'
+local NearbyPieces = require 'scripts.s3.music.nearby.pieces'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local clear = require 'scripts.s3.clear'
 
@@ -825,6 +828,50 @@ function PlaylistRules.typeCount(typeRule)
   cellCache[typeRule] = result
   return result
 end
+
+--- Whether the player is within a distance of one of these objects, which can be up to 8192 units.
+--- It takes a tenth more than that to leave again. An object is where it stood when its cell was
+--- entered, so this is for what stays put.
+---
+--- Example usage:
+---
+--- playlistRules.nearObject({ ['ex_dae_azura'] = true }, 2000)
+---@param objects IDPresenceMap
+---@param distance number
+---@return boolean
+function PlaylistRules.nearObject(objects, distance) return NearbyObjects.near(objects, distance) end
+
+--- The same, for statics, activators, containers, doors and lights with something in their ID.
+---
+--- Example usage:
+---
+--- playlistRules.nearObjectMatch({ allowed = { 'shrine' }, disallowed = { 'dae' } }, 1500)
+---@param patterns CellMatchPatterns
+---@param distance number
+---@return boolean
+function PlaylistRules.nearObjectMatch(patterns, distance)
+  return NearbyObjects.nearMatch(patterns, distance)
+end
+
+--- Whether at least a share of the statics in the selected presence scope are some of these.
+---
+--- Example usage:
+---
+--- playlistRules.tilesetShare(Tilesets.Dwemer, 0.5)
+---@param objects IDPresenceMap
+---@param share number Of 1.
+---@return boolean
+function PlaylistRules.tilesetShare(objects, share) return NearbyPieces.make(objects, share) end
+
+--- Whether at least so many living NPCs are within a distance of the player.
+---
+--- Example usage:
+---
+--- playlistRules.peopleNearby(5, 1000)
+---@param people integer
+---@param distance number
+---@return boolean
+function PlaylistRules.peopleNearby(people, distance) return NearbyPeople.nearby(people, distance) end
 
 --- Checks whether the current gameHour matches a certain time of day or not
 --- Starts at the minHour, and ends at the maxHour.

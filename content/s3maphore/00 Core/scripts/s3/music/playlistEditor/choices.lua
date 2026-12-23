@@ -7,12 +7,13 @@
 local core = require 'openmw.core'
 local types = require 'openmw.types'
 
+local ObjectRecords = require 'scripts.s3.music.nearby.records'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local Text = require 'scripts.s3.music.text'
 local Tilesets = require 'doc.tilesets'
 
-local Next, StrFormat, StrLower, TableSort, ToString =
-  next, string.format, string.lower, table.sort, tostring
+local Next, Pairs, StrFormat, StrLower, TableSort, ToString =
+  next, pairs, string.format, string.lower, table.sort, tostring
 
 -- Fixed lists, each named in the l10n file under the kind and the value.
 local Fixed = {
@@ -91,6 +92,20 @@ local function byLabel(left, right)
   return leftKey < rightKey
 end
 
+---Everything around the player that stays where it is, by its ID.
+---@return S3maphoreChoice[]
+local function objectsAround()
+  local result = {}
+  for recordId in Pairs(PlaylistState.objectsByRecord) do
+    if ObjectRecords.isFixture(recordId) then
+      result[#result + 1] =
+        { detail = ObjectRecords.nameOf(recordId), label = recordId, value = recordId }
+    end
+  end
+  TableSort(result, byLabel)
+  return result
+end
+
 local Choices = {}
 
 ---What to call a value of a kind. One nothing is known about is called what it is.
@@ -112,6 +127,8 @@ end
 ---@param kind string
 ---@return S3maphoreChoice[]
 function Choices.list(kind)
+  if kind == 'NearbyObject' then return objectsAround() end
+
   local result = lists[kind]
   if result then return result end
 
@@ -147,9 +164,11 @@ function Choices.list(kind)
 end
 
 ---Where the player is: a name to add to a condition, or a map square. Nil when there is none.
----@param what 'place'|'region'|'weather'|'grid'
+---@param what 'place'|'region'|'weather'|'grid'|'object'
 ---@return string|S3maphoreCellGrid|nil
 function Choices.here(what)
+  if what == 'object' then return require 'scripts.s3.music.nearby.lookedAt'() end
+
   if what == 'grid' then
     local grid = PlaylistState.currentGrid
     return grid and { x = grid.x, y = grid.y } or nil

@@ -180,7 +180,10 @@ local modules = {
     showMessage = function(text) messages[#messages + 1] = text end,
     texture = function(value) return value end,
   },
-  ['openmw.types'] = { NPC = { classes = { records = {} } } },
+  ['openmw.types'] = require 'support.recordStores' {
+    Activator = { { id = 'active_shrine', name = 'Shrine' } },
+    Static = { 'ex_dae_azura' },
+  },
   ['openmw.util'] = {
     clamp = function(value, low, high) return math.max(low, math.min(value, high)) end,
     color = {
@@ -219,8 +222,10 @@ local modules = {
     thickBorder = 4,
     whiteTexture = {},
   },
+  ['scripts.s3.music.nearby.lookedAt'] = function() return 'ex_dae_azura' end,
   ['scripts.s3.music.playlistRules'] = { rules = {} },
   ['scripts.s3.music.playlistState'] = {
+    objectsByRecord = { active_shrine = 1, fargoth = 1 },
     cellId = 'balmora, guild of mages',
     cellName = 'balmora, guild of mages',
     nearestRegion = 'west gash region',
@@ -512,6 +517,29 @@ local function testListValues()
   assert(shows 'The region is Ashlands', 'by its name')
   click(StrFormat('%s/here', fields))
   assert(shows 'The region is Ashlands or West Gash', 'and so is where the player is')
+end
+
+local function testObjectsNearby()
+  addRule('object is near you, by', 'nearObject')
+  assert(shows '2000 units', 'a distance is there from the start')
+  local fields
+  walk(function(layout, path)
+    if layout.name == 'here' and path:find '/c%d' then fields = path:match '/(c[^/]+)/here$' end
+  end)
+  click(StrFormat('%s/here', fields))
+  assert(shows 'You are within 2000 units of ex_dae_azura', 'what the player looks at')
+  click(StrFormat('%s/choose', fields))
+  assert(shows 'Shrine', 'what is around is offered, by name too')
+  assert(not shows 'fargoth', 'but not who walks off')
+  click 'h3ui_scroll_content/active_shrine'
+  press 'cancel'
+  assert(shows 'units of ex_dae_azura or active_shrine', 'and picked')
+
+  click(StrFormat('%s/addValue', fields))
+  typeIn(StrFormat('%s_3/value', fields), 'ex_dae_azurra')
+  assert(shows 'No object has the ID ex_dae_azurra.', 'a typo is pointed out')
+  typeIn(StrFormat('%s_3/value', fields), 'ex_dae_azura')
+  assert(not shows 'No object has the ID', 'until it is right')
 end
 
 local function testLeavingAsks()
@@ -1216,6 +1244,7 @@ testWindowOpensOnAPlaylist()
 testEditsSurviveChangesToTheTree()
 testInvalidValuesCannotBeSaved()
 testListValues()
+testObjectsNearby()
 testLeavingAsks()
 testSwitchingOff()
 testTracks()
