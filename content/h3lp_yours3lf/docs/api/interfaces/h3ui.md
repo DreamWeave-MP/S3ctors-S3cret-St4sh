@@ -299,6 +299,18 @@ local surface = ui.surface {
 }
 ```
 
+`onPress` is offered every key and button that is pressed while the surface is on top, before it becomes an intent. Return `true` to keep the press. That is how a window lets the player pick a key:
+
+```lua
+local surface = ui.surface {
+    onPress = function(device, button)
+        if not picking then return false end
+        bind(device, button)
+        return true
+    end,
+}
+```
+
 A `collapsible` is one stop, at its header, and the controls in its open body are stops of their own below it.
 
 ### Which surface receives intents

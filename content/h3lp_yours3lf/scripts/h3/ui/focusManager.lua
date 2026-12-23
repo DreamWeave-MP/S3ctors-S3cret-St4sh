@@ -340,6 +340,15 @@ local function new(registry)
     return manager.intent(top, intent)
   end
 
+  ---Offer a press of a key or button to the surface on top, before it becomes an intent.
+  ---@param device H3UI.InputBindingDevice
+  ---@param button integer
+  ---@return boolean taken
+  function manager.press(device, button)
+    local top = manager.top()
+    return top ~= nil and top.onPress ~= nil and top.onPress(device, button) == true
+  end
+
   ---Note that some scope redrew, so held focus may sit on a layout that was replaced.
   ---@return nil
   function manager.touch() touched = true end
@@ -426,8 +435,9 @@ local function new(registry)
   ---@param root fun(): openmw.ui.Layout?
   ---@param onCancel? fun(): nil
   ---@param onIntent? fun(intent: 'use'|'remove'): boolean?
+  ---@param onPress? fun(device: H3UI.InputBindingDevice, button: integer): boolean?
   ---@return H3UI.FocusSurface
-  function manager.surface(root, onCancel, onIntent)
+  function manager.surface(root, onCancel, onIntent, onPress)
     Assert(Type(root) == 'function', 'H3 UI focus surface requires a root function')
     Assert(
       onCancel == nil or Type(onCancel) == 'function',
@@ -437,10 +447,15 @@ local function new(registry)
       onIntent == nil or Type(onIntent) == 'function',
       'H3 UI surface onIntent must be a function'
     )
+    Assert(
+      onPress == nil or Type(onPress) == 'function',
+      'H3 UI surface onPress must be a function'
+    )
     return {
       root = root,
       onCancel = onCancel,
       onIntent = onIntent,
+      onPress = onPress,
       held = SetMetatable({}, WeakValues),
     }
   end

@@ -46,7 +46,9 @@ local InputPage = {
 -- The real scripts.h3.ui creates the focus manager; this stand-in records what the provider asks.
 local frameLog = {}
 local delivered = {}
+local taken
 require('scripts.h3.ui.services').focus = {
+  press = function(device, button) return taken == string.format('%s %d', device, button) end,
   deliver = function(intent) delivered[#delivered + 1] = intent end,
   flush = function() frameLog[#frameLog + 1] = 'focus' end,
 }
@@ -103,6 +105,12 @@ assert(#delivered == 3 and #recorded == 9)
 recording = false
 handlers.onKeyPress { code = 10 }
 assert(#delivered == 4)
+
+-- Nor is one that the surface on top keeps for itself.
+taken = 'keyboard 10'
+handlers.onKeyPress { code = 10 }
+assert(#delivered == 4)
+taken = nil
 
 -- A text field claims the key it was given, for that frame only.
 handlers.onFrame()

@@ -175,10 +175,11 @@ local function new(
     )
     Assert(options.element, 'H3 UI surface requires a scope with an element')
 
+    local given = surfaceOptions or {}
     local surface = focusManager.surface(function()
       local element = options.element()
       return element and element.layout or nil
-    end, surfaceOptions and surfaceOptions.onCancel, surfaceOptions and surfaceOptions.onIntent)
+    end, given.onCancel, given.onIntent, given.onPress)
 
     ownSurfaces[#ownSurfaces + 1] = surface
     focusManager.open(surface)

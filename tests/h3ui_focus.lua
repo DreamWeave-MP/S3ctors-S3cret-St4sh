@@ -195,9 +195,14 @@ local function newWorld()
   end
 
   -- A surface over a root that can be swapped, as an Element's layout is on a redraw.
-  function world.surface(root, onCancel, onIntent)
+  function world.surface(root, onCancel, onIntent, onPress)
     local holder = { root = root }
-    local surface = world.manager.surface(function() return holder.root end, onCancel, onIntent)
+    local surface = world.manager.surface(
+      function() return holder.root end,
+      onCancel,
+      onIntent,
+      onPress
+    )
     world.manager.open(surface)
     return surface, holder
   end
@@ -692,6 +697,27 @@ local function listOf(world, count, extra)
   return world.build('list', args)
 end
 
+local function testTheTopSurfaceMayTakeAPress()
+  local world = newWorld()
+  local taking, seen = false, nil
+  local function onPress(device, button)
+    seen = string.format('%s %d', device, button)
+    return taking
+  end
+  assertEqual(world.manager.press('keyboard', 5), false, 'nothing is open')
+
+  world.surface(world.column { world.button 'under' }, nil, nil, onPress)
+  assertEqual(world.manager.press('keyboard', 5), false, 'a press it leaves goes on')
+  assertEqual(seen, 'keyboard 5', 'and it was offered')
+  taking = true
+  assertEqual(world.manager.press('controller', 7), true, 'one it takes does not')
+
+  local cover = world.surface(world.column { world.button 'over' })
+  assertEqual(world.manager.press('keyboard', 5), false, 'one beneath another is not asked')
+  world.manager.close(cover)
+  assertEqual(world.manager.press('keyboard', 5), true, 'until it is on top again')
+end
+
 local function testFocusWalksAListBuiltOnDemand()
   local world = newWorld()
   local list = listOf(world, 100)
@@ -895,6 +921,7 @@ testFocusSurvivesReplacedContent()
 testActivateAndCancel()
 testControlsUseTheirOwnIntents()
 testTheTopSurfaceReceivesIntents()
+testTheTopSurfaceMayTakeAPress()
 testFocusWalksAListBuiltOnDemand()
 testTheWheelCanTakeTheFocusedRowAway()
 testAStaticScrollingListScrollsToo()

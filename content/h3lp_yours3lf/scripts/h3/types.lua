@@ -829,8 +829,9 @@
 ---@field focused fun(surface: H3UI.FocusSurface): openmw.ui.Layout?
 ---@field intent fun(surface: H3UI.FocusSurface, intent: H3UI.FocusIntent): boolean
 ---@field navigate fun(surface: H3UI.FocusSurface, direction: 'up'|'down'|'left'|'right'): boolean
+---@field press fun(device: H3UI.InputBindingDevice, button: integer): boolean Offers a press to the surface on top. Returns whether it took it.
 ---@field refresh fun(surface: H3UI.FocusSurface)
----@field surface fun(root: (fun(): openmw.ui.Layout?), onCancel?: fun(), onIntent?: fun(intent: 'use'|'remove'): boolean?): H3UI.FocusSurface
+---@field surface fun(root: (fun(): openmw.ui.Layout?), onCancel?: fun(), onIntent?: (fun(intent: 'use'|'remove'): boolean?), onPress?: fun(device: H3UI.InputBindingDevice, button: integer): boolean?): H3UI.FocusSurface
 ---@field touch fun()
 
 ---@class H3UI.FocusRowRequest
@@ -844,6 +845,7 @@
 ---@field held { layout?: openmw.ui.Layout } Weak, so a replaced layout is not kept alive.
 ---@field onCancel? fun(): nil
 ---@field onIntent? fun(intent: 'use'|'remove'): boolean?
+---@field onPress? fun(device: H3UI.InputBindingDevice, button: integer): boolean?
 ---@field path? (string|integer)[]
 ---@field root fun(): openmw.ui.Layout?
 ---@field row? { rows: H3UI.FocusRows, index: integer, depth: integer } The innermost scrolling row that leads to the focused control.
@@ -851,6 +853,7 @@
 ---@class H3UI.FocusSurfaceOptions
 ---@field onCancel? fun(): nil Runs when Cancel reaches the surface and the focused control did not use it.
 ---@field onIntent? fun(intent: 'use'|'remove'): boolean? Runs when Use or Remove reaches the surface and the focused control did not use it. Returns whether it did anything.
+---@field onPress? fun(device: H3UI.InputBindingDevice, button: integer): boolean? Runs for every key and button pressed while the surface is on top, before the press becomes an intent. Returns true to keep it from becoming one.
 
 ---@class H3UI.Surface
 ---@field close fun() Stops receiving intents; the surface opened before this one receives them again.
