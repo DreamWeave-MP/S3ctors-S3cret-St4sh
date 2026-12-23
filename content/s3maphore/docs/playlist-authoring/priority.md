@@ -20,6 +20,7 @@ You do not need to memorize the numbers. Start with a named `PlaylistPriority` v
 | `PlaylistPriority.BattleMarker` | `150` | Combat music of a place with a music marker. |
 | `PlaylistPriority.BattleMod` | `190` | Modded or more specific combat music. |
 | `PlaylistPriority.BattleVanilla` | `200` | Vanilla-style combat music. |
+| `PlaylistPriority.Theme` | `230` | Music for [whoever the player is talking to](@/s3maphore/docs/getting-started/themes.md). |
 | `PlaylistPriority.Marker` | `250` | Music of a place with a music marker. |
 | `PlaylistPriority.TimeOfDay` | `300` | Music selected by time of day. |
 | `PlaylistPriority.MerchantType` | `350` | Music tied to nearby merchant services. |
@@ -59,7 +60,7 @@ This default is a convenience, not a rule. Set `interruptMode` explicitly when t
 | `INTERRUPT.Never` | `2` | Do not interrupt the track already playing. |
 | `INTERRUPT.Override` | `3` | Bypass the normal interruption gate and replace the current track when selected. |
 
-`INTERRUPT.Override` is for deliberate moments such as quest stages, boss entrances, and one-shot cues. It bypasses the interruption gate, but the playlist must still be active, have tracks, pass its callback, and win normal priority resolution. In other words, Override is a permission to interrupt, not a shortcut around playlist selection.
+`INTERRUPT.Override` is for deliberate moments such as quest stages, boss entrances, and one-shot cues. It bypasses the interruption gate, but the playlist must still be active, have tracks, pass its callback, and win normal priority resolution. It also ends the silence between two songs. In other words, Override is a permission to interrupt, not a shortcut around playlist selection.
 
 Keep the journal lookup outside the callback. The same rule tables are used as cache keys by S3maphore. Playlist callbacks use the `Playback` binding from the [PlaylistEnvironment](@/s3maphore/docs/api/playlist-environment.md).
 

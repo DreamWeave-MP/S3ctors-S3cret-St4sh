@@ -17,5 +17,6 @@ Rules are ordinary functions exposed as `Playback.rules` inside a playlist file.
 - [Presence and content](@/s3maphore/docs/api/rules/presence.md)
 - [Combat](@/s3maphore/docs/api/rules/combat.md)
 - [Journal and services](@/s3maphore/docs/api/rules/quest-and-services.md)
+- [Conversation](@/s3maphore/docs/api/rules/conversation.md)
 
 Keep reusable lookup tables outside callbacks so S3maphore can cache their work where possible. Most identifier lookups are case-sensitive against normalized, lowercased engine values; the individual entries call out exceptions.

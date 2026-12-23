@@ -18,6 +18,7 @@ S3maphore's public events live in the OpenMW `Player` scope. They are useful whe
 | `S3maphoreToggleMusic` | `boolean?` | Enables or disables music. `nil` toggles the current setting. |
 | `S3maphoreSetPlaylistActive` | `{ playlist: string, state: boolean }` | Enables or disables a registered playlist, then reevaluates selection. |
 | `S3maphoreSpecialTrack` | `{ trackPath: string, reason?: S3maphoreStateChangeReason }` | Plays one VFS track as a one-shot special track. |
+| `S3maphoreStinger` | `{ trigger: string }` | Sets off a trigger: one [stinger](@/s3maphore/docs/getting-started/stingers.md) that waits for it plays, if there is one and it is not too soon after another. |
 | `S3maphoreSetDeathTrack` | `string` | Sets the death-track VFS path if the file exists. |
 | `S3maphoreResetDeathTrack` | none | Restores the default death-track path. |
 
@@ -143,6 +144,7 @@ The payload is an integer bitmask. It requests playlist reevaluation after one o
 | `S3maphore.const.STATE_FLAGS.MOVEMENT` | `2` |
 | `S3maphore.const.STATE_FLAGS.SPELL_SCHOOL` | `4` |
 | `S3maphore.const.STATE_FLAGS.STANCE` | `8` |
+| `S3maphore.const.STATE_FLAGS.SPEAKER` | `32` |
 
 Use bitwise checks when handling a combined value. Most playlist authors should not send this event; S3maphore's own state producers send it when appropriate.
 

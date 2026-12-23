@@ -67,6 +67,24 @@ For actual exterior cells, the default `ScanAdjacentExteriorCells = true` uses t
 
 `I.S3maphore.isInCombat()` is the raw combat query and does not apply the music setting. `state.isInCombat` is the value intended for playlist selection.
 
+## Conversation
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `isTalking` | `boolean` | A conversation is open, though another window, such as barter, may be on top of it. |
+| `speaker` | `S3maphoreSpeaker?` | Who it is with, or `nil` when none is open. |
+
+`speaker` has these, all in lower case:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `recordId` | `string` | The record ID of the NPC or creature. |
+| `class` | `string?` | The ID of their class. Creatures have none. |
+| `race` | `string?` | The ID of their race. Creatures have none. |
+| `factions` | `table<string, true>` | The IDs of the factions they are in. |
+
+The [conversation rules](@/s3maphore/docs/api/rules/conversation.md) read these for you.
+
 ## Player state
 
 | Field | Type | Meaning |

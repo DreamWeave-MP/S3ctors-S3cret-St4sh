@@ -21,6 +21,7 @@ local S3maphore = I.S3maphore
 | --- | --- | --- |
 | `skipTrack` | `fun()` | Stops the current track. Normal resolution chooses the next track or playlist. |
 | `playSpecialTrack` | `fun(trackPath, reason?)` | Plays one VFS track as a one-off special track. |
+| `playStinger` | `fun(trigger: string) → boolean` | Sets off a trigger, one of S3maphore's or one of your own. One [stinger](@/s3maphore/docs/getting-started/stingers.md) that waits for it plays. Returns `false` if none does: there may be none for it here and now, it may be too soon after another, the player may be dead, or stingers or music may be off. |
 | `overrideMusicEnabled` | `fun(enabled?)` | Sets whether music playback is enabled. With `nil`, toggles the current value. |
 | `getEnabled` | `fun() → boolean` | Returns whether music playback is enabled. |
 | `setPlaylistActive` | `fun(id, state)` | Enables or disables a registered playlist. |
