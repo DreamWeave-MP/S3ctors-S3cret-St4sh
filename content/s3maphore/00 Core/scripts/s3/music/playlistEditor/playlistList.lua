@@ -9,11 +9,13 @@ local Catalog = require 'scripts.s3.music.playlistCatalog'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
-local StrFormat = string.format
+local StrFormat, StrLower, TableSort = string.format, string.lower, table.sort
 
 local UtilVector2 = util.vector2
 
-local Categories = { 'Explore', 'Battle', 'Special', 'Missing' }
+-- The last is only offered while there is something in it.
+local Missing = 'Missing'
+local Categories = { 'Explore', 'Battle', 'Special', Missing }
 -- The search field and the button that clears it.
 local SearchHeight, ClearWidth = 24, 28
 -- What a list item leaves above and below its text, and on either side of it.
@@ -26,6 +28,27 @@ local StatusWidth = 56
 local function displayName(id)
   local metadata = MusicManager.playlistMetadata.getPlaylistMetadata(id)
   return metadata and metadata.title or id
+end
+
+---The playlists of a category by the name shown, and by ID where two share one.
+---@param category string
+---@return table[]
+local function sortedRows(category)
+  local rows, names = Catalog.rows(category), {}
+  for index = 1, #rows do
+    names[rows[index]] = StrLower(displayName(rows[index].id))
+  end
+  TableSort(
+    rows,
+    ---@param left table
+    ---@param right table
+    ---@return boolean
+    function(left, right)
+      if names[left] == names[right] then return left.id < right.id end
+      return names[left] < names[right]
+    end
+  )
+  return rows
 end
 
 ---@param row table
@@ -61,7 +84,7 @@ return function(context)
 
   ---@return string?
   function list.first()
-    local rows = Catalog.rows(Categories[category])
+    local rows = sortedRows(Categories[category])
     return rows[1] and rows[1].id
   end
 
@@ -71,14 +94,16 @@ return function(context)
   function list.build(ui, size)
     local labels = {}
     for index = 1, #Categories do
-      labels[index] = StrFormat('%s (%d)', Categories[index], #Catalog.rows(Categories[index]))
+      local name = Categories[index]
+      if name ~= Missing or index == category or #Catalog.rows(name) > 0 then
+        labels[#labels + 1] = name
+      end
     end
 
-    -- The size the player set, which the theme gives every text.
-    local textSize = ui.text({ text = '' }).props.textSize
+    local textSize = Widgets.textSize(ui)
     local rowWidth = size.x - Widgets.ScrollBarSpace
 
-    local rows, items, heights = Catalog.rows(Categories[category]), {}, {}
+    local rows, items, heights = sortedRows(Categories[category]), {}, {}
     for index = 1, #rows do
       local row = rows[index]
       local label, status = displayName(row.id), statusOf(row)
@@ -103,23 +128,19 @@ return function(context)
     local listHeight = size.y - 2 * Widgets.LineHeight - SearchHeight - 3 * Widgets.Gap
 
     return {
-      Widgets.line(ui, {
+      ui.tabs {
         name = 'category',
-        width = size.x,
-        children = {
-          ui.selector {
-            name = 'category',
-            items = labels,
-            selected = category,
-            ---@param index integer
-            ---@return nil
-            onSelect = function(index)
-              category, offset, query = index, 0, ''
-              context.rebuildList()
-            end,
-          },
-        },
-      }),
+        items = labels,
+        selected = category,
+        joined = true,
+        props = { size = UtilVector2(size.x, Widgets.LineHeight) },
+        ---@param index integer
+        ---@return nil
+        onSelect = function(index)
+          category, offset, query = index, 0, ''
+          context.rebuildList()
+        end,
+      },
       ui.searchableList {
         name = 'playlists',
         gap = Widgets.Gap,

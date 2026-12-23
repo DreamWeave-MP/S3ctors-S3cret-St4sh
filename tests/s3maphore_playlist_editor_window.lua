@@ -353,7 +353,10 @@ local function testWindowOpensOnAPlaylist()
   frame()
   assert(Editor.isVisible(), 'the window opens')
   assertEqual(uiModes[1], 'Interface', 'the game waits while it is open')
-  assert(shows 'Explore (2)', 'the list counts its playlists')
+  assert(
+    find 'category/tab_3' and not find 'category/tab_4',
+    'nothing is missing, so there is no list of it'
+  )
   assert(find 'playlists/h3ui_scroll_viewport/h3ui_scroll_content/Halls', 'the list holds them')
   assert(shows 'its own Lua code', 'a playlist with a callback says so')
 
@@ -480,7 +483,71 @@ local function testProperties()
   assert(not (up.events and up.events.mouseClick), 'nothing goes past the last tier')
 end
 
----A name too long for its line takes two, and the rows after it make room.
+---The arrows stay put while the value between them changes, and the pointer explains the value.
+---@return nil
+local function testInterruptModes()
+  click 'tabs/tab_3'
+  local value = assert(find 'interruptMode/value')
+  local width, text = value.props.size.x, value.props.text
+  local move = { position = vector(100, 100), offset = vector(0, 0) }
+
+  local selector = assert(find 'interruptMode/interruptMode')
+  selector.events.mouseMove(move, selector)
+  frame()
+  local help = assert(find 'Tooltip').props.position
+  assert(help.y > 100, 'the tooltip is clear of the pointer')
+
+  local seen = {}
+  for _ = 1, 4 do
+    click 'interruptMode/next'
+    value = assert(find 'interruptMode/value')
+    assertEqual(value.props.size.x, width, 'every value has the same width')
+    assert(not seen[value.props.text], 'each click shows another')
+    seen[value.props.text] = true
+  end
+  assertEqual(value.props.text, text, 'after the last comes the first')
+
+  selector = assert(find 'interruptMode/interruptMode')
+  click 'interruptMode/previous'
+  assert(shows 'Override: always cuts in', 'and before the first the last')
+  selector.events.mouseMove(move, selector)
+  frame()
+  assert(shows 'even over a playlist set to Never', 'the tooltip is about the value shown')
+  selector.events.focusLoss(nil, selector)
+  frame()
+  assert(not find 'Tooltip', 'and goes when the pointer does')
+
+  selector.events.mouseMove(move, selector)
+  click 'tabs/tab_2'
+  assert(not find 'Tooltip', 'or when the page does')
+  click 'actions/revert'
+  click 'Dialog/confirm'
+end
+
+---@return nil
+local function testListIsInOrderOfName()
+  -- By priority and ID these would be the other way round.
+  addSource('b playlist', 300)
+  addSource('A playlist', 1000)
+  Editor.refresh()
+  frame()
+  local order = {}
+  walk(function(layout, path)
+    if path:find('playlists/', 1, true) and path:find 'h3ui_scroll_content/[^/]+$' then
+      order[#order + 1] = layout.name
+    end
+  end)
+  assertEqual(table.concat(order, ', '), 'A playlist, b playlist, Fields, Halls', 'sorted by name')
+  Catalog.removeSource 'b playlist'
+  Catalog.removeSource 'A playlist'
+
+  click 'category/tab_2'
+  assert(not find 'h3ui_scroll_content/Halls', 'each category has its own list')
+  click 'category/tab_1'
+  assert(find 'h3ui_scroll_content/Halls', 'and it goes back')
+end
+
+---A name too long for its line takes as many as it needs, and the rows after it make room.
 ---@return nil
 local function testLongNamesWrap()
   local id = 'Project Cyrodiil - Abecean Shores/Kingdom of Anvil and the Gold Coast'
@@ -490,7 +557,7 @@ local function testLongNamesWrap()
   local long = assert(find(StrFormat('h3ui_scroll_content/%s', id)), 'the row is there')
   local short = assert(find 'h3ui_scroll_content/Halls')
   assertEqual(short.props.size.y, 20, 'a short name takes one line')
-  assertEqual(long.props.size.y, 36, 'a long one takes two')
+  assertEqual(long.props.size.y, 52, 'this one breaks after Abecean and after Gold')
   Catalog.removeSource(id)
   Editor.refresh()
   frame()
@@ -541,7 +608,7 @@ local function testMakingAPlaylist()
   click 'actions/save'
   assertEqual(listed 'Explore', 'Fields Halls Caverns', 'it is listed with the others')
   assertEqual(listed 'Missing', '', 'and is not missing a file it never had')
-  assert(shows 'Explore (3)', 'the window counts it')
+  assert(find 'h3ui_scroll_content/Caverns', 'the window shows it')
 
   click 'actions/export'
   assert(find 'Close' or shows 'Close', 'its Lua is shown')
@@ -596,6 +663,8 @@ testSwitchingOff()
 testTracks()
 testProperties()
 testReverting()
+testInterruptModes()
+testListIsInOrderOfName()
 testLongNamesWrap()
 testCardsNest()
 testMakingAPlaylist()
