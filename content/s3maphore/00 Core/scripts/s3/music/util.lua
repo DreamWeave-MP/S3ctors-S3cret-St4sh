@@ -229,6 +229,23 @@ local function getTracksFromDirectory(path, exclusions)
   return result
 end
 
+---A track's whole VFS path. Playlists may leave out the `music/` every one of them starts with.
+---@param path string
+---@return string
+local function trackPath(path)
+  local folder = StrLower(StrSub(path, 1, 6))
+  if folder == 'music/' or folder == 'music\\' then return path end
+  return StrFormat('music/%s', path)
+end
+
+---@param tracks string[]
+---@return nil
+local function completeTrackPaths(tracks)
+  for index = 1, #tracks do
+    tracks[index] = trackPath(tracks[index])
+  end
+end
+
 ---@param playlist S3maphorePlaylist
 local function initMissingPlaylistFields(playlist, INTERRUPT)
   if type(playlist) ~= 'table' then error 'Can not register playlist: playlist must be a table' end
@@ -297,10 +314,15 @@ local function initMissingPlaylistFields(playlist, INTERRUPT)
     )
   end
 
-  if not playlist.tracks then
+  if playlist.tracks then
+    completeTrackPaths(playlist.tracks)
+  else
     playlist.tracks =
       getTracksFromDirectory(StrFormat('music/%s/', playlist.id), playlist.exclusions)
   end
+
+  local fallback = playlist.fallback
+  if fallback and fallback.tracks then completeTrackPaths(fallback.tracks) end
 
   if playlist.active == nil then playlist.active = true end
 
@@ -318,6 +340,7 @@ local function initTracksOrder(tracks, randomize)
     if not fileExists(tracks[i]) then TableRemove(tracks, i) end
   end
 
+  -- Tracks are taken from the end.
   for i = 1, #tracks do
     tracksOrder[i] = #tracks - i + 1
   end
@@ -532,10 +555,11 @@ local utilModule = {
   getUpdatingSettingsTable = getUpdatingSettingsTable,
   initMissingPlaylistFields = initMissingPlaylistFields,
   initTracksOrder = initTracksOrder,
+  isTrack = isTrack,
   makeTracksSignature = makeTracksSignature,
   makeReadOnly = makeReadOnly,
   setStoredTracksOrder = isOpenMW and OMWSetStoredTracksOrder,
+  trackPath = trackPath,
 }
 
 return utilModule
-  isTrack = isTrack,

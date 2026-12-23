@@ -53,8 +53,8 @@ return {
     randomize = true,
 
     tracks = {
-      'music/ms/cell/nordtown/secity2.mp3',
-      'music/ms/cell/nordtown/secity4.mp3',
+      'ms/cell/nordtown/secity2.mp3',
+      'ms/cell/nordtown/secity4.mp3',
     },
 
     isValidCallback = function()
@@ -67,15 +67,15 @@ return {
     randomize = true,
 
     tracks = {
-      'music/ms/region/nd1_njol.mp3',
-      'music/ms/region/nd2_utanlands.mp3',
-      'music/ms/region/nd3_draumr.mp3',
-      'music/ms/region/nd4_jata.mp3',
-      'music/ms/region/nd5_ginnung01.mp3',
-      'music/ms/region/nd6_ginnung02.mp3',
-      'music/ms/region/nd7_jafnan.mp3',
-      'music/ms/region/nd9_ek_elska_thik.mp3',
-      'music/ms/region/nd10_himinbjörg.mp3',
+      'ms/region/nd1_njol.mp3',
+      'ms/region/nd2_utanlands.mp3',
+      'ms/region/nd3_draumr.mp3',
+      'ms/region/nd4_jata.mp3',
+      'ms/region/nd5_ginnung01.mp3',
+      'ms/region/nd6_ginnung02.mp3',
+      'ms/region/nd7_jafnan.mp3',
+      'ms/region/nd9_ek_elska_thik.mp3',
+      'ms/region/nd10_himinbjörg.mp3',
     },
 
     isValidCallback = function()
@@ -88,15 +88,15 @@ return {
     randomize = true,
 
     tracks = {
-      'music/ms/region/nd1_njol.mp3',
-      'music/ms/region/nd2_utanlands.mp3',
-      'music/ms/region/nd3_draumr.mp3',
-      'music/ms/region/nd4_jata.mp3',
-      'music/ms/region/nd5_ginnung01.mp3',
-      'music/ms/region/nd6_ginnung02.mp3',
-      'music/ms/region/nd7_jafnan.mp3',
-      'music/ms/region/nd9_ek_elska_thik.mp3',
-      'music/ms/region/nd10_himinbjörg.mp3',
+      'ms/region/nd1_njol.mp3',
+      'ms/region/nd2_utanlands.mp3',
+      'ms/region/nd3_draumr.mp3',
+      'ms/region/nd4_jata.mp3',
+      'ms/region/nd5_ginnung01.mp3',
+      'ms/region/nd6_ginnung02.mp3',
+      'ms/region/nd7_jafnan.mp3',
+      'ms/region/nd9_ek_elska_thik.mp3',
+      'ms/region/nd10_himinbjörg.mp3',
     },
 
     isValidCallback = function()

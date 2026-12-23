@@ -21,7 +21,7 @@ return {
     id = 'Daggerfall Guild Themes FG',
 
     tracks = {
-      'Music/em_dynamicMusic/fighter_1.mp3',
+      'em_dynamicMusic/fighter_1.mp3',
     },
 
     -- Uses faction priority to override TR playlists

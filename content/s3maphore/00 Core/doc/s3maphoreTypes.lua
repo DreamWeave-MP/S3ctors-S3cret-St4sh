@@ -364,7 +364,7 @@ tes3 = tes3
 ---@class S3maphorePlaylist
 ---@field id string name of the playlist
 ---@field priority number priority of the playlist, lower value means higher priority
----@field tracks string[]? list of tracks in the playlist. If not provided, tracks will be loaded from the music/ subdirectory with the same name as the playlist ID.
+---@field tracks string[]? list of tracks in the playlist. The `music/` prefix may be left out. If not provided, tracks will be loaded from the music/ subdirectory with the same name as the playlist ID.
 ---@field randomize boolean? if true, tracks will be played in random order. Defaults to false.
 ---@field active boolean? if true, the playlist is active and will be played. Defaults to true
 ---@field cycleTracks boolean? if true, the playlist will cycle through tracks. Defaults to true
@@ -527,7 +527,7 @@ tes3 = tes3
 ---I.S3maphore.registerPlaylist {
 ---    id = 'MyRegionMusic',
 ---    priority = 900,
----    tracks = { 'music/my/ashlands.mp3', 'music/my/bittercoast.mp3' },
+---    tracks = { 'my/ashlands.mp3', 'my/bittercoast.mp3' },
 ---    isValidCallback = function(playback)
 ---        return playback.rules.region { ['ashlands region'] = true }
 ---    end,

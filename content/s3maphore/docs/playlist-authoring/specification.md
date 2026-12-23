@@ -16,7 +16,7 @@ Every playlist requires a string `id`, a numeric `priority`, and an `isValidCall
 | --- | --- | --- |
 | `id` | `string` | Stable playlist name and, when tracks are omitted, the folder name to scan. |
 | `priority` | `PlaylistPriority` | Position in playlist resolution. |
-| `tracks` | `string[]?` | Explicit VFS paths to tracks. |
+| `tracks` | `string[]?` | Explicit track paths. The leading `music/` may be left out, as in `my-mod/song.mp3`. |
 | `active` | `boolean?` | Whether the playlist can be selected. Defaults to `true`. |
 | `randomize` | `boolean?` | Whether tracks are played in random order. Otherwise they play in the order they are listed. |
 | `cycleTracks` | `boolean?` | Whether the playlist repeats after its tracks finish. |

@@ -148,7 +148,7 @@ function MusicManager.registerPlaylist(playlist)
   local fallback = playlist.fallback
   if fallback and fallback.tracks then
     for i = 1, #fallback.tracks do
-      playlist.tracks[#playlist.tracks + 1] = 'music/' .. fallback.tracks[i]
+      playlist.tracks[#playlist.tracks + 1] = fallback.tracks[i]
     end
   end
   for i = #playlist.tracks, 1, -1 do

@@ -401,8 +401,8 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Undercity/Undercity 1.mp3',
-      'Music/Undercity/Undercity 2.mp3',
+      'Undercity/Undercity 1.mp3',
+      'Undercity/Undercity 2.mp3',
     },
 
     isValidCallback = function() return Playback.rules.cellNameExact(UndercityCellNames) end,
@@ -412,12 +412,10 @@ return {
     priority = 488,
 
     tracks = {
-      'Music/Nar Shaddaa Ambience.mp3',
+      'Nar Shaddaa Ambience.mp3',
     },
 
-    isValidCallback = function()
-      return Playback.state.cellName == 'nar shaddaa, makacheesa market'
-    end,
+    isValidCallback = function() return Playback.state.cellName == 'nar shaddaa, makacheesa market' end,
   },
   {
     id = 'sounds of starwind/kashyyk',
@@ -425,9 +423,9 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Kashyyk.mp3',
-      'Music/Kashyyk2.mp3',
-      'Music/Kashyyk3.wav',
+      'Kashyyk.mp3',
+      'Kashyyk2.mp3',
+      'Kashyyk3.wav',
     },
 
     isValidCallback = function() return Playback.rules.cellNameExact(KashyykCellNames) end,
@@ -438,13 +436,11 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Sandriver.mp3',
-      'Music/Sandriver2.mp3',
+      'Sandriver.mp3',
+      'Sandriver2.mp3',
     },
 
-    isValidCallback = function()
-      return Playback.rules.cellNameExact(TatooineCivilizedCellNames)
-    end,
+    isValidCallback = function() return Playback.rules.cellNameExact(TatooineCivilizedCellNames) end,
   },
   {
     id = 'Sounds of Starwind - Tatooine Desert',
@@ -452,14 +448,12 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Tatooine.mp3',
-      'Music/Tatooine2.mp3',
-      'Music/Tatooine3.wav',
+      'Tatooine.mp3',
+      'Tatooine2.mp3',
+      'Tatooine3.wav',
     },
 
-    isValidCallback = function()
-      return Playback.rules.cellNameExact(TatooineDangerousCellNames)
-    end,
+    isValidCallback = function() return Playback.rules.cellNameExact(TatooineDangerousCellNames) end,
   },
   {
     id = 'Sounds of Starwind - Dantooine',
@@ -467,9 +461,9 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Dantooine.mp3',
-      'Music/Dantooine2.mp3',
-      'Music/Dantooine3.wav',
+      'Dantooine.mp3',
+      'Dantooine2.mp3',
+      'Dantooine3.wav',
     },
 
     isValidCallback = function() return Playback.rules.cellNameExact(DantooineCellNames) end,
@@ -480,8 +474,8 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Korriban.mp3',
-      'Music/Korriban2.mp3',
+      'Korriban.mp3',
+      'Korriban2.mp3',
     },
 
     isValidCallback = function() return Playback.rules.cellNameExact(KorribanCellNames) end,
@@ -491,9 +485,9 @@ return {
     priority = 498,
     randomize = true,
     tracks = {
-      'Music/Manaan.mp3',
-      'Music/Manaan2.mp3',
-      'Music/Manaan3.wav',
+      'Manaan.mp3',
+      'Manaan2.mp3',
+      'Manaan3.wav',
     },
 
     isValidCallback = function() return Playback.rules.cellNameExact(ManaanCellNames) end,
@@ -504,7 +498,7 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Taris3.mp3',
+      'Taris3.mp3',
     },
 
     isValidCallback = function() return Playback.rules.cellNameExact(TarisCellNames) end,
@@ -514,7 +508,7 @@ return {
     priority = 492,
 
     tracks = {
-      'Music/Shadetheme.mp3',
+      'Shadetheme.mp3',
     },
 
     isValidCallback = function() return Playback.rules.cellNameExact(TarisRuinedPlazaCells) end,
@@ -524,7 +518,7 @@ return {
     priority = 493,
 
     tracks = {
-      'Music/SSW/Cantinabackground.mp3',
+      'SSW/Cantinabackground.mp3',
     },
 
     isValidCallback = function() return Playback.rules.cellNameExact(CantinaCellNames) end,
@@ -534,7 +528,7 @@ return {
     priority = 50,
 
     tracks = {
-      'Music/Endar Spire.mp3',
+      'Endar Spire.mp3',
     },
 
     isValidCallback = function() return Playback.rules.cellNameExact(EndarSpireCellNames) end,

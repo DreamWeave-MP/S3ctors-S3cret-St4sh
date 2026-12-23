@@ -24,7 +24,7 @@ return {
     id = 'ms/cell/vivec/vivecpalace',
     priority = PlaylistPriority.Faction - 1,
     tracks = {
-      'music/ms/cell/vivec/vivecpalace.mp3',
+      'ms/cell/vivec/vivecpalace.mp3',
     },
     randomize = true,
 

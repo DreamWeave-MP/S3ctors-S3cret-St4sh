@@ -73,7 +73,7 @@ return {
         interruptMode = INTERRUPT.Override,
         playOneTrack = true,
         tracks = {
-            'music/my-mod/boss-entrance.mp3',
+            'my-mod/boss-entrance.mp3',
         },
         isValidCallback = function()
             return Playback.rules.journal(QuestStages)

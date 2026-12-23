@@ -38,9 +38,9 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/redguardmusic/01. Main Theme.mp3',
-      'Music/redguardmusic/02. Theme 1.mp3',
-      'Music/redguardmusic/03. Theme 2.mp3',
+      'redguardmusic/01. Main Theme.mp3',
+      'redguardmusic/02. Theme 1.mp3',
+      'redguardmusic/03. Theme 2.mp3',
     },
 
     isValidCallback = function()
@@ -53,8 +53,8 @@ return {
     priority = PlaylistPriority.BattleMod - 1,
 
     tracks = {
-      'Music/redguardmusic/04. Theme 3.mp3',
-      'Music/redguardmusic/05. Theme 4.mp3',
+      'redguardmusic/04. Theme 3.mp3',
+      'redguardmusic/05. Theme 4.mp3',
     },
 
     isValidCallback = function()
@@ -66,9 +66,9 @@ return {
     priority = PlaylistPriority.CellMatch - 1,
 
     tracks = {
-      'Music/redguardmusic/01. Main Theme.mp3',
-      'Music/redguardmusic/02. Theme 1.mp3',
-      'Music/redguardmusic/03. Theme 2.mp3',
+      'redguardmusic/01. Main Theme.mp3',
+      'redguardmusic/02. Theme 1.mp3',
+      'redguardmusic/03. Theme 2.mp3',
     },
 
     isValidCallback = function()

@@ -54,7 +54,7 @@ playlist.
 `license` is recorded only when the exact license or usage terms are known;
 S3maphore does not infer licenses from a source or artist.
 
-The playlist key is the playlist's `id`. The track key is the track's full VFS path. Both keys are normalized before lookup, so use the same paths and IDs you use in the playlist definition.
+The playlist key is the playlist's `id`. The track key is the track's VFS path, with or without the leading `music/`. Both keys are normalized before lookup, so use the same paths and IDs you use in the playlist definition.
 
 String values are shorthand for a title-only metadata table:
 

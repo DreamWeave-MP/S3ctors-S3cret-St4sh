@@ -59,7 +59,7 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Vindsvept/Celtic Folk Music - Vindsvept - Lake of Light.mp3',
+      'Vindsvept/Celtic Folk Music - Vindsvept - Lake of Light.mp3',
     },
 
     isValidCallback = lakeCellRule,
@@ -71,10 +71,10 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Vindsvept/Tavern Folk Music - Vindsvept - Hearthfire.mp3',
-      'Music/Vindsvept/Emotional Far East Music - Vindsvept - Clarity.mp3',
-      'Music/Vindsvept/Harp Ambient Music - Vindsvept - The Fae.mp3',
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Munins Return.mp3',
+      'Vindsvept/Tavern Folk Music - Vindsvept - Hearthfire.mp3',
+      'Vindsvept/Emotional Far East Music - Vindsvept - Clarity.mp3',
+      'Vindsvept/Harp Ambient Music - Vindsvept - The Fae.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Munins Return.mp3',
     },
 
     isValidCallback = solstheimTownRule,
@@ -85,11 +85,11 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Vindsvept/Orchestral Music - Vindsvept - Bringer of Rain.mp3',
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Hugins Flight.mp3',
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Munins Return.mp3',
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Reverie.mp3',
-      'Music/Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
+      'Vindsvept/Orchestral Music - Vindsvept - Bringer of Rain.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Hugins Flight.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Munins Return.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Reverie.mp3',
+      'Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
     },
 
     isValidCallback = moesringRegionRule,
@@ -100,11 +100,11 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Vindsvept/Relaxing Folk Music - Vindsvept - Frozen in Time.mp3',
-      'Music/Vindsvept/Celtic Folk Music - Vindsvept - Nightfall.mp3',
-      'Music/Vindsvept/Harp Ambient Music - Vindsvept - The Fae.mp3',
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Reverie.mp3',
-      'Music/Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
+      'Vindsvept/Relaxing Folk Music - Vindsvept - Frozen in Time.mp3',
+      'Vindsvept/Celtic Folk Music - Vindsvept - Nightfall.mp3',
+      'Vindsvept/Harp Ambient Music - Vindsvept - The Fae.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Reverie.mp3',
+      'Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
     },
 
     isValidCallback = hirstaangRegionRule,
@@ -115,11 +115,11 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Wayworn.mp3',
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Hugins Flight.mp3',
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Munins Return.mp3',
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Reverie.mp3',
-      'Music/Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Wayworn.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Hugins Flight.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Munins Return.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Reverie.mp3',
+      'Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
     },
 
     isValidCallback = isinfierRegionRule,
@@ -130,11 +130,11 @@ return {
     randomize = true,
 
     tracks = {
-      'Music/Vindsvept/Celtic Folk Music - Vindsvept - Lake of Light.mp3',
-      'Music/Vindsvept/Celtic Folk Music - Vindsvept - Nightfall.mp3',
-      'Music/Vindsvept/Harp Ambient Music - Vindsvept - The Fae.mp3',
-      'Music/Vindsvept/Emotional Folk Music - Vindsvept - Reverie.mp3',
-      'Music/Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
+      'Vindsvept/Celtic Folk Music - Vindsvept - Lake of Light.mp3',
+      'Vindsvept/Celtic Folk Music - Vindsvept - Nightfall.mp3',
+      'Vindsvept/Harp Ambient Music - Vindsvept - The Fae.mp3',
+      'Vindsvept/Emotional Folk Music - Vindsvept - Reverie.mp3',
+      'Vindsvept/Folk Music - Vindsvept - What Lies Beyond.mp3',
     },
 
     isValidCallback = felsaadRegionRule,

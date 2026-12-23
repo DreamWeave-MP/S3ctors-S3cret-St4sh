@@ -21,8 +21,8 @@ return {
     id = 'Daggerfall Guild Themes MG',
 
     tracks = {
-      'Music/em_dynamicMusic/mage_2.mp3',
-      'Music/em_dynamicMusic/mage_3.mp3',
+      'em_dynamicMusic/mage_2.mp3',
+      'em_dynamicMusic/mage_3.mp3',
     },
 
     -- Uses faction priority to override TR playlists

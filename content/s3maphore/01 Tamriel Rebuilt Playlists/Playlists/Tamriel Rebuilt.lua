@@ -164,8 +164,8 @@ end
 ---@type PlaylistFallback
 local TRFallbackData = {
   tracks = {
-    'music/ms/general/trairdepths/dreamy athmospheres 1.mp3',
-    'music/ms/general/trairdepths/dreamy athmospheres 2.mp3',
+    'ms/general/trairdepths/dreamy athmospheres 1.mp3',
+    'ms/general/trairdepths/dreamy athmospheres 2.mp3',
   },
   playlistChance = 0.60,
 }
@@ -173,7 +173,7 @@ local TRFallbackData = {
 ---@type PlaylistFallback
 local TRDungeonFallback = {
   tracks = {
-    'music/ms/general/tr dungeon/darkness.mp3',
+    'ms/general/tr dungeon/darkness.mp3',
   },
   playlistChance = 0.33,
 }
@@ -195,9 +195,9 @@ return {
     randomize = true,
 
     tracks = {
-      'music/ms/region/aanthirin/thirr.mp3',
-      'music/ms/region/aanthirin/thirr 1.mp3',
-      'music/ms/region/aanthirin/thirr 2.mp3',
+      'ms/region/aanthirin/thirr.mp3',
+      'ms/region/aanthirin/thirr 1.mp3',
+      'ms/region/aanthirin/thirr 2.mp3',
     },
 
     fallback = TRFallbackData,
@@ -240,8 +240,8 @@ return {
         'ms/region/alt orethan region',
       },
       tracks = {
-        'music/ms/general/trairdepths/dreamy athmospheres 1.mp3',
-        'music/ms/general/trairdepths/dreamy athmospheres 2.mp3',
+        'ms/general/trairdepths/dreamy athmospheres 1.mp3',
+        'ms/general/trairdepths/dreamy athmospheres 2.mp3',
       },
       playlistChance = 0.60,
     },

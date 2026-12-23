@@ -84,7 +84,8 @@ local function loadYamlFile(yamlFile)
 
   if type(trackSection) == 'table' then
     for trackPath, rawMetadata in next, trackSection do
-      local meta, key = normalizeMetadata(rawMetadata), normalizePath(trackPath)
+      local meta, key =
+        normalizeMetadata(rawMetadata), normalizePath(musicUtil.trackPath(trackPath))
       ---@cast meta S3maphoreTrackMetadata
 
       if Tracks[key] then musicUtil.debugLog('%s Overriding track metadata: %s', yamlFile, key) end
@@ -115,7 +116,6 @@ local function getPlaylistDisplayName(playlistId)
   return playlistId
 end
 
---- Iterate over all registered playlists.
 --- Return a human-readable name for a track: its title, or its file name without the extension.
 ---@param vfsPath string
 ---@return string
@@ -126,6 +126,7 @@ local function getTrackDisplayName(vfsPath)
   return StrMatch(fileName, '^(.+)%.%w+$') or fileName
 end
 
+--- Iterate over all registered playlists.
 --- Each iteration yields (lowercased playlistId, metadata).
 ---@return fun(state: table<string, S3maphorePlaylistMetadata>, key: string?): string, S3maphorePlaylistMetadata iter
 ---@return table<string, S3maphorePlaylistMetadata> state
@@ -143,8 +144,8 @@ local function iterTracks() return next, Tracks, nil end
 local MetadataRegistry = {
   getPlaylistDisplayName = getPlaylistDisplayName,
   getPlaylistMetadata = getPlaylistMetadata,
-  getTrackMetadata = getTrackMetadata,
   getTrackDisplayName = getTrackDisplayName,
+  getTrackMetadata = getTrackMetadata,
   iterPlaylists = iterPlaylists,
   iterTracks = iterTracks,
   loadYamlFile = loadYamlFile,
