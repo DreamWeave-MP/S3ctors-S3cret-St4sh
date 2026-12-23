@@ -143,6 +143,16 @@ local function testPlayerButtons()
   game.tick(10)
   assertEqual(#game.music.played, 2, 'and the keys start nothing')
 
+  -- Not even when there is one to go forward to.
+  game.water(false)
+  game.triggers.S3maphorePreviousSong()
+  game.tick(10)
+  game.water(true)
+  local played = #game.music.played
+  game.script.eventHandlers.S3maphoreSkipTrack()
+  game.tick(10)
+  assertEqual(#game.music.played, played, 'nor go on from an older song')
+
   assert(game.player.listen { 'music/chosen.mp3' })
   game.tick(10)
   assertEqual(game.music.track, 'music/chosen.mp3', 'a song can still be listened to')

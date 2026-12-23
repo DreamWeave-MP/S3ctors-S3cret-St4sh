@@ -275,6 +275,8 @@ local function testSilenceBetweenSongs()
   local silence = require 'scripts.s3.music.silenceManager'
   silence.time, silence.lastTime = 500, game.clock.real
   game.music.track = nil
+  game.tick(10)
+  assertEqual(game.music.track, nil, 'the score is between two songs')
   game.receive('S3maphoreWorldMusicNear', true)
   assertEqual(
     game.toldGlobal('S3maphoreWorldMusicListener').isListening,
