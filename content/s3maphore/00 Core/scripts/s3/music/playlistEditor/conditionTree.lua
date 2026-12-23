@@ -664,7 +664,8 @@ local function addRange(fields, range, rangeOf)
   }
 end
 
----Ranges that are mostly one value, which has a column of its own and goes before a range.
+---Ranges that are mostly one value, which has a column of its own. Whichever of the value and the
+---range was typed last is the one that counts.
 ---@param fields S3maphoreConditionField[]
 ---@param node S3maphoreConditionNode
 ---@param spec S3maphoreConditionSpec
@@ -675,6 +676,7 @@ local function addExactRanges(fields, node, spec)
     local entry = node.args[1][index]
     local isExact = entry.min ~= nil and entry.min == entry.max
     rows[index] = {
+      exact = isExact,
       is = isExact and entry.min or nil,
       max = not isExact and entry.max or nil,
       min = not isExact and entry.min or nil,
@@ -701,11 +703,20 @@ local function addExactRanges(fields, node, spec)
     label = Text 'FieldAnyOf',
     options = spec.options,
     value = rows,
-    blank = function() return { is = 1, name = '' } end,
+    blank = function() return { exact = true, is = 1, name = '' } end,
     store = function(target, items)
       local entries = {}
       for index = 1, #items do
         local item = items[index]
+        if item.is and (item.min or item.max) then
+          if item.exact then
+            item.is = nil
+          else
+            item.min, item.max = nil, nil
+          end
+        end
+        item.exact = item.is ~= nil
+
         local name = item.name:match '^%s*(.-)%s*$'
         if name ~= '' then
           entries[#entries + 1] = {

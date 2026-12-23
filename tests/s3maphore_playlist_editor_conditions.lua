@@ -299,6 +299,20 @@ assert(
   'one number is both ends'
 )
 
+-- A new row is filled in with one number, which a range that is typed replaces, and the other way.
+fresh.min = 3
+moods.store(typed, { fresh })
+local entry = typed.args[1][1]
+assert(entry.min == 3 and entry.max == nil, 'the start of a range')
+fresh.max = 5
+moods.store(typed, { fresh })
+entry = typed.args[1][1]
+assert(entry.min == 3 and entry.max == 5, 'and its end')
+fresh.is = 2
+moods.store(typed, { fresh })
+entry = typed.args[1][1]
+assert(entry.min == 2 and entry.max == 2, 'one number again')
+
 assertEqual(#Choices.list 'Actor', 3, 'people, creatures, and all of them')
 
 -- Which variables there are is asked for once, before the list is opened.
