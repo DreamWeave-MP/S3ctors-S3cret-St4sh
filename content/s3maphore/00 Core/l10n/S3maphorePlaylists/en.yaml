@@ -289,7 +289,7 @@ ProblemSeconds: "Enter a number of seconds."
 ProblemNegative: "Must be 0 or more."
 ProblemNoName: "Enter a name."
 ProblemReservedName: "\"Special\" is reserved."
-ProblemNameTaken: "A playlist already has this name."
+ProblemNameTaken: "This name is taken."
 ProblemNothingToSave: "Nothing to save."
 ProblemShareOwn: "Its rules are code in its own file. Share that file instead."
 

@@ -9,11 +9,10 @@ local PlaylistConditions = require 'scripts.s3.music.playlistConditions'
 local Text = require 'scripts.s3.music.text'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 
-local MathMax, MathMin, StrFormat, StrMatch, TableInsert =
-  math.max, math.min, string.format, string.match, table.insert
+local StrFormat, StrMatch = string.format, string.match
 
 local Categories = { 'Explore', 'Battle', 'Special' }
-local LabelWidth, NameFieldWidth, DescriptionFieldWidth = 120, 220, 460
+local LabelWidth, NameFieldWidth = 100, 220
 local BoxLines = 5
 
 ---@param context S3maphorePlaylistEditorContext
@@ -89,6 +88,10 @@ return function(context, created)
   ---@return openmw.ui.LayoutOrElement[]
   function page.build(ui, size)
     local sheet = Widgets.sheet(ui, size)
+    sheet.open()
+    -- The fields are in the middle of the frame, with as much room to their right as the labels take.
+    local middle = sheet.width() - 2 * (LabelWidth + Widgets.Gap)
+    local besideName = (sheet.width() - NameFieldWidth) / 2 - Widgets.Gap
 
     ---@param text string
     ---@return string
@@ -99,12 +102,20 @@ return function(context, created)
 
     ---@param lineName string
     ---@param label string
-    ---@param children openmw.ui.LayoutOrElement[]
+    ---@param field openmw.ui.LayoutOrElement
     ---@param height? number
     ---@return nil
-    local function line(lineName, label, children, height)
-      TableInsert(children, 1, Widgets.clipped(ui, label, LabelWidth))
-      sheet.line(lineName, children, false, height)
+    local function line(lineName, label, field, height)
+      sheet.line(lineName, {
+        Widgets.clipped(ui, label, LabelWidth),
+        Widgets.line(ui, {
+          name = 'field',
+          width = middle,
+          height = height,
+          centered = true,
+          children = { field },
+        }),
+      }, false, height)
     end
 
     local field, problem = Widgets.textField(ui, {
@@ -112,7 +123,7 @@ return function(context, created)
       value = name,
       width = NameFieldWidth,
       problem = failure,
-      problemWidth = MathMax(0, sheet.width() - LabelWidth - NameFieldWidth - 4 * Widgets.Gap),
+      problemWidth = besideName,
       ---@param text string
       ---@return string?
       onChange = function(text)
@@ -129,54 +140,42 @@ return function(context, created)
       placeLabels[index] = places[index].label
     end
 
-    sheet.open()
-    line('nameLine', Text 'DetailTitle', { field, problem })
+    sheet.line('nameLine', { Widgets.clipped(ui, Text 'DetailTitle', besideName), field, problem })
     local boxHeight = BoxLines * Widgets.textSize(ui) + Widgets.Gap
-    line('descriptionLine', Text 'DetailDescription', {
-      (
-        Widgets.textField(ui, {
-          name = 'playlistDescription',
-          value = description,
-          width = MathMin(DescriptionFieldWidth, sheet.width() - LabelWidth - Widgets.Gap),
-          height = boxHeight,
-          multiline = true,
-          problemWidth = 0,
-          ---@param text string
-          ---@return nil
-          onChange = function(text) description = text end,
-        })
-      ),
-    }, boxHeight)
-    line('categoryLine', Text 'Question_When', {
-      (
-        Widgets.selector(ui, {
-          name = 'category',
-          items = categoryLabels,
-          selected = category,
-          ---@param index integer
-          ---@return nil
-          onSelect = function(index)
-            category, place = index, 1
-            context.rebuild()
-          end,
-        })
-      ),
+    local box = Widgets.textField(ui, {
+      name = 'playlistDescription',
+      value = description,
+      width = middle,
+      height = boxHeight,
+      multiline = true,
+      problemWidth = 0,
+      ---@param text string
+      ---@return nil
+      onChange = function(text) description = text end,
     })
+    line('descriptionLine', Text 'DetailDescription', box, boxHeight)
+    local categories = Widgets.selector(ui, {
+      name = 'category',
+      items = categoryLabels,
+      selected = category,
+      ---@param index integer
+      ---@return nil
+      onSelect = function(index)
+        category, place = index, 1
+        context.rebuild()
+      end,
+    })
+    line('categoryLine', Text 'Question_When', categories)
     local choices, choicesHeight = Widgets.selector(ui, {
       name = 'place',
-      width = sheet.width() - LabelWidth - Widgets.Gap,
+      width = middle,
       items = placeLabels,
       selected = place,
       ---@param index integer
       ---@return nil
       onSelect = function(index) place = index end,
     })
-    line(
-      'placeLine',
-      Text(category == 2 and 'Against' or 'Question_Where'),
-      { choices },
-      choicesHeight
-    )
+    line('placeLine', Text(category == 2 and 'Against' or 'Question_Where'), choices, choicesHeight)
 
     sheet.close()
 

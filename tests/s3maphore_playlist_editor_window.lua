@@ -799,7 +799,7 @@ end
 local function testMakingAPlaylist()
   click 'new/new'
   typeIn('playlistName', 'Halls')
-  assert(shows 'already has this name', 'names are taken once')
+  assert(shows 'This name is taken.', 'names are taken once')
   typeIn('playlistName', 'Caverns')
   assert(shows 'Everywhere', 'it plays everywhere')
   click 'actions/create'
