@@ -486,7 +486,7 @@ end
 ---@return nil
 local function testPlaylistsOfOthers()
   local game = start {
-    activators = { { id = 's3m_marker_small_a', name = 'A Place' } },
+    activators = { { id = 's3m_marker_smallPlace', name = 'A Place' } },
     playlists = {
       ['playlists/a.lua'] = Anywhere,
       ['playlists/b.lua'] = [[return {
@@ -500,7 +500,7 @@ local function testPlaylistsOfOthers()
     },
   }
   assertEqual(#problems(), 0, 'a marker without songs is fine when a playlist asks for it')
-  goTo(game, outdoors(0, 0), { { recordId = 's3m_marker_small_a', x = 0, y = 0 } }, 900, 0)
+  goTo(game, outdoors(0, 0), { { recordId = 's3m_marker_smallplace', x = 0, y = 0 } }, 900, 0)
   assertEqual(game.music.track, 'music/near.mp3', 'which plays there')
 
   local choices = require 'scripts.s3.music.playlistEditor.choices'

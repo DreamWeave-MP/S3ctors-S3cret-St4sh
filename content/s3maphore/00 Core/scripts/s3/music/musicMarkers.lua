@@ -9,8 +9,8 @@ local types = require 'openmw.types'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local Text = require 'scripts.s3.music.text'
 
-local StrFind, StrFormat, StrGsub, StrLower, StrMatch, StrSub =
-  string.find, string.format, string.gsub, string.lower, string.match, string.sub
+local StrFind, StrFormat, StrGsub, StrLower, StrMatch, StrSub, next =
+  string.find, string.format, string.gsub, string.lower, string.match, string.sub, next
 
 local Prefix = 's3m_marker'
 
@@ -32,16 +32,25 @@ local function trimmed(name)
   return name
 end
 
+---How far a marker reaches by the start of its ID, and whether that is all of it.
+---@param recordId string
+---@return number? radius
+---@return boolean? isTemplate
+local function sizeOf(recordId)
+  for size, radius in next, Radii do
+    local template = StrFormat('%s_%s', Prefix, size)
+    if StrSub(recordId, 1, #template) == template then return radius, recordId == template end
+  end
+end
+
 ---@param into S3maphoreMusicMarkers
 ---@param recordId string
 ---@param name string
 ---@return nil
 local function add(into, recordId, name)
-  local size = StrMatch(recordId, '^s3m_marker_(%a+)')
-  local radius = size and Radii[size]
+  local radius, isTemplate = sizeOf(recordId)
   if not radius then return LoadProblems.add(recordId, Text 'MarkerWrongId') end
 
-  local isTemplate = recordId == StrFormat('%s_%s', Prefix, size)
   if name == '' then
     if isTemplate then
       into.templates[#into.templates + 1] = recordId
