@@ -33,6 +33,7 @@ local Keys = require 'scripts.s3.music.keys'
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicManager = require 'scripts.s3.music.musicManager'
 local MusicSettings = require 'scripts.s3.music.musicSettings'
+local MusicSpots = require 'scripts.s3.music.musicSpots'
 local Placements = require 'scripts.s3.music.placements'
 local PlaylistLoading = require 'scripts.s3.music.playlistLoader'
 local PlaylistModule = require 'scripts.s3.music.playlistRules'
@@ -659,6 +660,7 @@ local scriptInterface = {
         metadata = MusicManager.playlistMetadata.save(),
         playlistEditor = PlaylistCatalog.save(),
         playlistSets = PlaylistSets.save(),
+        musicSpots = MusicSpots.save(),
         deathTrack = MusicManager.getDeathTrack(),
       }
     end,
@@ -669,6 +671,7 @@ local scriptInterface = {
       MusicManager.playlistMetadata.load(data.metadata)
       PlaylistCatalog.load(data.playlistEditor)
       PlaylistSets.load(data.playlistSets)
+      MusicSpots.load(data.musicSpots)
 
       if data.deathTrack then MusicManager.setDeathTrack(data.deathTrack) end
     end,

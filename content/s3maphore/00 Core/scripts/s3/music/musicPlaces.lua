@@ -3,13 +3,15 @@
 
 ---Which place of music markers the player is in, and whether near the middle of one of them. Outdoors
 ---height does not count, so a place is what it is on a map, for a hill in it and for someone who flies
----over it. Indoors it does, to tell floors from each other, and a marker is for the whole cell.
+---over it. Indoors it does, to tell floors from each other, and a marker is for the whole cell. A spot
+---the player made reaches just as far as they said, also indoors.
 
 local core = require 'openmw.core'
 local gameSelf = require 'openmw.self'
 
 local LoadProblems = require 'scripts.s3.music.loadProblems'
 local MusicMarkers = require 'scripts.s3.music.musicMarkers'
+local MusicSpots = require 'scripts.s3.music.musicSpots'
 local Placements = require 'scripts.s3.music.placements'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 ---@type { PLACE: S3maphoreStateChangedFlag }
@@ -26,6 +28,8 @@ local FarthestOutdoors = CellSize
 -- How much farther it is out of a place than into it, for one who walks along the edge.
 local Slack = 1.1
 local CenterShare = 0.5
+-- Added to how far others reach, which puts them behind any spot of the player's own.
+local BehindOwn = 1e6
 -- In seconds of the clock: nobody looks between two songs, and the next one is picked right after.
 local PollInterval = 0.1
 
@@ -37,7 +41,7 @@ local nearby = {}
 ---@type string?
 local nearbyCell
 local isOutdoors = false
-local revision, nextPoll = 0, 0
+local revision, spotRevision, nextPoll = 0, 0, 0
 
 -- What playlists were last picked for.
 ---@type string?
@@ -89,7 +93,21 @@ local function readPlacements()
   local cell = gameSelf.cell --[[@as openmw.core.LCell]]
   local before, wasOutdoors = nearby, isOutdoors
   nearby, nearbyCell, isOutdoors = {}, cell.id, cell.isExterior
-  revision = Placements.revision()
+  revision, spotRevision = Placements.revision(), MusicSpots.revision()
+
+  local space = MusicSpots.spaceOf(cell)
+  MusicSpots.each(function(spot, isOwn)
+    if spot.space ~= space then return end
+    nearby[#nearby + 1] = {
+      isOwn = isOwn,
+      isSpot = true,
+      place = spot.id,
+      radius = spot.radius,
+      x = spot.x,
+      y = spot.y,
+      z = spot.z,
+    }
+  end)
 
   local all = MusicMarkers.all()
   for index = 1, #all.markers do
@@ -116,7 +134,11 @@ local function readPlacements()
   if isOutdoors and wasOutdoors then
     for index = 1, #before do
       local marker = before[index]
-      if marker.place == PlaylistState.musicPlace and isOutOfSight(marker, cell) then
+      if
+        not marker.isSpot
+        and marker.place == PlaylistState.musicPlace
+        and isOutOfSight(marker, cell)
+      then
         nearby[#nearby + 1] = marker
       end
     end
@@ -140,7 +162,8 @@ local function distanceTo(marker, position)
   return Sqrt(x * x + y * y + z * z)
 end
 
----The place at a position. The smallest marker that reaches it wins, and then the nearest.
+---The place at a position. The player's own spots come first, whatever else is there. Then the smallest
+---marker that reaches it wins, and then the nearest.
 ---@param position openmw.util.Vector3
 ---@return string?
 local function placeAt(position)
@@ -152,7 +175,9 @@ local function placeAt(position)
     if marker.place == current then distance = distance / Slack end
 
     -- Indoors one that does not reach is only used when no other does.
-    local radius = distance <= marker.radius and marker.radius or not isOutdoors and Huge or nil
+    local isForAll = not isOutdoors and not marker.isSpot
+    local radius = distance <= marker.radius and marker.radius or isForAll and Huge or nil
+    if radius and not marker.isOwn then radius = radius + BehindOwn end
     if
       radius
       and (not best or radius < bestRadius or radius == bestRadius and distance < bestDistance)
@@ -197,12 +222,46 @@ local function locate()
   PlaylistState.atMarkerCenter = center
 end
 
----Take in what was seen in a new cell, before playlists are picked for it.
+---Take in what was seen in a new cell, before playlists are picked for it. A spot that was changed on
+---the way to another cell waits for that, for the markers known by then are those of the last one.
 ---@return nil
 local function refresh()
-  if Placements.revision() == revision then return end
+  if
+    Placements.revision() == revision
+    and (MusicSpots.revision() == spotRevision or gameSelf.cell.id ~= nearbyCell)
+  then
+    return
+  end
   readPlacements()
   locate()
+end
+
+---The place the player is in, also while the game is paused.
+---@return string? place
+function MusicPlaces.current()
+  refresh()
+  return PlaylistState.musicPlace
+end
+
+---How far it is from the player to the edge of a place, or less than nothing for one who is not in it.
+---Where it has several markers, it is the edge of the one that reaches farthest past the player.
+---@param place string
+---@return number? distance Nil for a place that is not around here, or that is a whole cell.
+function MusicPlaces.edge(place)
+  refresh()
+  if gameSelf.cell.id ~= nearbyCell then return end
+
+  local best
+  local position = gameSelf.position
+  for index = 1, #nearby do
+    local marker = nearby[index]
+    if marker.place == place then
+      if not isOutdoors and not marker.isSpot then return end
+      local left = marker.radius - distanceTo(marker, position)
+      if not best or left > best then best = left end
+    end
+  end
+  return best
 end
 
 ---Whether the player is in one of some places.
