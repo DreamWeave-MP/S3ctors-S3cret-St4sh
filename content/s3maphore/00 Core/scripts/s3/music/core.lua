@@ -45,7 +45,7 @@ local stalledFor = require 'scripts.s3.music.stallWatchdog'
 local randomGen = require 'scripts.s3.randomGen'
 
 ---@type function?
-local PlaylistLoader = PlaylistLoading.loadNextPlaylist
+local PlaylistLoader = PlaylistLoading.loadPlaylists
 local LoadProgress = PlaylistLoading.progress
 
 ---@type S3maphorePlaylistEnv

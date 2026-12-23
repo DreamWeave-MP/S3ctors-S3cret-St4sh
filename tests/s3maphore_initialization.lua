@@ -108,7 +108,16 @@ local function testVersionIsLoggedFirst()
   )
 end
 
+---A frame loads as many playlists as it has time for, not one.
+---@return nil
+local function testLoadingFillsTheFrame()
+  local game = bootCore { readCost = 0 }
+  game.tick(1)
+  assertEqual(game.logged '10 playlists loaded', 1, 'loading: a frame with time to spare loads all')
+end
+
 testVersionIsLoggedFirst()
+testLoadingFillsTheFrame()
 testPresenceStall()
 testHealthyPlaybackIsQuiet()
 testStallWatchdog()

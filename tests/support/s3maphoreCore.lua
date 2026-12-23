@@ -9,6 +9,8 @@ local Bit = bit32 or require 'bit'
 
 local PlaylistCount = 10
 local Tick = 0.016
+-- What looking at the clock takes, in seconds. A frame has the time to load one playlist.
+local ReadCost = 0.003
 
 local function noop() end
 
@@ -108,7 +110,10 @@ local function bootCore(options)
     ['openmw.core'] = {
       API_REVISION = 0,
       getGameTime = function() return clock.hour * 3600 end,
-      getRealTime = function() return clock.real end,
+      getRealTime = function()
+        clock.real = clock.real + (options.readCost or ReadCost)
+        return clock.real
+      end,
       magic = { EFFECT_TYPE = { Levitate = 'levitate' } },
       quit = noop,
       sendGlobalEvent = function(name, data)

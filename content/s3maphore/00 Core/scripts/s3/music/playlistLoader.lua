@@ -13,7 +13,7 @@ local coCreate, coResume, coStatus, coYield, error, next, print, type, ToString 
 
 local StrFormat, StrMatch = string.format, string.match
 
-local Quit = require('openmw.core').quit
+local core = require 'openmw.core'
 local util = require 'openmw.util'
 local vfs = require 'openmw.vfs'
 
@@ -21,6 +21,11 @@ local musicUtil = require 'scripts.s3.music.util'
 
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local MusicManager = require 'scripts.s3.music.musicManager'
+
+local GetRealTime, Quit = core.getRealTime, core.quit
+
+-- How long a frame may spend loading playlists, in seconds.
+local FrameBudget = 0.002
 
 local FAILED_TO_LOAD_PLAYLIST = 'Failed to load playlist file: %s\nErr: %s'
 
@@ -65,6 +70,7 @@ local function playlistCoroutineLoader()
 
     if StrMatch(file, '%.ya?ml$') then
       MusicManager.playlistMetadata.loadYamlFile(file)
+      coYield()
     elseif StrMatch(file, '%.lua$') then
       musicUtil.debugLog('reading playlist file: %s', file)
 
@@ -130,7 +136,7 @@ end
 local playlistLoaderCo = coCreate(playlistCoroutineLoader)
 
 ---@return S3maphorePlaylistEnv? PlaylistEnvironment once non-nil, loading has finished and playback can start
-local function loadNextPlaylist()
+local function loadNext()
   local status = coStatus(playlistLoaderCo)
   if status == 'dead' then return end
 
@@ -163,7 +169,17 @@ local function loadNextPlaylist()
   end
 end
 
+---Load for as long as a frame can spare.
+---@return S3maphorePlaylistEnv? PlaylistEnvironment once non-nil, loading has finished and playback can start
+local function loadPlaylists()
+  local deadline = GetRealTime() + FrameBudget
+  repeat
+    local environment = loadNext()
+    if environment then return environment end
+  until coStatus(playlistLoaderCo) == 'dead' or GetRealTime() >= deadline
+end
+
 return {
-  loadNextPlaylist = loadNextPlaylist,
+  loadPlaylists = loadPlaylists,
   progress = LoadProgress,
 }
