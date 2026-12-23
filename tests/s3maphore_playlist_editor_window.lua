@@ -1055,6 +1055,27 @@ local function testMakingAPlaylist()
   assert(shows 'title: "Caverns"', 'its name goes along')
   assert(shows 'Needs 1 music file', 'and what else a friend needs')
   local shared = find('lua/text').props.text
+  click 'share/songbook'
+  assert(shows 'Name: Caverns', 'or the text of a book')
+  assert(not shows 'condition =' and shows 'into a book in OpenMW-CS')
+  click 'share/songbook'
+  assertEqual(find('lua/text').props.text, shared, 'and back')
+  click 'share/songbook'
+  click 'share/close'
+  click 'actions/share'
+  assertEqual(find('lua/text').props.text, shared, 'the next one starts as a playlist file')
+
+  -- One that a songbook cannot hold.
+  local Reconciler = require 'scripts.s3.music.playlistReconciler'
+  local validateEntry = Reconciler.validateEntry
+  Reconciler.validateEntry = function() error('A songbook cannot say it', 0) end
+  click 'share/songbook'
+  Reconciler.validateEntry = validateEntry
+  assert(shows 'A songbook cannot say it', 'the page says why')
+  assertEqual(find('lua/text').props.text, shared, 'and what is there stays')
+  assert(shows 'to paste under New playlist', 'with what to do with it')
+  click 'share/songbook'
+  assert(shows 'Name: Caverns' and not shows 'A songbook cannot say it', 'until it can be')
   press 'cancel'
 
   click 'actions/revert'

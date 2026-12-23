@@ -24,6 +24,8 @@ local function loadCode(code, environment)
 end
 
 package.loaded['openmw.core'] = { l10n = require('support.l10n').l10n }
+package.loaded['openmw.self'] = {}
+package.loaded['openmw.types'] = require 'support.recordStores'()
 package.loaded['openmw.util'] = { loadCode = loadCode }
 package.loaded['openmw.markup'] = {
   decodeYaml = decodeYaml,
@@ -34,6 +36,7 @@ package.loaded['openmw.markup'] = {
     }
   end,
 }
+package.loaded['scripts.s3.music.playlistState'] = {}
 package.loaded['scripts.s3.music.util'] = {
   debugLog = function() end,
   makeReadOnly = function(value) return value end,
@@ -215,6 +218,11 @@ assert(session.save())
 local shared = session.export()
 assert(shared, 'the playlist can be shared')
 assert(not shared:find '#', 'a text field would take that for a color')
+local songbook = session.export(true)
+assert(songbook and not songbook:find '#', 'nor in a songbook')
+assert(songbook:find('Name: mine\nTitle: "Mine ]==] &num;1"', 1, true), songbook)
+assert(songbook:find('When:\n  In combat: yes\nSongs:\n  - music/A.mp3', 1, true), songbook)
+assert(songbook:find('\n    Artist: "Someone &quot;else&quot;"', 1, true), songbook)
 local savedMine = catalog.entry 'mine'
 session.revert()
 Registry.setDetails('tracks', 'music/odd #1 ]==].mp3', {})

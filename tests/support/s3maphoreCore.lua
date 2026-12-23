@@ -171,6 +171,7 @@ local function bootCore(options)
     ['openmw.types'] = {
       Activator = { records = options.activators or {} },
       Actor = actor,
+      Book = { records = {} },
       Creature = { records = {} },
       NPC = { objectIsInstance = noop, records = {}, stats = actor.stats },
     },

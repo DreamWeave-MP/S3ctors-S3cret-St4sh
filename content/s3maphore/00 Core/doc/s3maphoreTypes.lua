@@ -88,7 +88,7 @@ tes3 = tes3
 ---@field lockedCategory fun(): string?
 ---@field condition fun(): S3maphoreConditionNode
 ---@field setCondition fun(root: S3maphoreConditionNode)
----@field export fun(): string?, string?
+---@field export fun(isSongbook?: boolean): string?, string?
 ---@field paste fun(text: string): string? Opens a playlist from what `export` gave someone. Returns why it cannot.
 ---@field parseSeconds fun(text: string): number?, string?
 
@@ -886,6 +886,54 @@ tes3 = tes3
 ---@field origin string Where it comes from, for a problem to name.
 ---@field owner string What edits of it are saved under, which must not change between two starts.
 ---@field playlist S3maphorePlaylist
+
+---One thing a songbook says in a list.
+---@class S3maphoreSongbookValue
+---@field line integer
+---@field quoted boolean? In quotes, so it is taken as it is.
+---@field text string
+
+---A line of a songbook and what is under it.
+---@class S3maphoreSongbookEntry
+---@field entries S3maphoreSongbookEntry[]
+---@field indent integer? The spaces before it. Nil when it is part of another line.
+---@field inline boolean? The same words as the item it is in, read as a key and a value.
+---@field isItem boolean? On a list, after a dash.
+---@field key string?
+---@field line integer
+---@field list S3maphoreSongbookValue[]? What it says in [square brackets].
+---@field quoted boolean?
+---@field text string? What is after the colon, or the item itself.
+---@field written string? A list in brackets as it stands there.
+
+---@class S3maphoreSongbookRange
+---@field isPercent boolean?
+---@field max number?
+---@field maxOpen boolean? The most is not part of it.
+---@field min number?
+---@field minOpen boolean? The least is not part of it.
+
+---What there is to choose from, by the ways it can be written.
+---@class S3maphoreSongbookOptions
+---@field byLabel table<string, string[]>
+---@field byValue table<string, string[]>
+---@field exact table<string, string[]>
+---@field labels string[]
+---@field values string[]
+
+---A playlist while it is read from a songbook.
+---@class S3maphoreSongbookPlaylist
+---@field details S3maphoreDetails
+---@field fallback PlaylistFallback
+---@field line integer Where it starts.
+---@field playlist S3maphorePlaylist
+---@field silence PlaylistSilenceParams
+---@field songs table<string, S3maphoreDetails> What is said of its songs, by track path.
+
+---Takes note of a mistake. Returns nothing, for a reader to return that.
+---@alias S3maphoreSongbookReport fun(line: integer, reason: string): nil
+
+---@alias S3maphoreSongbookField fun(entry: S3maphoreSongbookEntry, sheet: S3maphoreSongbookPlaylist, report: S3maphoreSongbookReport): boolean?
 
 ---@class ExteriorCellData
 ---@field ids string[]
