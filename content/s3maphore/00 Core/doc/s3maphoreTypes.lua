@@ -138,7 +138,7 @@ tes3 = tes3
 ---@field valueType 'boolean'|'number'|'string'?
 ---@field choices string[]? Everything a state can be.
 ---@field closed boolean? Nothing can be typed that is not on the list of options.
----@field here 'place'|'region'|'weather'|'grid'? What it takes from where the player is.
+---@field here 'place'|'region'|'weather'|'grid'|'marker'? What it takes from where the player is.
 ---@field options string? The kind of thing it is filled in with, for `Choices`.
 ---@field percent boolean? A share of 1, shown as a percentage.
 ---@field titled boolean? Its values are names, stored in lower case.
@@ -157,6 +157,7 @@ tes3 = tes3
 ---@field region fun(regions: S3maphoreNames): S3maphoreConditionNode
 ---@field localMerchantType fun(services: ServiceType[]|table<ServiceType, true>): S3maphoreConditionNode
 ---@field exteriorGrid fun(squares: S3maphoreCellGrid[]): S3maphoreConditionNode
+---@field musicMarker fun(names: S3maphoreNames): S3maphoreConditionNode
 ---@field timeOfDay fun(minHour: integer, maxHour: integer): S3maphoreConditionNode
 ---@field weatherType fun(weathers: S3maphoreNames): S3maphoreConditionNode
 ---@field journal fun(quests: NumericPresenceMap): S3maphoreConditionNode
@@ -179,6 +180,7 @@ tes3 = tes3
 ---@field cellIsWilderness fun(is?: boolean): S3maphoreConditionNode
 ---@field cellHasHostileActors fun(is?: boolean): S3maphoreConditionNode
 ---@field areaHasHostileActors fun(is?: boolean): S3maphoreConditionNode
+---@field atMarkerCenter fun(is?: boolean): S3maphoreConditionNode
 ---@field cellHasWater fun(is?: boolean): S3maphoreConditionNode
 ---@field isInCombat fun(is?: boolean): S3maphoreConditionNode
 ---@field isExploring fun(is?: boolean): S3maphoreConditionNode
@@ -216,7 +218,7 @@ tes3 = tes3
 ---@field choices any[]?
 ---@field closed boolean?
 ---@field columns S3maphoreConditionColumn[]? What each row is made of.
----@field here 'place'|'region'|'weather'|'grid'?
+---@field here 'place'|'region'|'weather'|'grid'|'marker'?
 ---@field labels table<any, string>? What to call each choice, where that is not its value.
 ---@field options string?
 ---@field rebuilds boolean? Its value decides which other fields there are.
@@ -475,6 +477,9 @@ tes3 = tes3
 ---@field movementMode S3maphoreMovementMode
 ---@field weather string
 ---@field selectedSpellSchool string?
+---@field musicPlace string? The Name of the music marker the player is near, in lower case.
+---@field musicPlaceSince number? The simulation time at which they came near it.
+---@field atMarkerCenter boolean Whether they are in the inner half of one of its markers.
 
 ---@class CellMatchPatterns
 ---@field disallowed string[]?
@@ -685,6 +690,32 @@ tes3 = tes3
 ---@field id string
 ---@field recordId string
 ---@field scale number
+---@field x number
+---@field y number
+---@field z number
+
+---An activator that is a music marker.
+---@class S3maphoreMusicMarker
+---@field place string The ID of the place it is a part of.
+---@field radius number At a scale of 1.
+---@field recordId string
+
+---Everywhere there is a marker of the same Name.
+---@class S3maphoreMusicPlace
+---@field id string Its name in lower case.
+---@field name string
+---@field recordId string The first marker of it, for a problem to name.
+
+---@class S3maphoreMusicMarkers
+---@field markers S3maphoreMusicMarker[]
+---@field places S3maphoreMusicPlace[]|table<string, S3maphoreMusicPlace> In order, and by ID.
+---@field strays S3maphoreMusicPlace[] What looks like a marker, but has the ID of something else.
+---@field templates string[] The markers to make others from, which have no Name.
+
+---A music marker in one of the cells that were looked through.
+---@class S3maphorePlacedMarker
+---@field place string
+---@field radius number
 ---@field x number
 ---@field y number
 ---@field z number

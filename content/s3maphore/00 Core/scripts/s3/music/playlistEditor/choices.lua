@@ -7,6 +7,7 @@
 local core = require 'openmw.core'
 local types = require 'openmw.types'
 
+local MusicMarkers = require 'scripts.s3.music.musicMarkers'
 local PlaylistState = require 'scripts.s3.music.playlistState'
 local Text = require 'scripts.s3.music.text'
 local Tilesets = require 'doc.tilesets'
@@ -74,6 +75,7 @@ local Named = {
 local Records = {
   Class = function() return types.NPC.classes.records end,
   Faction = function() return core.factions.records end,
+  MusicMarker = function() return MusicMarkers.all().places end,
   Quest = function() return core.dialogue.journal.records end,
   Region = function() return core.regions.records end,
   Weather = function() return core.weather.records end,
@@ -147,7 +149,7 @@ function Choices.list(kind)
 end
 
 ---Where the player is: a name to add to a condition, or a map square. Nil when there is none.
----@param what 'place'|'region'|'weather'|'grid'
+---@param what 'place'|'region'|'weather'|'grid'|'marker'
 ---@return string|S3maphoreCellGrid|nil
 function Choices.here(what)
   if what == 'grid' then
@@ -165,6 +167,8 @@ function Choices.here(what)
     value = PlaylistState.nearestRegion
   elseif what == 'weather' then
     value = PlaylistState.weather
+  elseif what == 'marker' then
+    value = PlaylistState.musicPlace
   end
   if value == nil or value == '' then return end
   return ToString(value)
