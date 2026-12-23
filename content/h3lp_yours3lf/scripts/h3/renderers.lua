@@ -9,6 +9,7 @@ local util = require 'openmw.util'
 
 require 'scripts.h3.ui'
 local appearance = require 'scripts.h3.ui.appearance'
+local appearanceChoices = require 'scripts.h3.ui.appearanceChoices'
 local selector = require 'scripts.h3.components.selector'
 
 local StrFormat, TableInsert, TableRemove, Type = string.format, table.insert, table.remove, type
@@ -618,119 +619,27 @@ local function themeIndex(items, id)
   return 1
 end
 
-RegisterRenderer(
-  'H3UITheme',
-  ---@param _ H3UI.SettingValue
-  ---@param set fun(value: string)
-  ---@return openmw.ui.Layout
-  function(_, set)
-    local items, entries = {}, appearance.themeEntries()
-
-    for index = 1, #entries do
-      local entry = entries[index]
-      items[#items + 1] = { label = entry.name, value = entry.id }
-    end
-
-    items[#items + 1] = {
-      label = L10n 'H3UIThemeCustom',
-      value = appearance.customThemeId,
-    }
-
-    local selected = appearance.currentThemeId()
+---@param choice H3UI.AppearanceChoice
+---@return fun(value: any, set: fun(value: string)): openmw.ui.Layout
+local function choiceRenderer(choice)
+  return function(_, set)
+    local items = choice.items()
 
     return selector {
       items = items,
-      selected = themeIndex(items, selected),
+      selected = themeIndex(items, choice.current()),
       ---@param _ integer
       ---@param item H3UI.StringSelectorItem
       ---@return nil
-      onSelect = function(_, item) appearance.selectTheme(item.value, set) end,
+      onSelect = function(_, item) choice.select(item.value, set) end,
     }
   end
-)
+end
 
-RegisterRenderer(
-  'H3UIChromeSource',
-  ---@param value? string
-  ---@param set fun(value: string): nil
-  ---@return openmw.ui.Layout
-  function(value, set)
-    local items = {
-      { label = L10n 'H3UIChromeSourceAuto', value = 'auto' },
-      { label = L10n 'H3UIChromeSourceTheme', value = 'theme' },
-      { label = L10n 'H3UIChromeSourceH3UI', value = 'h3ui' },
-    }
-
-    local selected = appearance.normalizeChromeSource(value) or appearance.defaultChromeSource
-
-    return selector {
-      items = items,
-      selected = themeIndex(items, selected),
-      ---@param _ integer
-      ---@param item H3UI.StringSelectorItem
-      ---@return nil
-      onSelect = function(_, item) set(item.value) end,
-    }
-  end
-)
-
-RegisterRenderer(
-  'H3UIMaterialFamily',
-  ---@param value? string
-  ---@param set fun(value: string)
-  ---@return openmw.ui.Layout
-  function(value, set)
-    local items, families = {}, appearance.materialFamilies()
-
-    for index = 1, #families do
-      local family = families[index]
-      items[#items + 1] = {
-        label = L10n(StrFormat('H3UIChromeMaterialFamily_%s', family)),
-        value = family,
-      }
-    end
-
-    local selected = appearance.normalizeMaterialFamily(value) or appearance.defaultMaterialFamily
-
-    return selector {
-      items = items,
-      selected = themeIndex(items, selected),
-      ---@param _ integer
-      ---@param item H3UI.StringSelectorItem
-      ---@return nil
-      onSelect = function(_, item) appearance.selectMaterialFamily(item.value, set) end,
-    }
-  end
-)
-
-RegisterRenderer(
-  'H3UIMaterial',
-  ---@param _ H3UI.SettingValue
-  ---@param set fun(value: string)
-  ---@return openmw.ui.Layout
-  function(_, set)
-    local items, stems = {}, appearance.materialStems(appearance.chromeMaterialFamily())
-
-    for index = 1, #stems do
-      local stem = stems[index]
-      items[#items + 1] = {
-        label = L10n(StrFormat('H3UIChromeMaterial_%s', stem)),
-        value = stem,
-      }
-    end
-
-    local selected = appearance.chromeMaterial()
-
-    return selector {
-      items = items,
-      selected = themeIndex(items, selected),
-      ---@param _ integer
-      ---@param item H3UI.StringSelectorItem
-      ---@return nil
-      onSelect = function(_, item) set(item.value) end,
-    }
-  end
-)
+RegisterRenderer('H3UITheme', choiceRenderer(appearanceChoices.theme))
+RegisterRenderer('H3UIChromeSource', choiceRenderer(appearanceChoices.chromeSource))
+RegisterRenderer('H3UIMaterialFamily', choiceRenderer(appearanceChoices.chromeMaterialFamily))
+RegisterRenderer('H3UIMaterial', choiceRenderer(appearanceChoices.chromeMaterial))
 
 RegisterRenderer(
   'H3UIColor',

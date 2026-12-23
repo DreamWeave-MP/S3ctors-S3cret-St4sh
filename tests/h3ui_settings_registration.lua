@@ -74,6 +74,11 @@ package.preload['openmw.ui'] = function()
   }
 end
 
+local theme = {}
+package.preload['scripts.h3.ui.appearance'] = function()
+  return { current = function() return theme end }
+end
+
 -- H3UI as far as a page goes: a scope that builds the page and hands out one surface.
 local surfaces = {}
 package.preload['scripts.h3.ui'] = function()
@@ -82,8 +87,8 @@ package.preload['scripts.h3.ui'] = function()
       return {
         element = options.element,
         settingsPage = function(spec) return { page = spec } end,
-        surface = function()
-          local surface = { open = true, refreshed = 0 }
+        surface = function(given)
+          local surface = { open = true, refreshed = 0, onFocus = given.onFocus }
           surface.isOpen = function() return surface.open end
           surface.close = function() surface.open = false end
           surface.refresh = function() surface.refreshed = surface.refreshed + 1 end
@@ -219,6 +224,12 @@ local function testAPageRegistersItsGroupsAndItself()
   assertEqual(surfaces[1].open, true, 'it does once the pointer arrives')
   spec.events.focusLoss()
   assertEqual(surfaces[1].open, false, 'and stops when it leaves')
+
+  local followed
+  spec.followFocus(function(layout) followed = layout end)
+  local control = {}
+  surfaces[1].onFocus(control)
+  assertEqual(followed, control, 'the page hears which control has focus')
 end
 
 local function testAGameStartReplacesEveryPage()
@@ -252,6 +263,54 @@ local function testAScreenThatChangesSizeResizesEveryPage()
   assertEqual(spec.size.x, 1024 - 370, 'as wide as the window leaves it now')
   assertEqual(spec.size.y, 576 - 150, 'and as tall')
   screen.x, screen.y = 1920, 1080
+end
+
+local function testAPageFollowsTheThemeAndKeepsItsPlace()
+  local element = listed[1].element
+  local drawn = element.layout
+  drawn.page.onScroll(240)
+
+  pages.onFrame()
+  assertEqual(element.layout, drawn, 'nothing is drawn again while the theme stays')
+
+  theme = {}
+  pages.onFrame()
+  assert(element.layout ~= drawn, 'a new theme lays the page out again')
+  assertEqual(element.layout.page.offset, 240, 'where the player had scrolled to')
+
+  drawn = element.layout
+  pages.onFrame()
+  assertEqual(element.layout, drawn, 'once')
+end
+
+local function testAGroupTheEngineHasNothingToStoreForStaysOurs()
+  local groups = #engineGroups
+  pages.register {
+    key = 'Keys',
+    l10n = 'Test',
+    name = 'keys',
+    minWidth = 1200,
+    enginePage = 'keys_engine',
+    groups = {
+      {
+        key = 'SettingsKeys',
+        l10n = 'Test',
+        name = 'group',
+        fields = {
+          { key = 'jump', kind = 'custom', name = 'jump', width = 90, build = function() end },
+        },
+      },
+    },
+  }
+
+  assertEqual(#engineGroups, groups, 'the engine is given no empty group')
+  assertEqual(enginePages[#enginePages].name, 'keys_engine', 'its page may have its own name')
+  assertEqual(listed[#listed].name, 'Test:keys', 'beside ours')
+  assertEqual(
+    listed[#listed].element.layout.page.size.x,
+    1200,
+    'and a page is as wide as it has to be'
+  )
 end
 
 local function testMistakesAreRefused()
@@ -303,5 +362,7 @@ testAGameStartReplacesEveryPage()
 testMistakesAreRefused()
 testTheEngineCanDrawAPageToo()
 testAScreenThatChangesSizeResizesEveryPage()
+testAPageFollowsTheThemeAndKeepsItsPlace()
+testAGroupTheEngineHasNothingToStoreForStaysOurs()
 
 print 'H3UI settings registration tests passed'

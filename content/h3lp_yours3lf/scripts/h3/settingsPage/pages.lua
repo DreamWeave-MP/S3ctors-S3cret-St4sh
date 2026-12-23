@@ -12,6 +12,7 @@ local ui = require 'openmw.ui'
 local util = require 'openmw.util'
 
 local H3UI = require 'scripts.h3.ui'
+local appearance = require 'scripts.h3.ui.appearance'
 local settingsDescription = require 'scripts.h3.settingsPage.description'
 
 local Error, MathFloor, MathMax, PCall, StrFormat, ToString, Type =
@@ -38,8 +39,9 @@ local SmallestPage = UtilVector2(480, 320)
 ---The room a page has in the options window as it first opens. The page scrolls its own rows:
 ---the window's scroll view does not hear the wheel over a page a script drew, and comes into
 ---play only once the player has made the window smaller than this.
+---@param minWidth? number
 ---@return openmw.util.Vector2
-local function pageSize()
+local function pageSize(minWidth)
   -- A layer is as large as the screen is in the interface's own pixels, whatever its scale.
   local layers, screen = ui.layers, nil
   for index = 1, #layers do
@@ -49,7 +51,7 @@ local function pageSize()
   screen = screen or ui.screenSize()
 
   return UtilVector2(
-    MathMax(SmallestPage.x, MathFloor(screen.x * WindowShare) - ChromeAcross),
+    MathMax(minWidth or SmallestPage.x, MathFloor(screen.x * WindowShare) - ChromeAcross),
     MathMax(SmallestPage.y, MathFloor(screen.y * WindowShare) - ChromeDown)
   )
 end
@@ -59,9 +61,12 @@ end
 local function layoutOf(page)
   return page.ui.settingsPage {
     groups = page.groups,
-    size = page.size or pageSize(),
+    size = page.size or pageSize(page.minWidth),
     events = page.events,
     controlEvents = page.events,
+    offset = page.offset,
+    onScroll = function(offset) page.offset = offset end,
+    followFocus = function(follow) page.follow = follow end,
   }
 end
 
@@ -89,19 +94,38 @@ local function rebuild()
   end
 end
 
+---Lay a page out again where it stands. The element stays: the options window may be showing it,
+---and shows nothing once the page it had chosen is taken off its list.
+---@param page H3UI.RegisteredSettingsPage
+---@return nil
+local function redraw(page)
+  ---@diagnostic disable-next-line: inject-field
+  page.element.layout = layoutOf(page)
+  page.element:update()
+  page.surface.refresh()
+end
+
 ---The options window keeps its share of a screen that changes size, so each page is laid out
----again for the room it has now. The element stays: the window may be showing it, and shows
----nothing once the page it had chosen is taken off its list.
+---again for the room it has now.
 ---@return nil
 local function resize()
   for index = 1, #Pages do
-    local page = Pages[index]
-    if not page.size then
-      ---@diagnostic disable-next-line: inject-field
-      page.element.layout = layoutOf(page)
-      page.element:update()
-      page.surface.refresh()
-    end
+    if not Pages[index].size then redraw(Pages[index]) end
+  end
+end
+
+-- The theme the pages were last drawn with.
+local drawnTheme
+
+---A page may be on screen while the theme it is drawn with changes, H3UI's own above all.
+---@return nil
+local function followTheme()
+  local theme = appearance.current()
+  if theme == drawnTheme then return end
+
+  drawnTheme = theme
+  for index = 1, #Pages do
+    redraw(Pages[index])
   end
 end
 
@@ -144,7 +168,11 @@ local function register(options)
   -- The engine refuses a section that is registered already, so a group has one set of defaults.
   for index = 1, #groups do
     local group = groups[index]
-    local ok, problem = PCall(I.Settings.registerGroup, EngineGroup(group, options.key, index - 1))
+    local engineGroup = EngineGroup(group, options.key, index - 1)
+    local ok, problem = true, nil
+    if #engineGroup.settings > 0 then
+      ok, problem = PCall(I.Settings.registerGroup, engineGroup)
+    end
     if not ok then
       Error(
         StrFormat('H3 UI settings page %s: group %s: %s', options.key, group.key, ToString(problem)),
@@ -153,12 +181,12 @@ local function register(options)
     end
   end
 
-  local names = L10n(options.l10n)
-  if options.enginePage then
+  local names, enginePage = L10n(options.l10n), options.enginePage
+  if enginePage then
     I.Settings.registerPage {
       key = options.key,
       l10n = options.l10n,
-      name = options.name,
+      name = Type(enginePage) == 'string' and enginePage or options.name,
       description = options.description,
     }
   end
@@ -182,18 +210,23 @@ local function register(options)
     searchHints = options.searchHints,
     groups = groups,
     size = options.size,
+    minWidth = options.minWidth,
     events = events,
   }
   page.ui = H3UI.scope { element = function() return page.element end }
 
+  drawnTheme = drawnTheme or appearance.current()
   create(page)
-  page.surface = page.ui.surface()
+  page.surface = page.ui.surface {
+    onFocus = function(layout) page.follow(layout) end,
+  }
   page.surface.close()
 
   Pages[#Pages + 1], PageKeys[options.key] = page, true
 end
 
 return {
+  onFrame = followTheme,
   onStateChanged = rebuild,
   onViewportResized = resize,
   register = register,

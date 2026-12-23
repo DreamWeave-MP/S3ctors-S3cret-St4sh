@@ -460,18 +460,39 @@ Any script reads the values as it always has: `storage.playerSection('SettingsMy
 | Field | Type | Description |
 | --- | --- | --- |
 | `key` | string | The key the value is stored under. |
-| `kind` | string | `'toggle'`, `'slider'`, `'numberInput'`, `'selector'` or `'textInput'`. |
+| `kind` | string | `'toggle'`, `'slider'`, `'numberInput'`, `'selector'` or `'textInput'`; or one of the [other kinds](#fields-that-are-not-one-control). |
 | `name` | string | Localisation key of the field's name. |
-| `description` | string? | Localisation key of text shown under the field, as wide as the page and wrapped. |
+| `description` | string? | Localisation key of text shown at the bottom of the page while the pointer is on the field or it has focus. |
 | `default` | boolean, number or string | Required, and of the kind's type. |
 | `min`, `max` | number? | Limits of a number. A slider needs both. |
-| `step` | number? | How far one step moves a number. |
+| `step` | number? | How far one press moves a number. Defaults to a twentieth of the range, or to one for a whole number and one without limits. What the player types is not rounded to it. |
 | `integer` | boolean? | Whether a number is whole. |
 | `options` | string[]? | What a selector offers: localisation keys, stored as written. |
-| `enabledBy` | string? | A toggle of the same group that must be on for the field to be changed. |
+| `enabledBy` | string? | A field of the same group that decides whether this one can be changed: a toggle that must be on, unless `enabledWhen` says otherwise. |
+| `enabledWhen` | any? | The value the `enabledBy` field must have. |
 | `minFrom`, `maxFrom` | table? | A limit that follows another number of the group: `{ key = 'other', offset = 1 }`. |
 
 A description is checked when it is registered. An unknown kind, a missing default, a default outside its limits or not among a selector's options, a key used twice and a dependency on a field that does not exist each raise an error that names the group and the field. `H3UI.describeSettings(group)` runs the same check by itself and returns the checked group.
+
+#### Fields that are not one control
+
+- **`header`** is a title above the fields after it. It has a `name` and no `key`. Its `description` is also shown for those fields that have none.
+- **`engine`** is drawn only by the engine's own page. It needs a `default` and the `renderer` to draw it with, and takes that renderer's `argument`.
+- **`custom`** draws its own control:
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `build` | function | Returns the control's layout from `{ ui, value, enabled, width, height, events, set, redraw }`. Give `events` to every control it makes, and call `set(value)` to store a new value. |
+| `width` | number | The room the control takes beside the name. |
+| `height` | number? | The control's height, when it is taller than a line. |
+| `default` | any? | Left out by a field that stores nothing under its key. A default needs a `renderer` as well, for the engine's own page. |
+| `get` | function? | `get(stored)` returns the value to show, or nil for the default. |
+| `set` | function? | `set(value, store)` writes a new value: call `store(value)` for this field, and write anything that has to change with it. |
+| `reset` | function? | Puts the field back. Without it, the default goes through `set`. |
+| `isDefault` | function? | Returns whether there is nothing to put back. Without it, that is when the field shows its default. |
+| `dependsOn` | string[]? | Fields this one is drawn again after. |
+
+A group may have a `reset` function too, for defaults that belong together. It runs in place of putting each field back.
 
 ### What the page does
 
@@ -480,7 +501,9 @@ A description is checked when it is registered. An unknown kind, a missing defau
 - A stored value that is no longer valid, as after an update narrows a range, is shown as the nearest valid one and left alone in storage until the player changes the field.
 - A change made anywhere else, by another script or the engine's own page, redraws the row it belongs to and the fields that lean on it.
 - A field whose `enabledBy` toggle is off shows its value as text and is passed over by focus.
-- Every field has a button that puts it back to its default, and every group one for all of its fields.
+- A field that was changed has a button that puts it back to its default, and every group has one for all of its fields.
+- A number stands between two buttons that step it, since nobody can type with a controller.
+- The bottom of the page explains the field under the pointer or in focus, by its `description`, its header's or its group's.
 
 ### The engine's own page
 
@@ -490,8 +513,8 @@ The groups are registered with `I.Settings` under the page's `key`, so the engin
 
 - Only player sections can be described. A global section is refused.
 - A registered page takes navigation intents only while the pointer rests on one of its controls, as the input page does.
-- A page is as large as the options window is when it first opens: four fifths of the screen, less the window's own list and borders. Pass `size` to choose another. A page is laid out again when the game's own window changes size. The engine does not tell a script what size the options window has, so a page does not follow an options window the player has resized; the window scrolls a page it has become too small for.
-- A field's name wraps in the room its control leaves, and a description wraps across the page. A script cannot measure text, so the height of each is reckoned from its length, with room to spare.
+- A page is as large as the options window is when it first opens: four fifths of the screen, less the window's own list and borders. Pass `size` to choose another, or `minWidth` for the narrowest the page can be: the options window scrolls sideways where it has less room. A page is laid out again when the game's own window changes size. The engine does not tell a script what size the options window has, so a page does not follow an options window the player has resized; the window scrolls a page it has become too small for.
+- A field's name wraps in the room its control leaves, and a description wraps across the bottom of the page. A script cannot measure text, so the height of each is reckoned from its length, with room to spare.
 - The engine's own page, where asked for, does not know `enabledBy`, `minFrom` or `maxFrom`: it shows a field's own limits.
 
 ## Advanced dynamic construction
@@ -579,6 +602,20 @@ ui.settingsPage {
 | `groups` | table | Settings groups, written as below or already checked by `H3UI.describeSettings`. Required. |
 | `size` | Vector2? | Size of the page in pixels. Defaults to 900 by 640. The page scrolls when its rows are taller. |
 | `events`, `controlEvents` | table? | Events for the page's frame, and for every control beside its own. |
+| `followFocus` | function? | Is given a function to call when another control gets focus, so that the page explains it. |
+
+A page that `registerSettingsPage` draws follows focus by itself. One in a window of your own is told through the window's surface:
+
+```lua
+local follow
+
+local page = ui.settingsPage {
+    groups = { MusicSettings },
+    followFocus = function(given) follow = given end,
+}
+
+ui.surface { onFocus = function(layout) follow(layout) end }
+```
 
 ### `itemGrid`
 

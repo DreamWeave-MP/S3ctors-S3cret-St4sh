@@ -76,13 +76,14 @@ if IsMenu then
   local SettingsPages = require 'scripts.h3.settingsPage.pages'
   H3UI.registerSettingsPage = SettingsPages.register
 
-  ---@return nil
-  engineHandlers.onStateChanged = function()
-    InputPage.onStateChanged()
-    SettingsPages.onStateChanged()
-  end
-
+  engineHandlers.onStateChanged = SettingsPages.onStateChanged
   engineHandlers.onViewportResized = SettingsPages.onViewportResized
+
+  local flushFrame = engineHandlers.onFrame
+  engineHandlers.onFrame = function()
+    SettingsPages.onFrame()
+    flushFrame()
+  end
 
   ---The binding page takes a press it is waiting for; that press is not also an intent.
   ---@generic T

@@ -157,14 +157,15 @@ end
 -- styles nothing.
 local registry = newRegistry(adapters)
 local publicComponents = registry.publicComponents()
-local theme = themeModule.new(
-  {
-    name = 'plain',
-    tokens = { spacing = { sm = 4 }, textSize = { normal = 16, header = 18 } },
-    rules = {},
+local theme = themeModule.new({
+  name = 'plain',
+  tokens = {
+    color = { disabled = 'disabled' },
+    spacing = { sm = 4 },
+    textSize = { normal = 16, header = 18 },
   },
-  registry
-)
+  rules = {},
+}, registry)
 local focus = newFocusManager(registry)
 local environment = {
   resolveTheme = function() return theme end,
@@ -244,7 +245,11 @@ local function testThePageIsBuiltFromTheShippedComponents()
     local field = find(page, StrFormat('field_SettingsTest_%s', key))
     assert(field, StrFormat('the page has no row for %s', key))
     assert(find(field, key), StrFormat('the row for %s holds no field', key))
-    assert(find(field, 'reset_field'), StrFormat('%s has no button to put it back', key))
+    assertEqual(
+      find(field, 'reset_field') ~= nil,
+      key ~= 'on',
+      StrFormat('%s has a button to put it back when it was changed', key)
+    )
   end
   assert(find(page, 'group_SettingsTest'), 'the group has a heading')
   assert(find(page, 'reset_group'), 'with a button to put the group back')
@@ -299,6 +304,13 @@ local function editBox(layout)
   end
 end
 
+local function testANumberOnAStepHasNoDigitsOfItsOwn()
+  local _, scope = mount()
+  local box = scope.numberInput { value = 0.84, min = 0, max = 1, step = 0.05 }
+  -- 17 steps of 0.05 come to 0.8500000000000001.
+  assertEqual(box.props.text, '0.85', 'the nearest step is shown as it would be written')
+end
+
 local function testTypedTextIsStoredWhenEditingEnds()
   values, writes = { on = true, low = 10, volume = 0.25, mode = 'loud', label = 'hello' }, {}
   local element = mount()
@@ -312,6 +324,7 @@ local function testTypedTextIsStoredWhenEditingEnds()
 end
 
 testThePageIsBuiltFromTheShippedComponents()
+testANumberOnAStepHasNoDigitsOfItsOwn()
 testTypedTextIsStoredWhenEditingEnds()
 testFocusWalksTheControlsAndActivateChangesOne()
 testAChangeMadeElsewhereReachesTheMountedPage()

@@ -5,6 +5,12 @@ button_remove: Remove
 
 H3UIPageName: H3UI
 H3UIPageDescription: Configure the shared H3 user interface appearance.
+H3UIAppearancePageName: H3UI Appearance
+H3UIFramesHeader: Borders and backgrounds
+H3UITextHeader: Text
+H3UIColorsHeader: Colors
+H3UIColorsHeaderDescription: Six-digit hexadecimal colors. Changing one switches to the Custom theme.
+H3UIAuthorsHeader: For mod authors
 H3UIAppearanceName: Appearance
 H3UIAppearanceDescription: Choose a palette and adjust its colors.
 H3UIThemeName: Theme
@@ -158,9 +164,9 @@ H3UIInputRemoveName: Remove
 H3UIInputRemoveDescription: Take away what is selected.
 settings_reset_field: Default
 settings_reset_group: Reset to defaults
-input_binding_listening: Press a button...
+input_binding_listening: Press...
 input_binding_clear: Clear
-input_binding_default: Default
+input_binding_action: Action
 input_binding_keyboard: Keyboard
 input_binding_mouse: Mouse
 input_binding_controller: Controller

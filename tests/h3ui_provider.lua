@@ -31,8 +31,9 @@ package.preload['openmw.ui'] = function()
   return { _getUiModeStack = function() return uiModes end }
 end
 
-local stateChanges = {}
+local stateChanges, frames = {}, 0
 local SettingsPages = {
+  onFrame = function() frames = frames + 1 end,
   onStateChanged = function() stateChanges[#stateChanges + 1] = 'settings' end,
   onViewportResized = function() stateChanges[#stateChanges + 1] = 'resized' end,
   register = function() end,
@@ -41,7 +42,6 @@ local SettingsPages = {
 local InputPage = {
   isRecording = function() return recording end,
   onControllerButtonPress = function(button) recorded[#recorded + 1] = button end,
-  onStateChanged = function() stateChanges[#stateChanges + 1] = 'input' end,
   onKeyPress = function(event) recorded[#recorded + 1] = event.code end,
   onMouseButtonPress = function(button) recorded[#recorded + 1] = button end,
   register = function()
@@ -83,10 +83,7 @@ Provider.engineHandlers.onViewportResized(1280, 720)
 assert(stateChanges[1] == 'resized', 'the settings pages hear of a screen that changed size')
 stateChanges = {}
 Provider.engineHandlers.onStateChanged()
-assert(
-  table.concat(stateChanges, ' ') == 'input settings',
-  'the binding page and the settings pages hear of game starts'
-)
+assert(table.concat(stateChanges, ' ') == 'settings', 'the settings pages hear of game starts')
 assert(
   H3UI.registerSettingsPage == SettingsPages.register,
   'a menu script can register a settings page'
@@ -136,6 +133,7 @@ assert(#delivered == 4, 'a key typed in a field is not an intent')
 handlers.onFrame()
 handlers.onKeyPress { code = 10 }
 assert(#delivered == 5, 'the claim ends with the frame')
+assert(frames == 2, 'the settings pages look for a new theme each frame')
 
 frameLog = {}
 local updateQueue = require 'scripts.h3.ui.updateQueue'
