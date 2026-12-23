@@ -195,13 +195,14 @@ local function newWorld()
   end
 
   -- A surface over a root that can be swapped, as an Element's layout is on a redraw.
-  function world.surface(root, onCancel, onIntent, onPress)
+  function world.surface(root, onCancel, onIntent, onPress, onFocus)
     local holder = { root = root }
     local surface = world.manager.surface(
       function() return holder.root end,
       onCancel,
       onIntent,
-      onPress
+      onPress,
+      onFocus
     )
     world.manager.open(surface)
     return surface, holder
@@ -718,6 +719,22 @@ local function testTheTopSurfaceMayTakeAPress()
   assertEqual(world.manager.press('keyboard', 5), true, 'until it is on top again')
 end
 
+local function testASurfaceHearsWhereFocusIs()
+  local world = newWorld()
+  local seen = {}
+  local surface = world.surface(
+    world.column { world.button 'a', world.button 'b' },
+    nil,
+    nil,
+    nil,
+    function(layout) seen[#seen + 1] = layout and layout.name or 'none' end
+  )
+  world.go(surface, 'down', 'down')
+  world.manager.refresh(surface)
+  world.manager.focus(surface, nil)
+  assertEqual(table.concat(seen, ' '), 'a b none', 'each change once, and nothing in between')
+end
+
 local function testFocusWalksAListBuiltOnDemand()
   local world = newWorld()
   local list = listOf(world, 100)
@@ -922,6 +939,7 @@ testActivateAndCancel()
 testControlsUseTheirOwnIntents()
 testTheTopSurfaceReceivesIntents()
 testTheTopSurfaceMayTakeAPress()
+testASurfaceHearsWhereFocusIs()
 testFocusWalksAListBuiltOnDemand()
 testTheWheelCanTakeTheFocusedRowAway()
 testAStaticScrollingListScrollsToo()

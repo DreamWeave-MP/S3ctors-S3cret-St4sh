@@ -311,6 +311,8 @@ local surface = ui.surface {
 }
 ```
 
+`onFocus` is given the layout of the control that gets focus, or `nil` when none has it. Use it to say more about that control, for players who have no pointer to rest on it. The layout is a new one after a redraw, so look up what belongs to it rather than keep it.
+
 A `collapsible` is one stop, at its header, and the controls in its open body are stops of their own below it.
 
 ### Which surface receives intents
