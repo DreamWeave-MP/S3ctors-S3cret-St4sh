@@ -1,5 +1,6 @@
 ---@omw-context player
 local ConditionRegistry = require 'scripts.s3.music.playlistConditions.registry'
+local Preparers = require 'scripts.s3.music.playlistConditions.preparers'
 local Tilesets = require 'doc.tilesets'
 local PlaylistConditions = {
   registry = ConditionRegistry,
@@ -431,9 +432,25 @@ end
 
 function PlaylistConditions.emit(ast) return generate(PlaylistConditions.validate(ast)) end
 
+---@param node table A validated condition.
+---@return nil
+local function prepare(node)
+  if node.children then
+    for i = 1, #node.children do
+      prepare(node.children[i])
+    end
+  elseif node.child then
+    prepare(node.child)
+  elseif node.kind == 'rule' and Preparers[node.id] then
+    Preparers[node.id](unpack(node.args))
+  end
+end
+
 ---@param ownCheck? ValidPlaylistCallback What a tree that uses it takes for the playlist's own check.
 function PlaylistConditions.compile(ast, playback, loadCode, ownCheck)
-  local declarations, callback = PlaylistConditions.emit(ast)
+  ast = PlaylistConditions.validate(ast)
+  prepare(ast)
+  local declarations, callback = generate(ast)
   loadCode = loadCode or require('openmw.util').loadCode
   local chunk = loadCode(
     declarations .. '\nreturn ' .. callback,

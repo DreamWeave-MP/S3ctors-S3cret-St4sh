@@ -247,6 +247,21 @@ assert(around() == true, 'the own check was not asked')
 answer = true
 assert(around() == false, 'the own check was asked only once')
 
+-- A rule that needs something looked up beforehand hears of its arguments, however deep it is.
+local Preparers = require 'scripts.s3.music.playlistConditions.preparers'
+local prepared = {}
+function Preparers.cellNameExact(names) prepared[#prepared + 1] = names[1] end
+PlaylistConditions.compile(
+  PlaylistConditions.any {
+    PlaylistConditions.rule('cellNameExact', { 'Balmora' }),
+    PlaylistConditions.not_(PlaylistConditions.rule('cellNameExact', { 'Vivec' })),
+  },
+  environment.Playback,
+  loadCode
+)
+Preparers.cellNameExact = nil
+assert(table.concat(prepared, ' ') == 'balmora vivec', 'rules are prepared when compiled')
+
 local stateCallback = PlaylistConditions.compile(
   PlaylistConditions.state('cellIsExterior', 'ne', true),
   environment.Playback,
