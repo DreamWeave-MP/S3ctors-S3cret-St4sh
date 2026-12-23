@@ -2,7 +2,9 @@ set:
   id: provincial-music
   title: "Provincial Music"
   description: "Music for the Morrowind mainland, Cyrodiil, Skyrim and Solstheim, in peace and in battle."
-  needs: "Provincial Music, nexusmods.com/morrowind/mods/46229"
+  needs:
+    - name: "Provincial Music"
+      link: "https://www.nexusmods.com/morrowind/mods/46229"
   enabled: false
   replaces: [tamriel-rebuilt, songbook-of-the-north, vindsvept-solstheim]
 

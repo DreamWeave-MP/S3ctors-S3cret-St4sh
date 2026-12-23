@@ -2,7 +2,9 @@ set:
   id: project-cyrodiil
   title: "Project Cyrodiil"
   description: "Music for Anvil, Sutch and the coast, caves and tombs around them."
-  needs: "Project Cyrodiil Music - Anvil and Sutch, nexusmods.com/morrowind/mods/55779"
+  needs:
+    - name: "Project Cyrodiil Music - Anvil and Sutch"
+      link: "https://www.nexusmods.com/morrowind/mods/55779"
 
 playlists:
   "ms/interior/cyrodiil tombs imperial": "Project Cyrodiil - Abecean Shores/Imperial Crypts"

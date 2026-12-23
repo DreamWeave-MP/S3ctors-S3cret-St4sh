@@ -526,28 +526,17 @@ local function buildExport(scope, size)
   local listHeight = MathMin(#tracks, LongestMusicList) * Widgets.textSize(scope) + 2 * Gap
   local luaHeight = size.y - 2 * LineHeight - 3 * Gap - listHeight
 
-  ---Text to copy.
   ---@param name string
   ---@param text string
   ---@param height number
-  ---@return openmw.ui.Layout
+  ---@return openmw.ui.Element
   local function copyBox(name, text, height)
-    return scope.box {
+    return Widgets.copyText(scope, {
       name = name,
-      props = { size = UtilVector2(size.x, height) },
-      children = {
-        scope.textInput {
-          name = 'text',
-          text = text,
-          props = {
-            autoSize = false,
-            multiline = true,
-            size = UtilVector2(size.x - 8, height - 8),
-            textAlignV = ui.ALIGNMENT.Start,
-          },
-        },
-      },
-    }
+      text = text,
+      size = UtilVector2(size.x, height),
+      multiline = true,
+    })
   end
 
   return {

@@ -234,10 +234,13 @@ modules['scripts.s3.music.musicManager'].registerPlaylist = function(playlist)
   modules['scripts.s3.music.musicManager'].registeredPlaylists[playlist.id] = playlist
 end
 
+local HallLink = 'https://www.example.com/hall'
+local HallNeeds = { { name = 'A hall', link = HallLink }, { name = 'your own' } }
+
 -- The sets that ship, one alone and two in a group.
 local Yaml = {
   ['halls.yaml'] = {
-    set = { id = 'halls', title = 'Great Halls', needs = 'A hall', replaces = { 'fields' } },
+    set = { id = 'halls', title = 'Great Halls', needs = HallNeeds, replaces = { 'fields' } },
     playlists = { Halls = 'Halls' },
   },
   ['fields.yaml'] = {
@@ -822,6 +825,12 @@ local function testAddons()
 
   click 'h3ui_scroll_content/addon2'
   assert(shows 'Needs: A hall', 'a set says what it needs')
+  assert(shows 'Or: your own', 'or what does as well')
+  local link = find 'link1/text'
+  assertEqual(link.props.text, HallLink, 'and where to get it, to copy')
+  link.events.textChanged('typed over', link)
+  frame()
+  assertEqual((find 'link1/text').props.text, HallLink, 'which typing does not change')
   assert(shows 'On. 2 songs found.', 'and what it has')
   assert(not shows 'instead of', 'a set that is off is not in its way')
 

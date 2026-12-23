@@ -124,7 +124,9 @@ set:
   id: my-harbor-music
   title: "Harbor Music"
   description: "Sea shanties for every harbor on Vvardenfell."
-  needs: "Sea Shanties by Example, nexusmods.com/morrowind/mods/00000"
+  needs:
+    - name: "Sea Shanties by Example"
+      link: "https://www.nexusmods.com/morrowind/mods/00000"
   replaces: [muse-regions]
 
 playlists:
@@ -137,7 +139,7 @@ playlists:
 | `id` | string, required | What the player's choice is saved under. Never change it. |
 | `title` | string, required | What the page calls it. |
 | `description` | string | What it plays and where, in a sentence. |
-| `needs` | string | The mod or folder its music comes from, and where to find it. |
+| `needs` | list | The mods or folders its music can come from. Any one of them is enough. Each has a `name`, and a `link` that players can copy. |
 | `enabled` | boolean | Whether it is on until the player says otherwise. True if left out. |
 | `group` | string | A heading to list it under, with other sets of the same group. |
 | `replaces` | list of set IDs | The sets it plays instead of when both are on. This only tells the player; priority still decides. |

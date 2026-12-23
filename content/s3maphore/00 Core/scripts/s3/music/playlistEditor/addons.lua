@@ -251,12 +251,15 @@ return function(context)
   ---@return nil
   local function addAbout(sheet, set, songs)
     if set.description then sheet.paragraph('description', set.description) end
-    if set.needs then
+    local needs = set.needs or {}
+    for index = 1, #needs do
+      local need = needs[index]
       sheet.paragraph(
-        'needs',
-        Text('SetNeeds', { needs = set.needs }),
+        StrFormat('needs%d', index),
+        Text(index == 1 and 'SetNeeds' or 'SetNeedsOr', { needs = need.name }),
         songs == 0 and 'negative' or 'muted'
       )
+      if need.link then sheet.copyText(StrFormat('link%d', index), need.link) end
     end
 
     local under, over = PlaylistSets.rivals(set.id)

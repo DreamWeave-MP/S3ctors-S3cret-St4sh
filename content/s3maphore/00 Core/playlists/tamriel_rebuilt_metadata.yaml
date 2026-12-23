@@ -2,7 +2,9 @@ set:
   id: tamriel-rebuilt
   title: "Tamriel Rebuilt"
   description: "Music for the regions, cities, caves and tombs of the Morrowind mainland."
-  needs: "Tamriel Rebuilt - Original Soundtrack, nexusmods.com/morrowind/mods/47254"
+  needs:
+    - name: "Tamriel Rebuilt - Original Soundtrack"
+      link: "https://www.nexusmods.com/morrowind/mods/47254"
 
 playlists:
   "ms/region/aanthirin": "Aanthirin Region"

@@ -3,7 +3,9 @@ set:
   group: "MUSE"
   title: "Dwemer ruins"
   description: "Music for Dwemer ruins, and fights with their machines."
-  needs: "MUSE Expansion - Dwemer, nexusmods.com/morrowind/mods/51169"
+  needs:
+    - name: "MUSE Expansion - Dwemer"
+      link: "https://www.nexusmods.com/morrowind/mods/51169"
 
 playlists:
   "ms/cell/dwemer": "MUSE - Dwemer Ruins"

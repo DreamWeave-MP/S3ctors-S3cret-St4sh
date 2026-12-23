@@ -2,7 +2,9 @@ set:
   id: better-music-system-redone
   title: "Better Music System Redone"
   description: "Music for guild halls, temples, shops, smiths, mines and camps."
-  needs: "Better Music System Redone, nexusmods.com/morrowind/mods/46312"
+  needs:
+    - name: "Better Music System Redone"
+      link: "https://www.nexusmods.com/morrowind/mods/46312"
   enabled: false
   replaces: [tamriel-rebuilt, project-cyrodiil, muse-cities, muse-empire, muse-hlaalu, muse-redoran, muse-telvanni, muse-temple]
 

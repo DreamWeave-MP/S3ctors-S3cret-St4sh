@@ -3,7 +3,9 @@ set:
   group: "MUSE"
   title: "The Tribunal Temple"
   description: "Music for temples, the palaces of Vivec and Almalexia, and fights with the Temple."
-  needs: "MUSE Expansion - Temple, nexusmods.com/morrowind/mods/57875"
+  needs:
+    - name: "MUSE Expansion - Temple"
+      link: "https://www.nexusmods.com/morrowind/mods/57875"
 
 playlists:
   "ms/cell/temple": "Temple"

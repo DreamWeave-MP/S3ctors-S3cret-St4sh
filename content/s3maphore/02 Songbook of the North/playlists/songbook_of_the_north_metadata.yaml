@@ -2,7 +2,9 @@ set:
   id: songbook-of-the-north
   title: "Songbook of the North"
   description: "Music for the towns, wilds and battles of Skyrim. The music is included."
-  needs: "Skyrim: Home of the Nords, for its places"
+  needs:
+    - name: "Skyrim: Home of the Nords, for its places"
+      link: "https://www.nexusmods.com/morrowind/mods/44921"
 
 playlists:
   "shotn/city":

@@ -3,7 +3,9 @@ set:
   group: "MUSE"
   title: "The Empire"
   description: "Music for Imperial forts and towns, and fights with the Empire."
-  needs: "MUSE Expansion - Empire, nexusmods.com/morrowind/mods/52814"
+  needs:
+    - name: "MUSE Expansion - Empire"
+      link: "https://www.nexusmods.com/morrowind/mods/52814"
 
 playlists:
   "ms/cell/empire": "MUSE - Empire Settlement"

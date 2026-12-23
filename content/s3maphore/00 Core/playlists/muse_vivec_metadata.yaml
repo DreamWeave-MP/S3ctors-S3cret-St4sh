@@ -3,7 +3,11 @@ set:
   group: "MUSE"
   title: "Vivec and Mournhold"
   description: "Music for the cities of Vivec and Mournhold."
-  needs: "Morrow Winds, nexusmods.com/morrowind/mods/51734, or the CaptainCreepy Music Pack, nexusmods.com/morrowind/mods/51769"
+  needs:
+    - name: "Morrow Winds"
+      link: "https://www.nexusmods.com/morrowind/mods/51734"
+    - name: "the CaptainCreepy Music Pack"
+      link: "https://www.nexusmods.com/morrowind/mods/51769"
 
 playlists:
   "ms/cell/vivec": "Vivec"

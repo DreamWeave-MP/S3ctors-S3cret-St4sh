@@ -2,7 +2,9 @@ set:
   id: sounds-of-starwind
   title: "Sounds of Starwind"
   description: "Music for Starwind's planets, cities and cantinas."
-  needs: "Starwind, nexusmods.com/morrowind/mods/48909"
+  needs:
+    - name: "Starwind"
+      link: "https://www.nexusmods.com/morrowind/mods/48909"
 
 playlists:
   "Sounds of Starwind - Undercity": "Sounds of Starwind - Undercity"

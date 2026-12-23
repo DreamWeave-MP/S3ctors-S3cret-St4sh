@@ -3,7 +3,9 @@ set:
   group: "MUSE"
   title: "House Telvanni"
   description: "Music for Telvanni towers, and fights with House Telvanni."
-  needs: "MUSE Expansion - Telvanni, nexusmods.com/morrowind/mods/55730"
+  needs:
+    - name: "MUSE Expansion - Telvanni"
+      link: "https://www.nexusmods.com/morrowind/mods/55730"
 
 playlists:
   "ms/cell/telvanni": "Telvanni"

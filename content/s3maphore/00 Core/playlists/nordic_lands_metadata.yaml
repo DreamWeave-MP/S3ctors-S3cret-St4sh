@@ -2,7 +2,9 @@ set:
   id: nordic-lands
   title: "Nordic Lands"
   description: "Nordic music for Skyrim and Solstheim."
-  needs: "Nordic Lands, nexusmods.com/morrowind/mods/46222"
+  needs:
+    - name: "Nordic Lands"
+      link: "https://www.nexusmods.com/morrowind/mods/46222"
   enabled: false
   replaces: [songbook-of-the-north, provincial-music, vindsvept-solstheim]
 

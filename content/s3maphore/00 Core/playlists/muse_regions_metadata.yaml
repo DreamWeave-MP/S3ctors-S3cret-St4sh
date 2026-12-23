@@ -3,7 +3,11 @@ set:
   group: "MUSE"
   title: "Regions and caves"
   description: "Music for each region of Vvardenfell, for Solstheim, and for caves."
-  needs: "Morrow Winds, nexusmods.com/morrowind/mods/51734, or the CaptainCreepy Music Pack, nexusmods.com/morrowind/mods/51769"
+  needs:
+    - name: "Morrow Winds"
+      link: "https://www.nexusmods.com/morrowind/mods/51734"
+    - name: "the CaptainCreepy Music Pack"
+      link: "https://www.nexusmods.com/morrowind/mods/51769"
 
 playlists:
   "ms/region/ashlands pack": "Ashlands Pack Region"

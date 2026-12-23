@@ -3,7 +3,9 @@ set:
   group: "MUSE"
   title: "The Sixth House"
   description: "Music for Sixth House bases, and fights with Dagoth Ur and his followers."
-  needs: "MUSE Expansion - Sixth House, nexusmods.com/morrowind/mods/51082"
+  needs:
+    - name: "MUSE Expansion - Sixth House"
+      link: "https://www.nexusmods.com/morrowind/mods/51082"
 
 playlists:
   "ms/cell/6thhouse": "MUSE - Sixth House Dungeons"

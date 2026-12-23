@@ -100,6 +100,47 @@ function Widgets.lineCount(text, width, textSize)
   return lines
 end
 
+---A framed text to select and copy. What is typed into it is taken out again: the engine's own
+---read-only text cannot be selected.
+---@param ui H3UI.Scope
+---@param options S3maphorePlaylistEditorCopyTextOptions
+---@return openmw.ui.Element
+function Widgets.copyText(ui, options)
+  local size, padding = options.size, options.multiline and 4 or FieldPadding
+  local element = ui.isolate(
+    ---@param scope H3UI.Scope
+    ---@return openmw.ui.Layout
+    function(scope)
+      return scope.box {
+        name = options.name,
+        padding = padding,
+        props = { position = options.position, size = size },
+        children = {
+          scope.textInput {
+            name = 'text',
+            text = options.text,
+            props = {
+              autoSize = false,
+              multiline = options.multiline,
+              size = UtilVector2(size.x - 2 * padding, size.y - 2 * padding),
+              textAlignV = options.multiline and UiAlignment.Start or nil,
+            },
+            ---@param value string
+            ---@param layout openmw.ui.Layout
+            ---@return nil
+            onChange = function(value, layout)
+              if value == options.text then return end
+              layout.props.text = options.text
+              scope.invalidate()
+            end,
+          },
+        },
+      }
+    end
+  )
+  return element
+end
+
 ---The size the player set for text, which the theme gives every one.
 ---@param ui H3UI|H3UI.Scope
 ---@return number
@@ -197,6 +238,19 @@ function Widgets.sheet(ui, size)
       },
     }
     bottom = bottom + height
+  end
+
+  ---@param name string
+  ---@param text string
+  ---@return nil
+  function sheet.copyText(name, text)
+    lines[#lines + 1] = Widgets.copyText(ui, {
+      name = name,
+      text = text,
+      position = UtilVector2(left, nextTop()),
+      size = UtilVector2(width, LineHeight),
+    })
+    bottom = bottom + LineHeight
   end
 
   ---@param indent? number How far the card is set in from the lines around it.

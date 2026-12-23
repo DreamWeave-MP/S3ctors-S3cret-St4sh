@@ -96,8 +96,20 @@ for module, names in next, Files do
 
     local set, joined = readSet(text)
     if set then
-      for _, field in next, { 'id', 'title', 'description', 'needs' } do
+      for _, field in next, { 'id', 'title', 'description' } do
         assert(set[field], StrFormat('%s: the set has no %s', name, field))
+      end
+      local needs = text:match '\n  needs:\n(    .-)\n ? ?%a'
+        or text:match '\n  needs:\n(    .-)\n\n'
+      assert(
+        needs and needs:find '^    %- name: "[^"]+"',
+        StrFormat('%s: the set needs nothing', name)
+      )
+      for link in needs:gmatch 'link: ([^\n]+)' do
+        assert(
+          link:find '^"https://www%.nexusmods%.com/morrowind/mods/%d+"$',
+          StrFormat('%s: %s is not a whole link', name, link)
+        )
       end
       assert(not sets[set.id], StrFormat('%s: %s is described twice', name, set.id))
       sets[set.id] = set

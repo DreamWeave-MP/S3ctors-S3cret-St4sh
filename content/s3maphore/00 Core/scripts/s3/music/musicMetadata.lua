@@ -32,7 +32,7 @@ local SetFields = {
   { 'description', 'string' },
   { 'enabled', 'boolean' },
   { 'group', 'string' },
-  { 'needs', 'string' },
+  { 'needs', 'table' },
   { 'replaces', 'table' },
 }
 
@@ -54,6 +54,20 @@ local function loadSet(rawSet, yamlFile)
     if value == nil and required or value ~= nil and type(value) ~= fieldType then
       error(
         StrFormat('Invalid metadata file %s: set \'%s\' must be a %s', yamlFile, field, fieldType)
+      )
+    end
+  end
+
+  local needs = rawSet.needs or {}
+  for index = 1, #needs do
+    local need = needs[index]
+    if
+      type(need) ~= 'table'
+      or type(need.name) ~= 'string'
+      or need.link ~= nil and type(need.link) ~= 'string'
+    then
+      error(
+        StrFormat('Invalid metadata file %s: set \'needs\' must list names and links', yamlFile)
       )
     end
   end

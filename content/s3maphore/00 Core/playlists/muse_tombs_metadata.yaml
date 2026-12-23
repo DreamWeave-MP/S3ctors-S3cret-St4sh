@@ -3,7 +3,9 @@ set:
   group: "MUSE"
   title: "Ancestral tombs"
   description: "Music for ancestral tombs, and fights with the undead."
-  needs: "MUSE Expansion - Tomb, nexusmods.com/morrowind/mods/51407"
+  needs:
+    - name: "MUSE Expansion - Tomb"
+      link: "https://www.nexusmods.com/morrowind/mods/51407"
 
 playlists:
   "ms/cell/tomb": "MUSE - Tomb Cells"

@@ -272,6 +272,13 @@ tes3 = tes3
 ---@field onSelect fun(index: integer)
 ---@field selected integer
 
+---@class S3maphorePlaylistEditorCopyTextOptions
+---@field name string
+---@field text string
+---@field size openmw.util.Vector2
+---@field position? openmw.util.Vector2
+---@field multiline? boolean
+
 ---@class S3maphorePlaylistEditorLineOptions
 ---@field centered boolean?
 ---@field children openmw.ui.LayoutOrElement[]
@@ -284,6 +291,7 @@ tes3 = tes3
 ---@field line fun(name: string, children: openmw.ui.LayoutOrElement[], centered?: boolean)
 ---@field open fun(indent?: number, lineGap?: number) Starts a card around what comes next.
 ---@field paragraph fun(name: string, text: string, tone?: string) Text over as many lines as it needs.
+---@field copyText fun(name: string, text: string) A line of text to select and copy.
 ---@field width fun(): number The width a line has inside the cards that are open.
 
 ---@class S3maphorePlaylistEditorOpenCard
@@ -604,6 +612,11 @@ tes3 = tes3
 
 ---@class S3maphorePlaylistMetadata: S3maphoreMusicMetadataBase
 
+---A mod or folder that music comes from.
+---@class S3maphorePlaylistSetSource
+---@field name string
+---@field link? string Where to find it, as a whole web address.
+
 ---A set of playlists that is switched on or off as one, described by the `set` of a metadata file.
 ---@class S3maphorePlaylistSet
 ---@field id string
@@ -611,7 +624,7 @@ tes3 = tes3
 ---@field description? string What it plays and where, in a sentence.
 ---@field enabled? boolean Whether it is on until the player says otherwise. True if left out.
 ---@field group? string The heading it is listed under, with other sets of the same group.
----@field needs? string The mod or folder its music comes from, and where to find it.
+---@field needs? S3maphorePlaylistSetSource[] What its music can come from. One of them is enough.
 ---@field replaces? string[] The IDs of sets it plays instead of when both are on.
 
 ---@class S3maphorePlaylistSetsSave

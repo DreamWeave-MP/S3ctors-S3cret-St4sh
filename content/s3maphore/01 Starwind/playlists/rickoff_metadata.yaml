@@ -2,7 +2,9 @@ set:
   id: rickoff
   title: "Rickoff"
   description: "Six songs by Rickoff for Starwind, for the Outer Rim and Club Arkngthand. The music is included."
-  needs: "Starwind, nexusmods.com/morrowind/mods/48909"
+  needs:
+    - name: "Starwind"
+      link: "https://www.nexusmods.com/morrowind/mods/48909"
 
 playlists:
   "Rickoff/The Outer Rim": "Rickoff - The Outer Rim"
