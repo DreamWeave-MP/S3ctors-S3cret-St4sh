@@ -45,7 +45,7 @@ Common layout fields are documented on the [UI Components overview](@/h3lp_yours
 
 ## Scrolling
 
-With `scroll = true` the rows sit in a [scroll](@/h3lp_yours3lf/docs/api/components/scroll.md) container. The list works out the content length itself, so every row must be the same height and the list must be told it.
+With `scroll = true` the rows sit in a [scroll](@/h3lp_yours3lf/docs/api/components/scroll.md) container. The list works out the content length itself, so it must be told how high its rows are.
 
 ```lua
 H3UI.list {
@@ -59,9 +59,9 @@ H3UI.list {
 | Field | Type | Description |
 | --- | --- | --- |
 | `scroll` | boolean? | Put the rows in a scroll container. Off by default. |
-| `itemHeight` | number | Height every row shares, in pixels. Required with `scroll`. |
+| `itemHeight` | number or function | Height every row shares, in pixels, or a function that receives an index and returns that row's height. Required with `scroll`. |
 | `props.size` | Vector2 | Size of the container in pixels. Required with `scroll`. |
-| `offset`, `step`, `onScroll` | | As for `scroll`. `step` defaults to two rows. |
+| `offset`, `step`, `onScroll` | | As for `scroll`. `step` defaults to two rows, or to that of `scroll` when `itemHeight` is a function. |
 
 `props.gap`, `props.align` and `props.arrange` still lay the rows out; the other properties place the container. The slots of `scroll` are not exposed on a list: wrap a plain list in `scroll` to style its bar.
 
@@ -75,7 +75,9 @@ H3UI.list {
 
 A wheel turn moves the rows under a pointer that has not moved, and the engine reports what is under the pointer only when it moves. The list tells the row that arrived under the pointer that it is hovered, and the row that left that it is not.
 
-The `searchableList` recipe takes `scroll` and `itemHeight` for its results, with the size in `listProps`. It passes `offset` and `onScroll` on, so an application that rebuilds the list can keep the player's place.
+The engine does not report how high it drew a row, so give each row a `size` that agrees with `itemHeight` when the heights differ. The heights are read again by `setItems` and `setItemCount`.
+
+The `searchableList` recipe takes `scroll` and `itemHeight` for its results, with the size in `listProps`. A function for `itemHeight` receives the index of an item, whatever the query leaves out, and needs `windowed`. It passes `offset` and `onScroll` on, so an application that rebuilds the list can keep the player's place.
 
 ### Building only the rows in view
 

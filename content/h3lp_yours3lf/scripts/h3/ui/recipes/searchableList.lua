@@ -157,6 +157,17 @@ local function searchableList(ctx, spec)
     },
   }
 
+  -- The list counts the rows it shows, which a query makes fewer than the items.
+  local itemHeight = spec.itemHeight
+  if Type(itemHeight) == 'function' then
+    Assert(windowed, 'H3 UI searchableList takes a height for each item only with windowed')
+    ---@cast itemHeight fun(index: integer): number
+    local heightOf = itemHeight
+    ---@param position integer
+    ---@return number
+    itemHeight = function(position) return heightOf(matches[position]) end
+  end
+
   local initialEntries = matchingEntries(query)
   resultsLayout = resultsUi.list {
     role = 'results',
@@ -164,7 +175,7 @@ local function searchableList(ctx, spec)
     items = initialEntries,
     props = spec.listProps,
     scroll = spec.scroll,
-    itemHeight = spec.itemHeight,
+    itemHeight = itemHeight,
     step = spec.step,
     overscan = spec.overscan,
     offset = spec.offset,

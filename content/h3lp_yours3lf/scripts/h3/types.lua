@@ -340,7 +340,7 @@
 ---@field renderRow? fun(index: integer): openmw.ui.Layout
 ---@field rootProps table
 ---@field rowCount? integer Asserted by the helper.
----@field rowHeight? number Asserted by the helper.
+---@field rowHeight? number|fun(index: integer): number Asserted by the helper.
 ---@field rows? openmw.ui.Content|openmw.ui.LayoutOrElement[]
 ---@field rowsFor? fun(itemCount: integer): integer
 
@@ -349,7 +349,7 @@
 ---@field content? openmw.ui.Content|openmw.ui.LayoutOrElement[]
 ---@field events? table
 ---@field external? table
----@field itemHeight? number Height every row shares; required with `scroll`.
+---@field itemHeight? number|fun(index: integer): number Height every row shares, or the height of each; required with `scroll`.
 ---@field items? openmw.ui.LayoutOrElement[]
 ---@field name? string
 ---@field props? table
@@ -1250,7 +1250,7 @@
 ---@field generation integer
 
 ---@class H3UI.SearchableListOptions
----@field itemHeight? number Height of a result row; required with `scroll`.
+---@field itemHeight? number|fun(index: integer): number Height of a result row, or with `windowed` the height of each item; required with `scroll`.
 ---@field offset? number With `scroll`, the scroll offset to start at, in pixels.
 ---@field onScroll? fun(offset: number)
 ---@field overscan? integer
