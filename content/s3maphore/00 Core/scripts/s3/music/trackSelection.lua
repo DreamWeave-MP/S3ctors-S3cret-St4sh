@@ -73,9 +73,10 @@ local function selectTrackFromPlaylist(playlistId)
     if not playlist.cycleTracks then MusicManager.finishedPlaylists[playlist] = true end
 
     -- If next track for randomized playist will be the same as one we want to play, swap it with random track.
-    if playlist.randomize and #playlistOrder > 1 and playlistOrder[1] == nextTrackIndex then
-      local index = randomGen.range(2, #playlistOrder, true)
-      playlistOrder[1], playlistOrder[index] = playlistOrder[index], playlistOrder[1]
+    local count = #playlistOrder
+    if playlist.randomize and count > 1 and playlistOrder[count] == nextTrackIndex then
+      local index = randomGen.range(1, count - 1, true)
+      playlistOrder[count], playlistOrder[index] = playlistOrder[index], playlistOrder[count]
     end
 
     MusicManager.playlistsTracksOrder[playlist.id] = playlistOrder

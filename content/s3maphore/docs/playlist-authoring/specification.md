@@ -18,7 +18,7 @@ Every playlist requires a string `id`, a numeric `priority`, and an `isValidCall
 | `priority` | `PlaylistPriority` | Position in playlist resolution. |
 | `tracks` | `string[]?` | Explicit VFS paths to tracks. |
 | `active` | `boolean?` | Whether the playlist can be selected. Defaults to `true`. |
-| `randomize` | `boolean?` | Whether tracks are played in random order. |
+| `randomize` | `boolean?` | Whether tracks are played in random order. Otherwise they play in the order they are listed. |
 | `cycleTracks` | `boolean?` | Whether the playlist repeats after its tracks finish. |
 | `playOneTrack` | `boolean?` | Deactivates the playlist after one track. |
 | `isValidCallback` | `fun(playback) → boolean?` | Required validity test for the current state. File-based playlists normally omit the parameter and use the injected `Playback`; programmatic registrations use `playback`. |

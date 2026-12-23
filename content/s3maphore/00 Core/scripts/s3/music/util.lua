@@ -296,7 +296,7 @@ local function initTracksOrder(tracks, randomize)
   end
 
   for i = 1, #tracks do
-    tracksOrder[i] = i
+    tracksOrder[i] = #tracks - i + 1
   end
 
   if randomize then
