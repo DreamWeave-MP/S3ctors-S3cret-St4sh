@@ -314,8 +314,15 @@ local function initMissingPlaylistFields(playlist, INTERRUPT)
     )
   end
 
+  if playlist.silent == nil then playlist.silent = false end
+  if type(playlist.silent) ~= 'boolean' then
+    error(StrFormat('Can not register playlist %s: \'silent\' must be true or false', playlist.id))
+  end
+
   if playlist.tracks then
     completeTrackPaths(playlist.tracks)
+  elseif playlist.silent then
+    playlist.tracks = {}
   else
     playlist.tracks =
       getTracksFromDirectory(StrFormat('music/%s/', playlist.id), playlist.exclusions)
@@ -371,7 +378,7 @@ local function firstActivePlaylist(deck, playback, allows)
     local playlist = deck[i]
     if
       playlist.active
-      and next(playlist.tracks) ~= nil
+      and (playlist.silent or next(playlist.tracks) ~= nil)
       and allows(playlist.id)
       and playlist.isValidCallback(playback)
     then

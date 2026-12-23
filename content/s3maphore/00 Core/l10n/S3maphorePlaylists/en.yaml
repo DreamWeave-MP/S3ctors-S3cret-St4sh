@@ -74,12 +74,14 @@ WhyBeaten: "{playlist} is more important."
 WhyTied: "{playlist} is just as important, and came first."
 WhyAfterListening: "It plays once you stop listening."
 WhyQuiet: "It is quiet between two songs."
+WhySilent: "It keeps the music quiet."
 WhyNext: "It plays when this song is over."
 WhyBorrowing: "This song is borrowed from {playlist}."
 
 # The strip at the bottom.
 MusicIsOff: "Music is off"
 NothingPlays: "Nothing plays"
+KeptQuiet: "Silence"
 QuietFor: "Quiet for {seconds, plural, one {# more second} other {# more seconds}}"
 SongBy: "{song}, by {artist}"
 ListeningTo: "Listening to {playlist}"
@@ -200,6 +202,7 @@ ProblemRange: "The longest must not be shorter than the shortest."
 Shuffle: "Shuffle"
 Repeat: "Repeat"
 PlayOnce: "Play one song only"
+StaySilent: "Stay silent"
 
 # Rules
 AddRule: "+ Rule"

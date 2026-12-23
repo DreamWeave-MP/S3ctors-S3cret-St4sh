@@ -21,6 +21,7 @@ Every playlist requires a string `id`, a numeric `priority`, and either a `condi
 | `randomize` | `boolean?` | Whether tracks are played in random order. Otherwise they play in the order they are listed. |
 | `cycleTracks` | `boolean?` | Whether the playlist repeats after its tracks finish. |
 | `playOneTrack` | `boolean?` | Deactivates the playlist after one track. |
+| `silent` | `boolean?` | Keeps the music quiet for as long as the playlist wins. See [Silence on purpose](#silence-on-purpose). |
 | `condition` | `S3maphoreConditionNode?` | When the playlist plays, [declared with `When`](@/s3maphore/docs/playlist-authoring/when.md). |
 | `isValidCallback` | `fun(playback) → boolean?` | A function that decides instead of a `condition`. File-based playlists normally omit the parameter and use the injected `Playback`; programmatic registrations use `playback`. |
 | `fadeOut` | `number?` | Fade duration between tracks. |
@@ -40,6 +41,21 @@ silenceBetweenTracks = {
 ```
 
 `min` and `max` are durations in seconds. They default to `0` and `30` when a playlist-specific silence roll succeeds. `chance` defaults to `1`; if that roll fails, S3maphore can still fall through to the global silence chance.
+
+## Silence on purpose
+
+A playlist with `silent = true` plays nothing. While it wins, the song before it fades out and no other starts. When it stops winning, whatever wins next plays right away.
+
+```lua
+{
+    id = 'my-mod/crypt-of-silence',
+    priority = PlaylistPriority.CellExact,
+    silent = true,
+    condition = When.cellNameExact { 'crypt of silence' },
+},
+```
+
+It needs no `tracks`. It ignores any it has, and lends none to other playlists. It competes like every other playlist: fighting still brings battle music, and `interruptMode` still says whether it may cut a song short. A playlist without `silent` that has no tracks is passed over instead.
 
 ## Fallbacks
 

@@ -45,6 +45,7 @@ tes3 = tes3
 ---@field Disabled 'DSBL'
 ---@field NoPlaylist 'NPLS'
 ---@field PlaylistChanged 'PLCH'
+---@field Silence 'SLNC'
 ---@field SpecialTrackPlaying 'SPTR'
 ---@field TrackChanged 'TRCH'
 
@@ -421,7 +422,9 @@ tes3 = tes3
 ---@field currentPlaylist S3maphorePlaylist? The playlist the track is from: the one that won, or one it borrows from.
 ---@field currentTrack string?
 ---@field deckFor fun(priority: number): S3maphorePlaylist[]
+---@field clearNowPlaying fun()
 ---@field forgetPlayback fun()
+---@field isSilent fun(): boolean
 ---@field desiredPlaylist S3maphorePlaylist? What the playlists are to play next, or go on playing.
 ---@field finishedPlaylists table<S3maphorePlaylist, boolean> Playlists that played their one track and are off until the next load.
 ---@field forceSkip boolean
@@ -564,6 +567,7 @@ tes3 = tes3
 ---@field active boolean? if true, the playlist is active and will be played. Defaults to true
 ---@field cycleTracks boolean? if true, the playlist will cycle through tracks. Defaults to true
 ---@field playOneTrack boolean? if true, the playlist will play only one track and then deactivate. Defaults to false
+---@field silent boolean? if true, no music plays for as long as the playlist wins, and it needs no tracks. Defaults to false
 ---@field registrationOrder number? the order in which the playlist was registered, used for sorting playlists by priority. Do not provide in the playlist definition, it will be assigned automatically.
 ---@field interruptMode InterruptMode? whether a given playlist may be interrupted by another. It is optional while authoring; registration assigns a default or rejects the playlist. `INTERRUPT.Override` always overrides the current playlist when selected, including a current playlist using `INTERRUPT.Never` or when Finish Previous Track is enabled.
 ---@field condition S3maphoreConditionNode? When the playlist plays, made with `When`. The playlist window can read and change it. A playlist has this or an `isValidCallback`.

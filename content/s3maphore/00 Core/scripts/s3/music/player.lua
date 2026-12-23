@@ -161,8 +161,12 @@ end
 function Player.hasPrevious()
   if not MusicSettings.MusicEnabled then return false end
   if listening then return playableFrom(listening.index - 1, -1) ~= nil end
-  return previousSong() ~= nil
+  return not MusicManager.isSilent() and previousSong() ~= nil
 end
+
+---Whether there is anything to go on to, which there is not while a playlist keeps quiet.
+---@return boolean
+function Player.hasNext() return MusicSettings.MusicEnabled and Player.keptQuietBy() == nil end
 
 ---@return nil
 function Player.previous()
@@ -181,6 +185,7 @@ function Player.next()
     Player.advance()
     return true
   end
+  if Player.keptQuietBy() then return true end
 
   local following = MusicSettings.MusicEnabled and replayableFrom(position + 1, 1)
   if not following then return false end
@@ -196,6 +201,17 @@ function Player.current()
   if not MusicSettings.MusicEnabled or not IsMusicPlaying() then return end
   local song = MusicManager.getNowPlaying()
   return song.trackName, song.playlistId
+end
+
+---The playlist that keeps the music quiet, if that is why nothing plays.
+---@return string? playlistId
+function Player.keptQuietBy()
+  if not MusicSettings.MusicEnabled or not MusicManager.isSilent() or Player.current() then
+    return
+  end
+  ---@type S3maphorePlaylist
+  local playlist = MusicManager.currentPlaylist
+  return playlist.id
 end
 
 ---How long it stays quiet until the next song, in whole seconds.

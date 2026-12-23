@@ -119,7 +119,7 @@ function catalog.sections()
         or record.diagnostic and 'Unavailable'
         or section == 'Missing' and 'Missing'
         or record.transient and 'Added'
-        or registered and next(registered.tracks) == nil and 'NoMusic'
+        or registered and not registered.silent and next(registered.tracks) == nil and 'NoMusic'
         or active == false and 'Off'
         or entry and source and 'Edited'
         or '',

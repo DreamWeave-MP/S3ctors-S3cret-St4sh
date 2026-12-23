@@ -80,6 +80,7 @@ What you write under **Details** belongs to the song, so it shows in every playl
 | Shuffle | Plays the songs in a random order. |
 | Repeat | Starts over after the last song. |
 | Play one song only | Plays a single song, and then nothing until you load a saved game. |
+| Stay silent | Plays nothing while this playlist is the one that would play, and keeps other music quiet too. |
 | Silence between songs | How long it stays quiet after a song: as in the settings, not at all, or for a time you set here. *How often* is the chance of that silence; otherwise the settings decide. |
 | Borrow songs from | Other playlists whose songs this one plays now and then. *How often* is the chance of a borrowed song. |
 

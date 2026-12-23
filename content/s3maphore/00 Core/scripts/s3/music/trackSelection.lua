@@ -46,6 +46,7 @@ local function getPlaylistIdForTrackSelection(newPlaylist, depth)
   if
     not selectedPlaylist
     or not selectedPlaylist.active
+    or selectedPlaylist.silent
     or next(selectedPlaylist.tracks) == nil
     or not PlaylistSets.allows(selectedPlaylistId)
   then

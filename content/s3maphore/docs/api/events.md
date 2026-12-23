@@ -68,7 +68,7 @@ end)
 { reason: S3maphoreStateChangeReason }
 ```
 
-Emitted when playback stops because music was disabled or no playlist was valid during resolution.
+Emitted when playback stops because music was disabled, no playlist was valid during resolution, or the one that won is `silent`. For the last, the song before it may still be fading out.
 
 ### `S3maphoreMetadataChanged`
 
@@ -156,6 +156,7 @@ Use bitwise checks when handling a combined value. Most playlist authors should 
 | `Disabled` | `DSBL` | Playback was disabled. |
 | `NoPlaylist` | `NPLS` | No valid playlist was available. |
 | `PlaylistChanged` | `PLCH` | The selected playlist changed. |
+| `Silence` | `SLNC` | A playlist that is `silent` was selected. |
 | `SpecialTrackPlaying` | `SPTR` | A special track was requested. |
 | `TrackChanged` | `TRCH` | Normal track sequencing changed the track. |
 

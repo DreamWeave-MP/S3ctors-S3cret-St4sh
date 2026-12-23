@@ -397,6 +397,27 @@ StateMachine:state('init_player', function()
   StateMachine:transition 'idle'
 end)
 
+---Let what plays fade out, and start nothing for as long as the playlist wins.
+---@param playlist S3maphorePlaylist
+---@param musicPlaying boolean
+---@return nil
+local function keepQuiet(playlist, musicPlaying)
+  SilenceManager.time = 0
+  if playlist == MusicManager.currentPlaylist and not musicPlaying then return end
+
+  MusicManager.chosenPlaylist, MusicManager.currentPlaylist = playlist, playlist
+  MusicManager.currentTrack = nil
+  MusicManager.clearNowPlaying()
+  if musicPlaying then
+    PlaybackParams.fadeOut = playlist.fadeOut or MusicSettings.FadeOutDuration
+    StreamMusic('', PlaybackParams)
+  end
+
+  clearQueuedData()
+  queuedEvent.data.reason = MusicManager.STATE.Silence
+  SendEvent(self, 'S3maphoreMusicStopped', queuedEvent.data)
+end
+
 StateMachine:state('handle_playback', function()
   StateMachine:transition 'update_playlist_state'
 
@@ -479,6 +500,8 @@ StateMachine:state('handle_playback', function()
     MusicManager.forgetPlayback()
     return resolvePlaylist()
   end
+
+  if target.silent then return keepQuiet(target, musicPlaying) end
 
   if target ~= MusicManager.currentPlaylist then
     TrackSelection.switchPlaylist(target, PlaybackParams)

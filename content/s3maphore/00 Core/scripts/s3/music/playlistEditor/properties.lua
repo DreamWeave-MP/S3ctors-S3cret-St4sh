@@ -52,6 +52,7 @@ local Toggles = {
   { key = 'randomize', label = Text 'Shuffle' },
   { key = 'cycleTracks', label = Text 'Repeat' },
   { key = 'playOneTrack', label = Text 'PlayOnce' },
+  { key = 'silent', label = Text 'StaySilent' },
 }
 
 -- Where the silence between songs comes from.

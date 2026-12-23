@@ -39,7 +39,7 @@ function Status.whyNever(session, set)
   if properties.active == false then return Text 'WhyOff' end
 
   local tracks = properties.tracks or {}
-  if not anyInstalled(tracks) and not borrows(properties) then
+  if not properties.silent and not anyInstalled(tracks) and not borrows(properties) then
     -- One whose file asks for songs in a folder has none until they are installed.
     local source = Catalog.source(session.id)
     local isBlank = #tracks == 0 and not (source and #(source.playlist.tracks or {}) == 0)
