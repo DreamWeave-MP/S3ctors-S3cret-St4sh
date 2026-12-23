@@ -4,6 +4,7 @@ local constructors = require 'scripts.h3.ui.constructors'
 local focus = require 'scripts.h3.ui.focus'
 local merge = require 'scripts.h3.ui.merge'
 local mutation = require 'scripts.h3.ui.mutation'
+local scrollBody = require 'scripts.h3.components.scrollBody'
 local specModule = require 'scripts.h3.ui.spec'
 local token = require 'scripts.h3.ui.token'
 local ui = require 'openmw.ui'
@@ -221,10 +222,10 @@ local function new(
   end
 
   ---The handle for reading and moving a mounted scroll container.
-  ---@param layout openmw.ui.Layout Layout returned by `scroll`.
+  ---@param layout openmw.ui.Layout Layout returned by `scroll`, or by a collection that scrolls.
   ---@return H3.CollectionScroller
   function scope.scroller(layout)
-    local controller = environment.registry.controller(layout)
+    local controller = environment.registry.controller(layout) or scrollBody.shared(layout)
     Assert(controller, 'H3 UI scroller target is not a scroll layout')
     return controller
   end

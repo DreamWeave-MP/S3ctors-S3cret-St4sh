@@ -77,7 +77,7 @@ A wheel turn moves the rows under a pointer that has not moved, and the engine r
 
 The engine does not report how high it drew a row, so give each row a `size` that agrees with `itemHeight` when the heights differ. The heights are read again by `setItems` and `setItemCount`.
 
-The `searchableList` recipe takes `scroll` and `itemHeight` for its results, with the size in `listProps`. A function for `itemHeight` receives the index of an item, whatever the query leaves out, and needs `windowed`. It passes `offset` and `onScroll` on, so an application that rebuilds the list can keep the player's place.
+The `searchableList` recipe takes `scroll` and `itemHeight` for its results, with the size in `listProps`. A function for `itemHeight` receives the index of an item, whatever the query leaves out, and needs `windowed`. It passes `offset` and `onScroll` on, so an application that rebuilds the list can keep the player's place. `ui.scroller` takes the layout it returns too: change the items and call `refresh` to draw the rows in view again, and nothing else. Keep that handle in one variable that the next list replaces. A callback of the list that held it would keep the list in memory.
 
 ### Building only the rows in view
 

@@ -3,6 +3,7 @@
 local ui = require 'openmw.ui'
 
 local activation = require 'scripts.h3.ui.recipes.activation'
+local scrollBody = require 'scripts.h3.components.scrollBody'
 
 local Assert, Next, RawGet, StrFind, StrFormat, StrLower, ToString, Type =
   assert, next, rawget, string.find, string.format, string.lower, tostring, type
@@ -188,7 +189,7 @@ local function searchableList(ctx, spec)
   resultsElement = UiCreate(resultsLayout)
   children[#children + 1] = resultsElement
 
-  return ctx.column {
+  local root = ctx.column {
     role = 'root',
     variant = spec.variant,
     tone = spec.tone,
@@ -204,6 +205,8 @@ local function searchableList(ctx, spec)
     gap = spec.gap or ctx.token 'spacing.sm',
     children = children,
   }
+  if spec.scroll then scrollBody.share(root, resultsLayout) end
+  return root
 end
 
 return searchableList
