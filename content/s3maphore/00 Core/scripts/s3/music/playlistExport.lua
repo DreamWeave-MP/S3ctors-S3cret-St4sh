@@ -6,7 +6,7 @@
 local Conditions = require 'scripts.s3.music.playlistConditions'
 local Reconciler = require 'scripts.s3.music.playlistReconciler'
 
-local MathHuge, Next, StrFormat, TableConcat = math.huge, next, string.format, table.concat
+local MathHuge, StrFormat, TableConcat = math.huge, string.format, table.concat
 
 local Fields = {
   'id',
@@ -30,8 +30,9 @@ local Fields = {
 return function(id, entry, source)
   Reconciler.validateEntry(id, entry)
   local playlist = source and Reconciler.copy(source.playlist) or { id = id }
-  for key, value in Next, entry.properties do
-    playlist[key] = value
+  for index = 1, #Reconciler.properties do
+    local key = Reconciler.properties[index]
+    playlist[key] = entry.properties[key]
   end
 
   local lines = {

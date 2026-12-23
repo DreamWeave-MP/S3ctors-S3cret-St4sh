@@ -62,7 +62,11 @@ tes3 = tes3
 ---@field invalid table<string, string> Problems by field, for text that cannot be stored as typed.
 ---@field open fun(id: string)
 ---@field idProblem fun(id: string): string?
----@field create fun(id: string, category: 'Explore'|'Battle'|'Special', condition?: S3maphoreConditionNode): string?
+---@field create fun(id: string, category: 'Explore'|'Battle'|'Special', condition?: S3maphoreConditionNode, description?: string): string?
+---@field details S3maphorePlaylistEditorDetails
+---@field song fun(path: string): S3maphoreDetails
+---@field songDiffers fun(path: string): boolean
+---@field restoreSong fun(path: string)
 ---@field dirty fun(): boolean
 ---@field setInvalid fun(field: string, problem?: string)
 ---@field clearInvalid fun()
@@ -79,7 +83,19 @@ tes3 = tes3
 ---@field condition fun(): S3maphoreConditionNode
 ---@field setCondition fun(root: S3maphoreConditionNode)
 ---@field export fun(): string?, string?
----@field parseFadeOut fun(text: string): number?, string?
+---@field exportDetails fun(): string
+---@field parseSeconds fun(text: string): number?, string?
+
+---The names and credits being edited along with a playlist.
+---@class S3maphorePlaylistEditorDetails
+---@field playlist S3maphoreDetails
+---@field songs table<string, S3maphoreDetails> By track path.
+
+---@class S3maphorePlaylistEditorDetailFieldsOptions
+---@field context S3maphorePlaylistEditorContext
+---@field details S3maphoreDetails
+---@field fields string[]
+---@field needsTitle boolean?
 
 ---@class S3maphorePlaylistCatalog
 ---@field canCreate fun(id: string): boolean
@@ -224,10 +240,12 @@ tes3 = tes3
 ---@field build fun(ui: H3UI.Scope, size: openmw.util.Vector2): openmw.ui.LayoutOrElement[]
 ---@field cancel fun(): boolean Closes what is open on the page. False when nothing is.
 ---@field follow fun()? Shows which song plays now.
+---@field intent (fun(intent: 'use'|'remove'): boolean)? Does what the button is for. False when there is nothing to do it to.
 ---@field reset fun() Forgets where the player was, for another playlist.
 ---@field start fun()? Opens the page on what there is to do first.
 
 ---@class S3maphorePlaylistEditorStripState
+---@field names integer? The revision of the metadata.
 ---@field desired S3maphorePlaylist?
 ---@field enabled boolean?
 ---@field listening boolean?
@@ -286,6 +304,7 @@ tes3 = tes3
 ---@field name string
 ---@field onSelect fun(index: integer)
 ---@field selected integer
+---@field width? number The room there is for it. A value too long for that goes over two lines.
 
 ---@class S3maphorePlaylistEditorListenOptions
 ---@field enabled boolean
@@ -353,6 +372,8 @@ tes3 = tes3
 
 ---@class S3maphorePlaylistEditorTextFieldOptions
 ---@field centered boolean? Whether the reason is centered in its width.
+---@field height number? A line, if left out.
+---@field multiline boolean?
 ---@field name string
 ---@field onChange fun(text: string): string? Returns why the text cannot be used.
 ---@field problem string? The reason to start with.
@@ -657,6 +678,27 @@ tes3 = tes3
 ---@field composer string?
 ---@field license string?
 
+---@alias S3maphoreMetadataKind 'playlists'|'tracks'
+
+---What the player can edit of a playlist's or track's metadata.
+---@class S3maphoreDetails
+---@field album string?
+---@field artist string?
+---@field composer string?
+---@field description string?
+---@field genre string?
+---@field license string?
+---@field source string?
+---@field title string?
+---@field year integer?
+
+---What the player changed, by lowercase playlist ID or track path, and then by field. False is a field
+---that was cleared.
+---@class S3maphoreMetadataSave
+---@field playlists table<string, table<string, string|number|false>>
+---@field tracks table<string, table<string, string|number|false>>
+---@field version integer
+
 ---@class S3maphoreTrackMetadata: S3maphoreMusicMetadataBase
 
 ---@class S3maphorePlaylistMetadata: S3maphoreMusicMetadataBase
@@ -695,6 +737,12 @@ tes3 = tes3
 ---@field slots S3maphoreKeySlot[]
 
 ---@class S3maphoreMusicMetadataRegistry
+---@field getDetails fun(kind: S3maphoreMetadataKind, id: string, original?: boolean): S3maphoreDetails A copy to edit, with the player's changes unless `original` is set.
+---@field isEdited fun(kind: S3maphoreMetadataKind, id: string): boolean Whether the player changed it.
+---@field load fun(data: any) Takes in what a saved game kept.
+---@field revision fun(): integer A number that is another one after every change.
+---@field save fun(): S3maphoreMetadataSave
+---@field setDetails fun(kind: S3maphoreMetadataKind, id: string, details: S3maphoreDetails) Changes it for this saved game.
 ---@field getPlaylistSet fun(playlistId: string): string?
 ---@field getSet fun(setId: string): S3maphorePlaylistSet?
 ---@field iterSets fun(): fun(state: table<string, S3maphorePlaylistSet>, key: string?): string, S3maphorePlaylistSet

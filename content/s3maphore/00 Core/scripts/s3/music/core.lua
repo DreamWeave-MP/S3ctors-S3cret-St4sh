@@ -655,6 +655,7 @@ local scriptInterface = {
 
     onSave = function()
       return {
+        metadata = MusicManager.playlistMetadata.save(),
         playlistEditor = PlaylistCatalog.save(),
         playlistSets = PlaylistSets.save(),
         deathTrack = MusicManager.getDeathTrack(),
@@ -664,6 +665,7 @@ local scriptInterface = {
     onLoad = function(data)
       if not data then return end
 
+      MusicManager.playlistMetadata.load(data.metadata)
       PlaylistCatalog.load(data.playlistEditor)
       PlaylistSets.load(data.playlistSets)
 

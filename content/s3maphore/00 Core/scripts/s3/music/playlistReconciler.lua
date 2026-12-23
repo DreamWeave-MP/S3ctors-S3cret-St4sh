@@ -25,6 +25,8 @@ PlaylistReconciler.properties = {
   'playOneTrack',
   'interruptMode',
   'fadeOut',
+  'silenceBetweenTracks',
+  'fallback',
   'tracks',
 }
 
@@ -32,6 +34,9 @@ local propertySet = {}
 for i = 1, #PlaylistReconciler.properties do
   propertySet[PlaylistReconciler.properties[i]] = true
 end
+
+-- What a playlist file may set, and an edit may leave out again. False stands for that.
+local Clearable = { 'fadeOut', 'silenceBetweenTracks', 'fallback' }
 
 local function finite(n) return type(n) == 'number' and n == n and math.abs(n) ~= math.huge end
 
@@ -58,6 +63,25 @@ end
 
 PlaylistReconciler.equals = equal
 
+local function validateSilence(silence)
+  assert(type(silence) == 'table', 'Silence must be a table')
+  local least, most, chance = silence.min or 0, silence.max or 30, silence.chance or 1
+  assert(finite(least) and finite(most) and least >= 0 and most >= least, 'Invalid silence range')
+  assert(finite(chance) and chance >= 0 and chance <= 1, 'Silence chance must be from 0 to 1')
+end
+
+local function validateFallback(fallback)
+  assert(type(fallback) == 'table', 'Fallback must be a table')
+  local chance = fallback.playlistChance or 0.5
+  assert(finite(chance) and chance >= 0 and chance <= 1, 'Fallback chance must be from 0 to 1')
+  for _, key in ipairs { 'playlists', 'tracks' } do
+    assert(fallback[key] == nil or type(fallback[key]) == 'table', 'Fallback must list ' .. key)
+    for _, value in ipairs(fallback[key] or {}) do
+      assert(type(value) == 'string' and value ~= '', 'Invalid name in fallback ' .. key)
+    end
+  end
+end
+
 local function validateProperties(p)
   assert(type(p) == 'table', 'Playlist properties must be a table')
   for k, v in pairs(p) do
@@ -79,6 +103,10 @@ local function validateProperties(p)
     elseif k == 'fadeOut' then
       -- False leaves out what the playlist file sets.
       assert(v == false or finite(v) and v >= 0, 'Fade out must be finite and nonnegative')
+    elseif k == 'silenceBetweenTracks' then
+      if v ~= false then validateSilence(v) end
+    elseif k == 'fallback' then
+      if v ~= false then validateFallback(v) end
     elseif k == 'interruptMode' then
       assert(v == 0 or v == 1 or v == 2 or v == 3, 'Invalid interrupt mode')
     else
@@ -148,7 +176,9 @@ function PlaylistReconciler.new(adapter)
     for k, v in pairs(entry.properties) do
       playlist[k] = copy(v)
     end
-    if playlist.fadeOut == false then playlist.fadeOut = nil end
+    for i = 1, #Clearable do
+      if playlist[Clearable[i]] == false then playlist[Clearable[i]] = nil end
+    end
     if source then
       assert(
         deck(playlist.priority) == deck(source.playlist.priority),
@@ -363,8 +393,11 @@ function PlaylistReconciler.new(adapter)
       for k, v in pairs(result.properties) do
         if equal(v, source.playlist[k]) then result.properties[k] = nil end
       end
-      if draft.properties.fadeOut == nil and source.playlist.fadeOut ~= nil then
-        result.properties.fadeOut = false
+      for i = 1, #Clearable do
+        local key = Clearable[i]
+        if draft.properties[key] == nil and source.playlist[key] ~= nil then
+          result.properties[key] = false
+        end
       end
       if equal(result.condition, source.condition) then result.condition = nil end
       if next(result.properties) == nil and result.condition == nil then return end

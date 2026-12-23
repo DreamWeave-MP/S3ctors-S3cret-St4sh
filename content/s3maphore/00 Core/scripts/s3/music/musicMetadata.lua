@@ -4,6 +4,8 @@ local markup = require 'openmw.markup'
 
 local normalizePath = require 'scripts.s3.normalizePath'
 
+local gameSelf = require 'openmw.self'
+
 local musicUtil = require 'scripts.s3.music.util'
 
 local error, next, StrFormat, StrMatch, type, unpack =
@@ -24,6 +26,29 @@ local Sets = {}
 ---@type table<string, string>
 --- The set each playlist belongs to. Keys are lowercased playlist IDs.
 local SetOfPlaylist = {}
+
+---What the metadata files say.
+local Loaded = { playlists = {}, tracks = {} }
+---What the player changed of it, by field. False is a field that was cleared.
+---@type table<S3maphoreMetadataKind, table<string, table<string, string|number|false>>>
+local Edits = { playlists = {}, tracks = {} }
+---What everyone sees: the one with the other on top.
+local Current = { playlists = Playlists, tracks = Tracks }
+
+local Fields = {
+  album = 'string',
+  artist = 'string',
+  composer = 'string',
+  description = 'string',
+  genre = 'string',
+  license = 'string',
+  source = 'string',
+  title = 'string',
+  year = 'number',
+}
+local SaveVersion = 1
+
+local revision = 0
 
 ---@type { [1]: string, [2]: type, [3]: boolean? }[]
 local SetFields = {
@@ -96,6 +121,37 @@ local function normalizeMetadata(rawValue)
   return rawValue
 end
 
+---The name of a file, without its folder and extension.
+---@param path string
+---@return string
+local function fileTitle(path)
+  local fileName = StrMatch(path, '([^/\\]+)$') or path
+  return StrMatch(fileName, '^(.+)%.%w+$') or fileName
+end
+
+---Put together what the files say and what the player changed.
+---@param kind S3maphoreMetadataKind
+---@param key string
+---@return nil
+local function refresh(kind, key)
+  local loaded, changes = Loaded[kind][key], Edits[kind][key]
+  revision = revision + 1
+  if not loaded and not changes then
+    Current[kind][key] = nil
+    return
+  end
+
+  local merged = {}
+  for field, value in next, loaded or {} do
+    merged[field] = value
+  end
+  for field, value in next, changes or {} do
+    merged[field] = value or nil
+  end
+  merged.title = merged.title or kind == 'tracks' and fileTitle(key) or key
+  Current[kind][key] = musicUtil.makeReadOnly(merged, false, false)
+end
+
 --- Load a YAML file from Playlists/ and merge its data.
 --- Both the "playlists" and "tracks" sections support string-or-table values
 --- (string is normalized to { title = string }).
@@ -130,11 +186,12 @@ local function loadYamlFile(yamlFile)
       local meta, key = normalizeMetadata(rawMetadata), normalizePath(playlistId)
       ---@cast meta S3maphorePlaylistMetadata
 
-      if Playlists[key] then
+      if Loaded.playlists[key] then
         musicUtil.debugLog('%s Overriding playlist metadata: %s', yamlFile, key)
       end
 
-      Playlists[key] = musicUtil.makeReadOnly(meta, false, false)
+      Loaded.playlists[key] = meta
+      refresh('playlists', key)
       if setId then SetOfPlaylist[key] = setId end
     end
   end
@@ -151,9 +208,12 @@ local function loadYamlFile(yamlFile)
         normalizeMetadata(rawMetadata), normalizePath(musicUtil.trackPath(trackPath))
       ---@cast meta S3maphoreTrackMetadata
 
-      if Tracks[key] then musicUtil.debugLog('%s Overriding track metadata: %s', yamlFile, key) end
+      if Loaded.tracks[key] then
+        musicUtil.debugLog('%s Overriding track metadata: %s', yamlFile, key)
+      end
 
-      Tracks[key] = musicUtil.makeReadOnly(meta)
+      Loaded.tracks[key] = meta
+      refresh('tracks', key)
     end
   end
 end
@@ -185,8 +245,82 @@ end
 local function getTrackDisplayName(vfsPath)
   local metadata = Tracks[normalizePath(vfsPath)]
   if metadata then return metadata.title end
-  local fileName = StrMatch(vfsPath, '([^/\\]+)$') or vfsPath
-  return StrMatch(fileName, '^(.+)%.%w+$') or fileName
+  return fileTitle(vfsPath)
+end
+
+---The key of a playlist ID or track path.
+---@param kind S3maphoreMetadataKind
+---@param id string
+---@return string
+local function keyOf(kind, id)
+  return normalizePath(kind == 'tracks' and musicUtil.trackPath(id) or id)
+end
+
+---What can be edited of the details of a playlist or track. The table is the caller's to change.
+---@param kind S3maphoreMetadataKind
+---@param id string
+---@param original? boolean Without the player's changes.
+---@return S3maphoreDetails
+local function getDetails(kind, id, original)
+  local key, details = keyOf(kind, id), {}
+  local loaded = Loaded[kind][key] or {}
+  local changes = not original and Edits[kind][key] or {}
+  for field, fieldType in next, Fields do
+    local value = changes[field]
+    if value == nil then value = loaded[field] end
+    if type(value) == fieldType then details[field] = value end
+  end
+  return details
+end
+
+---Whether the player changed the details of a playlist or track.
+---@param kind S3maphoreMetadataKind
+---@param id string
+---@return boolean
+local function isEdited(kind, id) return Edits[kind][keyOf(kind, id)] ~= nil end
+
+---Change the details of a playlist or track. What is as the files have it is not kept.
+---@param kind S3maphoreMetadataKind
+---@param id string
+---@param details S3maphoreDetails
+---@return nil
+local function setDetails(kind, id, details)
+  local key, original = keyOf(kind, id), getDetails(kind, id, true)
+  local changes = {}
+  for field in next, Fields do
+    -- Everything has a title, so clearing it is going back to the one it came with.
+    if details[field] ~= original[field] and (details[field] ~= nil or field ~= 'title') then
+      changes[field] = details[field] or false
+    end
+  end
+  Edits[kind][key] = next(changes) ~= nil and changes or nil
+  refresh(kind, key)
+  gameSelf:sendEvent('S3maphoreMetadataChanged', { id = id, kind = kind })
+end
+
+---What the player changed, for the saved game.
+---@return S3maphoreMetadataSave
+local function save()
+  return { version = SaveVersion, playlists = Edits.playlists, tracks = Edits.tracks }
+end
+
+---Take in what a saved game kept. Anything it should not hold is left out.
+---@param data any
+---@return nil
+local function load(data)
+  if type(data) ~= 'table' or data.version ~= SaveVersion then return end
+  for kind, edits in next, Edits do
+    for key, saved in next, type(data[kind]) == 'table' and data[kind] or {} do
+      local changes = {}
+      for field, value in next, type(saved) == 'table' and saved or {} do
+        if value == false or type(value) == Fields[field] then changes[field] = value end
+      end
+      if type(key) == 'string' and next(changes) ~= nil then
+        edits[key] = changes
+        refresh(kind, key)
+      end
+    end
+  end
 end
 
 --- Look up the set a playlist belongs to.
@@ -221,16 +355,22 @@ local function iterTracks() return next, Tracks, nil end
 
 ---@type S3maphoreMusicMetadataRegistry
 local MetadataRegistry = {
+  getDetails = getDetails,
   getPlaylistDisplayName = getPlaylistDisplayName,
   getPlaylistMetadata = getPlaylistMetadata,
   getPlaylistSet = getPlaylistSet,
   getSet = getSet,
   getTrackDisplayName = getTrackDisplayName,
   getTrackMetadata = getTrackMetadata,
+  isEdited = isEdited,
   iterPlaylists = iterPlaylists,
   iterSets = iterSets,
   iterTracks = iterTracks,
+  load = load,
   loadYamlFile = loadYamlFile,
+  revision = function() return revision end,
+  save = save,
+  setDetails = setDetails,
 }
 
 return MetadataRegistry
