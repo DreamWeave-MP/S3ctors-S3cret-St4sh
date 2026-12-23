@@ -6,33 +6,34 @@
 local openmwUi = require 'openmw.ui'
 local util = require 'openmw.util'
 
-local MathCeil, MathMax, Next, StrByte, StrGmatch, TableRemove =
-  math.ceil, math.max, next, string.byte, string.gmatch, table.remove
+local MathCeil, MathMax, StrByte, StrGmatch, TableRemove, ToNumber =
+  math.ceil, math.max, string.byte, string.gmatch, table.remove, tonumber
 
 local UiAlignment, UtilVector2 = openmwUi.ALIGNMENT, util.vector2
 
 local Gap, LineHeight = 8, 26
 local CardPadding, FieldPadding = 10, 3
 
--- How wide the game's font draws each character, in hundredths of the text size. The engine does not
--- say how wide a text is or how many lines it wraps to.
+-- How wide the game's font draws each character from the space to the tilde, in hundredths of the
+-- text size. The engine does not say how wide a text is or how many lines it wraps to.
 local CharacterWidths = {}
-for width, characters in
-  Next,
-  {
-    [20] = [[!'.`]],
-    [30] = [[ ,/:;[]fijl|]],
-    [40] = [["()-?\cest{}]],
-    [50] = [[0123456789*FIJ^_abgkopruvyz~]],
-    [60] = [[#$+<=>Ydhnqx]],
-    [70] = [[&ABCDEKLSTVXZ]],
-    [80] = [[%@GHPUmw]],
-    [90] = [[MNOQR]],
-    [120] = 'W',
-  }
 do
-  for index = 1, #characters do
-    CharacterWidths[StrByte(characters, index)] = width
+  local byte = StrByte ' '
+  for width in
+    StrGmatch(
+      [[
+  43 23 37 57 55 78 74 18 40 40 49 58 27 36 24 35
+  50 50 50 50 50 50 50 50 50 50 25 28 61 60 61 40
+  84 73 72 69 72 71 55 78 77 51 45 70 72 89 94 85
+  77 85 85 67 72 77 71 116 66 64 66 34 37 34 47 54
+  21 49 53 43 55 43 34 54 58 34 33 54 28 81 56 51
+  53 59 46 42 43 51 52 85 55 52 52 37 30 40 54
+]],
+      '%d+'
+    )
+  do
+    CharacterWidths[byte] = ToNumber(width)
+    byte = byte + 1
   end
 end
 -- A letter outside ASCII counts once, by its first byte.
@@ -97,6 +98,36 @@ function Widgets.lineCount(text, width, textSize)
     used = used + length + widthOf(space)
   end
   return lines
+end
+
+---The size the player set for text, which the theme gives every one.
+---@param ui H3UI|H3UI.Scope
+---@return number
+function Widgets.textSize(ui) return ui.text({ text = '' }).props.textSize end
+
+---A value between two arrows, which go round at the ends. The value has the width of the longest, so
+---the arrows stay where they are.
+---@param ui H3UI.Scope
+---@param options S3maphorePlaylistEditorSelectorOptions
+---@return openmw.ui.Layout
+function Widgets.selector(ui, options)
+  local widest = 0
+  for index = 1, #options.items do
+    widest = MathMax(widest, widthOf(options.items[index]))
+  end
+
+  return ui.selector {
+    name = options.name,
+    items = options.items,
+    selected = options.selected,
+    onSelect = options.onSelect,
+    events = options.events,
+    wrap = true,
+    labelProps = {
+      autoSize = false,
+      size = UtilVector2(MathCeil(widest * Widgets.textSize(ui) / 100) + 2 * Gap, LineHeight),
+    },
+  }
 end
 
 ---Lines and the cards around them, from top to bottom, in a scroll container. A card is a thin frame

@@ -331,14 +331,14 @@ return function(context)
           end
           sheet.line(name, {
             label,
-            ui.selector {
+            Widgets.selector(ui, {
               name = 'value',
               items = labels,
               selected = selected,
               ---@param choice integer
               ---@return nil
               onSelect = function(choice) store(field, field.choices[choice]) end,
-            },
+            }),
           })
         else
           local fieldWidth = field.value ~= nil

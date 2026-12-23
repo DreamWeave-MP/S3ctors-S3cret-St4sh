@@ -157,6 +157,13 @@ tes3 = tes3
 ---@field select fun(id: string)
 ---@field startNew fun()
 
+---@class S3maphorePlaylistEditorSelectorOptions
+---@field events table<string, openmw.async.Callback>?
+---@field items string[]
+---@field name string
+---@field onSelect fun(index: integer)
+---@field selected integer
+
 ---@class S3maphorePlaylistEditorLineOptions
 ---@field centered boolean?
 ---@field children openmw.ui.LayoutOrElement[]

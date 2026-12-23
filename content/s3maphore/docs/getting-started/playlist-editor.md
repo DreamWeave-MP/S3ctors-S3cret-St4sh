@@ -10,7 +10,7 @@ kind = "guide"
 
 Press `F4` in game to open the playlist editor, and again to close it. The same key also cycles through OpenMW's own resource statistics.
 
-The left side lists every playlist S3maphore knows. The arrows at the top switch between exploration, battle and special playlists, and the box below them searches by name. A fourth list, *Missing*, holds edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
+The left side lists every playlist S3maphore knows. The buttons at the top switch between exploration, battle and special playlists, and the box below them searches by name. A fourth, *Missing*, appears when there are edits to playlists whose files are no longer installed. S3maphore keeps them, and they apply again when the file is back.
 
 Pick a playlist to edit it on the right. Nothing changes until you press **Save**, and leaving unsaved work asks what to do with it.
 
@@ -36,7 +36,7 @@ Most playlists that come with a mod decide when to play with their own Lua code.
 | --- | --- |
 | Priority | The kind of playlist this is, such as *Region* or *Cell match*. When several playlists match, the one with the lowest number plays. An installed playlist can only use the kinds of its own category: see [priority](@/s3maphore/docs/playlist-authoring/priority.md). |
 | Fine-tuning | Moves the playlist ahead of others with the same priority (`-1`, `-10`) or behind them (`+1`, `+10`). |
-| Interruption | Whether other music can cut this playlist's track short. |
+| Interruption | Whether other music can cut this playlist's track short. Rest the pointer on the mode to read what it does. |
 | Fade out | How many seconds a track takes to fade when it is cut short. Empty uses the setting. |
 | Shuffle tracks | Plays the tracks in a random order. |
 | Repeat when all have played | Starts over after the last track. |

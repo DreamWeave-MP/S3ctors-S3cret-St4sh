@@ -5,6 +5,7 @@
 
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local MusicManager = require 'scripts.s3.music.musicManager'
+local Tooltip = require 'scripts.s3.music.playlistEditor.tooltip'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 local makePriorityScale = require 'scripts.s3.music.playlistEditor.priority'
 
@@ -28,6 +29,13 @@ local InterruptLabels = {
   'Other: as battle music',
   'Never: finishes its track first',
   'Override: always cuts in',
+}
+
+local InterruptHelp = {
+  'Stops for any other playlist. With "Finish Previous Track" on, it finishes its track before another one set to Me.',
+  'Stops for any other playlist. With "Finish Previous Track" on, it finishes its track before another one set to Other.',
+  'Always finishes its track. Only a playlist set to Override can cut it short.',
+  'Starts at once, even over a playlist set to Never. Any other playlist can cut it short in turn.',
 }
 
 local Toggles = {
@@ -202,19 +210,22 @@ return function(context)
     sheet.close()
 
     sheet.open()
+    local interrupt = 1
+      + (properties.interruptMode or DefaultInterrupts[Catalog.category(properties.priority)])
     add('interruptMode', 'Interruption', {
-      ui.selector {
+      Widgets.selector(ui, {
         name = 'interruptMode',
         items = InterruptLabels,
-        selected = 1
-          + (properties.interruptMode or DefaultInterrupts[Catalog.category(properties.priority)]),
+        selected = interrupt,
+        events = Tooltip.events(function() return InterruptHelp[interrupt] end),
         ---@param index integer
         ---@return nil
         onSelect = function(index)
+          interrupt = index
           properties.interruptMode = index - 1
           context.changed()
         end,
-      },
+      }),
     })
 
     addNumber('fadeOut', 'Fade out (seconds)', session.parseFadeOut)

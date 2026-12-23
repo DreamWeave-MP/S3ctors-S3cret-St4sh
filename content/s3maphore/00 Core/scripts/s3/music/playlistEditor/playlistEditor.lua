@@ -11,6 +11,7 @@ local util = require 'openmw.util'
 
 local Catalog = require 'scripts.s3.music.playlistCatalog'
 local Dialog = require 'scripts.s3.music.playlistEditor.dialog'
+local Tooltip = require 'scripts.s3.music.playlistEditor.tooltip'
 local Widgets = require 'scripts.s3.music.playlistEditor.widgets'
 local makeConditions = require 'scripts.s3.music.playlistEditor.conditions'
 local makePlaylistList = require 'scripts.s3.music.playlistEditor.playlistList'
@@ -115,6 +116,8 @@ local function makePane(parent, name, size, build)
 
   ---@return nil
   local function rebuild()
+    -- What it explains may be about to go, and would not say that the pointer left.
+    Tooltip.hide()
     local previous = content
     content = paneScope.child { element = function() return paneElement end }
     paneScope.setChildren(paneElement.layout, build(content, size))
@@ -404,14 +407,14 @@ local function buildNew(scope, size)
       width = size.x,
       centered = true,
       children = {
-        scope.selector {
+        Widgets.selector(scope, {
           name = 'category',
           items = { 'Exploration', 'Combat', 'Special events' },
           selected = newCategory,
           ---@param index integer
           ---@return nil
           onSelect = function(index) newCategory = index end,
-        },
+        }),
       },
     }),
     Widgets.line(scope, {
@@ -565,6 +568,7 @@ end
 ---@return nil
 local function unmount()
   Dialog.close()
+  Tooltip.hide()
   if rootScope then rootScope.destroy() end
   if element then element:destroy() end
   element, rootScope, surface, pane = nil, nil, nil, {}
