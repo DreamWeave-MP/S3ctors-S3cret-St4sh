@@ -40,8 +40,7 @@ Most playlists that come with a mod decide when to play with their own Lua code.
 | Fade out | How many seconds a track takes to fade when it is cut short. Empty uses the setting. |
 | Shuffle tracks | Plays the tracks in a random order. |
 | Repeat when all have played | Starts over after the last track. |
-| Play one track each time | Plays a single track whenever the playlist is chosen. |
-| Switch off after a track | Turns the playlist off once a track has finished. |
+| Play one song, then turn off | Plays a single track, and then nothing until you load a saved game. |
 
 ## Where edits are kept
 

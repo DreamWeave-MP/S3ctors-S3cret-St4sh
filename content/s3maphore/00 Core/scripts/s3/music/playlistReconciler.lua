@@ -23,7 +23,6 @@ PlaylistReconciler.properties = {
   'randomize',
   'cycleTracks',
   'playOneTrack',
-  'deactivateAfterEnd',
   'interruptMode',
   'fadeOut',
   'tracks',

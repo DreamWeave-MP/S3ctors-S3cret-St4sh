@@ -18,7 +18,7 @@ local text = export('user/exported', {
     priority = 700,
     tracks = { 'music/one.mp3', 'music/two.mp3' },
     randomize = true,
-    deactivateAfterEnd = true,
+    playOneTrack = true,
   },
   condition = condition,
 })
@@ -41,7 +41,7 @@ setfenv(chunk, environment)
 local playlist = chunk()[1]
 assert(playlist.id == 'user/exported')
 assert(playlist.tracks[1] == 'music/one.mp3' and playlist.tracks[2] == 'music/two.mp3')
-assert(playlist.deactivateAfterEnd == true)
+assert(playlist.playOneTrack == true)
 assert(playlist.isValidCallback() == true)
 
 local escapedValue = table.concat {

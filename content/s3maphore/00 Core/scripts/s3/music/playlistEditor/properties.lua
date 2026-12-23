@@ -41,8 +41,7 @@ local InterruptHelp = {
 local Toggles = {
   { key = 'randomize', label = 'Shuffle tracks' },
   { key = 'cycleTracks', label = 'Repeat when all have played' },
-  { key = 'playOneTrack', label = 'Play one track each time' },
-  { key = 'deactivateAfterEnd', label = 'Switch off after a track' },
+  { key = 'playOneTrack', label = 'Play one song, then turn off' },
 }
 
 ---@param value number?

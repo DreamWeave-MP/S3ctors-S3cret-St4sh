@@ -375,8 +375,8 @@ StateMachine:state('handle_playback', function()
   local target = desiredPlaylist or MusicManager.currentPlaylist
   if not target then return end
 
-  if target.deactivateAfterEnd then
-    target.deactivateAfterEnd = nil
+  if MusicManager.finishedPlaylists[target] then
+    MusicManager.finishedPlaylists[target] = nil
     target.active = false
     desiredPlaylist = nil
     MusicManager.currentPlaylist = nil

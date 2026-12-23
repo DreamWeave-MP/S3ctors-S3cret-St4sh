@@ -70,7 +70,7 @@ local function selectTrackFromPlaylist(playlistId)
   if not next(playlistOrder) then
     playlistOrder = musicUtil.initTracksOrder(playlist.tracks, playlist.randomize)
 
-    if not playlist.cycleTracks then playlist.deactivateAfterEnd = true end
+    if not playlist.cycleTracks then MusicManager.finishedPlaylists[playlist] = true end
 
     -- If next track for randomized playist will be the same as one we want to play, swap it with random track.
     if playlist.randomize and #playlistOrder > 1 and playlistOrder[1] == nextTrackIndex then
@@ -107,8 +107,8 @@ local function switchPlaylist(newPlaylist, playbackParams)
   local resolvedPlaylist = MusicManager.registeredPlaylists[resolvedPlaylistId]
   local nextTrack = selectTrackFromPlaylist(resolvedPlaylistId)
 
-  -- playOneTrack/deactivateAfterEnd still governed by the original playlist's intent
-  if newPlaylist.playOneTrack then newPlaylist.deactivateAfterEnd = true end
+  -- playOneTrack is still governed by the original playlist's intent
+  if newPlaylist.playOneTrack then MusicManager.finishedPlaylists[newPlaylist] = true end
 
   if MusicManager.currentPlaylist and resolvedPlaylist.id == MusicManager.currentPlaylist.id then
     SilenceManager:updateSilenceParams(resolvedPlaylist)

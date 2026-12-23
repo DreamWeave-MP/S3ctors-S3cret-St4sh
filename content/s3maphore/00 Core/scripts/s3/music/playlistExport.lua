@@ -8,7 +8,6 @@ local fields = {
   'randomize',
   'cycleTracks',
   'playOneTrack',
-  'deactivateAfterEnd',
   'interruptMode',
   'fadeOut',
   'tracks',

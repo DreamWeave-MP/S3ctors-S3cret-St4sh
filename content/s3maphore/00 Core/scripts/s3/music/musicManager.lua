@@ -64,6 +64,9 @@ local MusicManager = {
   end,
   currentPlaylist = nil,
   currentTrack = nil,
+  -- Playlists that have started their last track, to be switched off when it ends.
+  ---@type table<S3maphorePlaylist, true>
+  finishedPlaylists = setmetatable({}, { __mode = 'k' }),
   forceSkip = false,
   playlistMetadata = MetadataRegistry,
   playlistsTracksOrder = musicUtil.getStoredTracksOrder(),
