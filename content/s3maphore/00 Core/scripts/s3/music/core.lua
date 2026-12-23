@@ -370,6 +370,11 @@ StateMachine:state('handle_playback', function()
 
   if not pickNewTrack then return end
 
+  -- A track can end on this state's turn, before the other has seen that silence is due.
+  if IsSoundEnabled and not MusicManager.forceSkip and SilenceManager:silenceActive() then
+    return
+  end
+
   MusicManager.forceSkip = false
 
   local target = desiredPlaylist or MusicManager.currentPlaylist

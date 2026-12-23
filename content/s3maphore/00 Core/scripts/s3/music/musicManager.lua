@@ -280,9 +280,10 @@ end
 ---@return ReadOnlyTable playlistFiles
 function MusicManager.listPlaylistFiles() return ReadOnlyPlaylistFileList end
 
---- Stops the currently playing track, if any.
+--- Stops the currently playing track, if any, and any silence that would follow it.
 --- The onFrame handler will naturally switch to the next track or playlist
 function MusicManager.skipTrack()
+  SilenceManager.time = 0
   if IsMusicPlaying() then StopMusic() end
 end
 
