@@ -29,6 +29,7 @@ local PlaylistState = {
   currentGrid = nil,
   isExploring = true,
   isInCombat = false,
+  nearWorldMusic = false,
   selectedSpellSchool = nil,
 }
 

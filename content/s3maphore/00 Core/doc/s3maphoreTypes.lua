@@ -39,6 +39,7 @@ tes3 = tes3
 ---@field MOVEMENT 2
 ---@field SPELL_SCHOOL 4
 ---@field STANCE 8
+---@field WORLD_MUSIC 256
 
 ---@class StateChangeReasons: StrictReadOnlyTable
 ---@field Died 'DIED'
@@ -181,6 +182,7 @@ tes3 = tes3
 ---@field cellHasHostileActors fun(is?: boolean): S3maphoreConditionNode
 ---@field areaHasHostileActors fun(is?: boolean): S3maphoreConditionNode
 ---@field cellHasWater fun(is?: boolean): S3maphoreConditionNode
+---@field nearWorldMusic fun(is?: boolean): S3maphoreConditionNode
 ---@field isInCombat fun(is?: boolean): S3maphoreConditionNode
 ---@field isExploring fun(is?: boolean): S3maphoreConditionNode
 ---@field playlistTimeOfDay fun(period: TimeOfDay): S3maphoreConditionNode
@@ -453,6 +455,7 @@ tes3 = tes3
 
 ---@class PlaylistState
 ---@field cellHasWater boolean
+---@field nearWorldMusic boolean Whether an object that plays music is in hearing range.
 ---@field cellIsExterior boolean
 ---@field cellIsWilderness boolean Outdoors, where the place has no name of its own.
 ---@field cellName string
@@ -726,6 +729,42 @@ tes3 = tes3
 ---@field origin string Where it comes from, for a problem to name.
 ---@field owner string What edits of it are saved under, which must not change between two starts.
 ---@field playlist S3maphorePlaylist
+
+---What the objects of a record play, as the player script found it: a playlist, or songs of its own.
+---@class S3maphoreWorldSourceChoice
+---@field isSpeaker boolean Whether how large the object is says how far it is heard.
+---@field playlistId string?
+---@field tracks string[]?
+
+---The same for the global script, with the songs there are right now.
+---@class S3maphoreWorldSource
+---@field isSpeaker boolean
+---@field randomize boolean
+---@field tracks string[] Empty while its playlist is off.
+
+---@class S3maphoreWorldListener
+---@field fadeOut number How long the score takes to fade out.
+---@field isListening boolean Whether the score is quiet.
+---@field player openmw.GObject
+
+---@class S3maphoreWorldMusicFailure
+---@field recordId string
+---@field track string The song that was tried last.
+
+---An object that plays music.
+---@class S3maphoreWorldMusician
+---@field failures integer How many songs in a row did not start.
+---@field index integer? The song that was started last.
+---@field isActor boolean
+---@field isHeard boolean Whether anyone is in hearing range.
+---@field object openmw.GObject
+---@field rank number The lowest play.
+---@field recordId string
+---@field scale number
+---@field scan integer The last time the cells were looked through that it was in one.
+---@field sounded boolean? Whether the song was heard since it was started.
+---@field track string? What it plays.
+---@field wait number Seconds until the next song.
 
 ---@class ExteriorCellData
 ---@field ids string[]

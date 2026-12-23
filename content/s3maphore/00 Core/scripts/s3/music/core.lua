@@ -45,6 +45,7 @@ local SilenceManager = require 'scripts.s3.music.silenceManager'
 local StateWatchers = require 'scripts.s3.music.stateWatchers'
 local Text = require 'scripts.s3.music.text'
 local TrackSelection = require 'scripts.s3.music.trackSelection'
+local WorldMusic = require 'scripts.s3.music.worldMusic'
 local musicUtil = require 'scripts.s3.music.util'
 local stalledFor = require 'scripts.s3.music.stallWatchdog'
 ---@type Rand
@@ -288,6 +289,8 @@ local function realResolvePlaylist()
   if newPlaylist == MusicManager.desiredPlaylist then return end
   MusicManager.desiredPlaylist = newPlaylist
   resolverDirty = true
+  -- The silence between two songs is over when one on purpose begins.
+  if newPlaylist and newPlaylist.silent then SilenceManager.time = 0 end
 end
 
 ---Drop every playlist to borrow from that is not there, and report it to whoever wrote the file.
@@ -669,6 +672,7 @@ local scriptInterface = {
       reportStalls(dt)
       CombatState.batchPoll(dt)
       StateMachine:tick(dt)
+      WorldMusic.update()
       PlaylistEditor.update()
     end,
 
@@ -793,6 +797,12 @@ local scriptInterface = {
       musicUtil.debugLog 'Resolving playlist after cell presence update!'
       resolvePlaylist()
       if MusicSettings.MusicEnabled then StateMachine:transition 'update_playlist_state' end
+    end,
+
+    S3maphoreWorldMusicNear = WorldMusic.setNear,
+
+    S3maphoreWorldMusicFailed = function(failure)
+      if WorldMusic.noteFailure(failure) then announceProblems() end
     end,
 
     S3maphoreWeatherChanged = function(weatherName)

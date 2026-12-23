@@ -329,6 +329,8 @@ Condition_areaHasHostileActors: "There are enemies nearby"
 Condition_areaHasHostileActors_Not: "There are no enemies nearby"
 Condition_cellHasWater: "There is water in this place"
 Condition_cellHasWater_Not: "There is no water in this place"
+Condition_nearWorldMusic: "Something nearby plays music"
+Condition_nearWorldMusic_Not: "Nothing nearby plays music"
 Condition_localMerchantType_Name: "Someone here offers..."
 Condition_localMerchantType: "Someone here offers {values}"
 Condition_localMerchantType_Not: "Nobody here offers {values}"
@@ -504,6 +506,14 @@ PlaylistUnusable: "Its playlist {playlist} cannot be used."
 LenderMissing: "Its playlist \"{playlist}\" borrows from \"{lender}\", which is not installed."
 MetadataUnreadable: "The names and descriptions in it cannot be read."
 LoadingStopped: "S3maphore stopped here, and read no more playlist files."
+
+# What is wrong with an object that plays music
+WorldMusicNoName: "It has no name. Name it after a playlist, or a folder in music."
+WorldMusicNoMatch: "There is no playlist and no folder in music called \"{name}\"."
+WorldMusicNoSongs: "There are no songs in \"{name}\"."
+WorldMusicNoRecord: "Nothing in the game has the ID \"{id}\"."
+WorldMusicStray: "Songs right in this folder are not played. Put them in a folder named after the ID of what plays them."
+WorldMusicUnplayable: "It cannot play {track}, or any other song it has."
 
 # Settings
 SettingsMusic: "Music"

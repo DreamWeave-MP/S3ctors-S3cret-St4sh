@@ -67,6 +67,7 @@ add('Where', 'rule', {
   { id = 'localMerchantType', arguments = { 'services' }, closed = true, options = 'Service' },
   { id = 'exteriorGrid', arguments = { 'grids' }, here = 'grid' },
 })
+add('Where', 'state', { { id = 'nearWorldMusic', valueType = 'boolean' } })
 
 add('When', 'rule', { { id = 'timeOfDay', arguments = { 'hour', 'hour' } } })
 add('When', 'state', {
