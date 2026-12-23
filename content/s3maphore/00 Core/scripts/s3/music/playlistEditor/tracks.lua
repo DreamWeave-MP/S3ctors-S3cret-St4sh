@@ -14,7 +14,7 @@ local StrFormat, StrLower, StrMatch, TableInsert, TableRemove, TableSort =
 local UtilVector2 = util.vector2
 
 local MusicFolder = 'music/'
-local Extensions = { flac = true, mp3 = true, ogg = true, wav = true, xwm = true }
+local IsTrack = require('scripts.s3.music.util').isTrack
 
 local ButtonsWidth = 222
 local ClearWidth, RowHeight, SearchHeight = 28, 20, 24
@@ -28,8 +28,7 @@ local function installedMusic()
 
   musicFiles = {}
   for path in vfs.pathsWithPrefix(MusicFolder) do
-    local extension = StrMatch(path, '%.(%w+)$')
-    if extension and Extensions[StrLower(extension)] then musicFiles[#musicFiles + 1] = path end
+    if IsTrack(path) then musicFiles[#musicFiles + 1] = path end
   end
   TableSort(musicFiles)
   return musicFiles

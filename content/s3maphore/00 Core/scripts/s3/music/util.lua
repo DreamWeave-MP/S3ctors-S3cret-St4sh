@@ -164,11 +164,34 @@ local function getAllPlaylistFiles()
   return result
 end
 
+-- What FFmpeg, as OpenMW builds it, can play. Anything else in a music folder is not a track.
+local TrackExtensions = {
+  aac = true,
+  aif = true,
+  aiff = true,
+  flac = true,
+  m4a = true,
+  mp3 = true,
+  oga = true,
+  ogg = true,
+  opus = true,
+  wav = true,
+  wma = true,
+  xwm = true,
+}
+
+---@param path string
+---@return boolean
+local function isTrack(path)
+  local extension = StrMatch(path, '%.(%w+)$')
+  return extension ~= nil and TrackExtensions[StrLower(extension)] == true
+end
+
 local function getTracksFromDirectory(path, exclusions)
   local result = {}
 
   for fileName in pathsMatching(path) do
-    local includeTrack = StrMatch(fileName, '.*/.gitkeep$') == nil
+    local includeTrack = isTrack(fileName)
 
     if includeTrack and exclusions then
       local excludedPlaylists, excludedTracks = exclusions.playlists, exclusions.tracks
@@ -515,3 +538,4 @@ local utilModule = {
 }
 
 return utilModule
+  isTrack = isTrack,
